@@ -8,12 +8,17 @@ Turn raw talking-head footage into polished **9:16 TikTok / Instagram Reels / Yo
 
 ## Live Showcase
 
-All four samples below were rendered directly with **Remotion 4** using `prism-cut`'s theme tokens, layout templates, and zero-dependency offline SFX (`scripts/generate_sfx.py`).
+All six built-in color themes and all four layout templates below were rendered directly with **Remotion 4** using `prism-cut`'s theme tokens, layout templates, and zero-dependency offline SFX (`scripts/generate_sfx.py`).
 
-| `citrus-pulse` + `clean-modern` | `emerald-bounce` + `pop-kinetic` | `cobalt-spark` + `split-broll` | `crimson-noir` + `editorial-frame` |
-| :---: | :---: | :---: | :---: |
-| ![Citrus Clean Preview](assets/previews/citrus-clean.gif) | ![Emerald Kinetic Preview](assets/previews/emerald-kinetic.gif) | ![Cobalt B-Roll Preview](assets/previews/cobalt-broll.gif) | ![Crimson Editorial Preview](assets/previews/crimson-editorial.gif) |
-| [Watch MP4 w/ SFX](assets/samples/citrus-clean.mp4) | [Watch MP4 w/ SFX](assets/samples/emerald-kinetic.mp4) | [Watch MP4 w/ SFX](assets/samples/cobalt-broll.mp4) | [Watch MP4 w/ SFX](assets/samples/crimson-editorial.mp4) |
+| `citrus-pulse` + `clean-modern` | `emerald-bounce` + `pop-kinetic` | `cobalt-spark` + `split-broll` |
+| :---: | :---: | :---: |
+| ![Citrus Clean Preview](assets/previews/citrus-clean.gif) | ![Emerald Kinetic Preview](assets/previews/emerald-kinetic.gif) | ![Cobalt B-Roll Preview](assets/previews/cobalt-broll.gif) |
+| [Watch MP4 w/ SFX](assets/samples/citrus-clean.mp4) | [Watch MP4 w/ SFX](assets/samples/emerald-kinetic.mp4) | [Watch MP4 w/ SFX](assets/samples/cobalt-broll.mp4) |
+
+| `crimson-noir` + `editorial-frame` | `violet-neon` + `pop-kinetic` | `monochrome-clean` + `clean-modern` |
+| :---: | :---: | :---: |
+| ![Crimson Editorial Preview](assets/previews/crimson-editorial.gif) | ![Violet Kinetic Preview](assets/previews/violet-kinetic.gif) | ![Monochrome Clean Preview](assets/previews/monochrome-clean.gif) |
+| [Watch MP4 w/ SFX](assets/samples/crimson-editorial.mp4) | [Watch MP4 w/ SFX](assets/samples/violet-kinetic.mp4) | [Watch MP4 w/ SFX](assets/samples/monochrome-clean.mp4) |
 
 ---
 
