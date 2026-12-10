@@ -1,6 +1,8 @@
 # Prism Cut
 
-> Multi-theme hybrid short-form video editing skill for AI coding agents (**Google Antigravity**, **Claude Code**, **Codex**, etc.) built on top of **Remotion 4** and **FFmpeg**.
+> **English** | [Bahasa Indonesia](README.id.md)
+
+Multi-theme hybrid short-form video editing skill for AI coding agents (**Google Antigravity**, **Claude Code**, **Codex**, etc.) built on top of **Remotion 4** and **FFmpeg**.
 
 Turn raw talking-head footage into polished **9:16 TikTok / Instagram Reels / YouTube Shorts** videos via natural-language prompts—complete with adaptive silence auto-cutting, word-level dynamic captions, punch-in zooms, hook banners, floating callout cards, voice-preserving B-roll cutaways, and offline synthesized sound effects.
 
@@ -128,7 +130,8 @@ python scripts/generate_sfx.py --out-dir public/sfx
 ```text
 prism-cut/
 ├── SKILL.md                           # Main agent skill workflow
-├── README.md                          # Documentation, live showcase & setup guide
+├── README.md                          # English documentation & live showcase
+├── README.id.md                       # Indonesian documentation (Bahasa Indonesia)
 ├── assets/
 │   ├── previews/*.gif                 # Lightweight animated previews for README gallery
 │   └── samples/*.mp4                  # Rendered 720x1280 9:16 sample videos with offline SFX
