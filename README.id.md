@@ -2,15 +2,20 @@
 
 > [English](README.md) | **Bahasa Indonesia**
 
-Skill editing video pendek *hybrid* dan paket *motion design* multi-tema untuk AI coding agent (**Google Antigravity**, **Claude Code**, **Codex**, dll.) yang dibangun di atas **Remotion 4** dan **FFmpeg**.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Remotion 4](https://img.shields.io/badge/Remotion-4.x-0B84F3.svg)](https://remotion.dev)
+[![FFmpeg](https://img.shields.io/badge/FFmpeg-Auto--Cut%20%26%20--14%20LUFS-007808.svg)](https://ffmpeg.org)
+[![Multi-Agent Skill](https://img.shields.io/badge/Agents-Antigravity%20%7C%20Claude%20Code%20%7C%20Cursor%20%7C%20Codex-7C3AED.svg)](#cara-instalasi)
 
-Ubah rekaman *talking-head* mentah menjadi video **9:16 TikTok / Instagram Reels / YouTube Shorts** yang rapi hanya lewat prompt bahasa natural—lengkap dengan potong jeda diam otomatis (*auto-cut silence*), caption dinamis per kata, *punch-in zoom*, *hook banner*, *callout card*, B-roll *cutaway* tanpa memutus suara, serta *sound effects* (SFX) offline.
+Skill editing video *hybrid* & sistem *motion design* multi-tema untuk AI coding agent yang dibangun di atas **Remotion 4** dan **FFmpeg**.
+
+Ubah rekaman *talking-head* mentah menjadi video siap tayang untuk **TikTok / Reels / YouTube Shorts (`9:16`), IG/LinkedIn Feed (`4:5`), Square (`1:1`), atau YouTube (`16:9`)** hanya lewat prompt bahasa natural—lengkap dengan **cleanup suara studio `-14 LUFS`**, **potong jeda diam & kata pengisi (*filler words*) otomatis**, **caption dinamis & bilingual 2 bahasa**, **efek *Text Behind Subject***, **animated stat counter**, **chapter progress bar**, **CTA end-card**, **B-roll *split-screen***, dan **SFX offline tanpa dependensi**.
 
 ---
 
 ## Galeri Demo (Live Showcase)
 
-Keenam tema warna bawaan dan keempat template layout di bawah ini dirender langsung menggunakan **Remotion 4** dengan token tema `prism-cut`, template layout, dan SFX offline tanpa dependensi eksternal (`scripts/generate_sfx.py`).
+Keenam tema warna bawaan dan keempat template layout di bawah ini dirender langsung menggunakan **Remotion 4** dengan token tema `prism-cut`, template layout, dan SFX offline (`scripts/generate_sfx.py`).
 
 | `citrus-pulse` + `clean-modern` | `emerald-bounce` + `pop-kinetic` | `cobalt-spark` + `split-broll` |
 | :---: | :---: | :---: |
@@ -26,33 +31,31 @@ Keenam tema warna bawaan dan keempat template layout di bawah ini dirender langs
 
 ## Kenapa Pakai Prism Cut (Meski Sudah Punya Remotion)?
 
-Kalau kamu sudah memasang **Remotion Agent Skills** resmi, mungkin muncul pertanyaan: *apa bedanya dan kenapa `prism-cut` tetap berguna?*
-
-Skill resmi Remotion mengajarkan agen AI **cara menulis kode Remotion yang valid** (API, sintaks, Studio, render). **Prism Cut** bekerja di atasnya sebagai **alur kerja editing siap pakai & sistem desain multi-tema**, sehingga kamu tidak perlu mengulang prompt panjang soal potong jeda diam, margin *safe zone*, palet warna, ritme *zoom*, atau SFX setiap kali mengedit video baru.
+Skill resmi Remotion mengajarkan agen AI **cara menulis kode Remotion yang valid** (API, sintaks, Studio, render). **Prism Cut** bekerja rapi di atasnya sebagai **alur kerja editing siap pakai & sistem desain kreator**, sehingga kamu tidak perlu mengulang prompt panjang soal cleanup audio, potong jeda diam, *safe zone*, palet warna, atau komponen viral setiap kali mengedit video baru.
 
 | Kemampuan | Hanya Skill Resmi Remotion | Remotion + Prism Cut |
 | :--- | :--- | :--- |
 | Best practice & API Remotion 4 | Sudah ada | Terhubung langsung ke skill resmi (tanpa duplikasi) |
-| Potong jeda diam otomatis (*auto-cut dead air*) | Jalankan perintah FFmpeg manual tiap sesi | **Script bawaan `detect_cuts.py`** (deteksi loudness EBU R128 + padding napas + penanda *punch-zoom* JSON) |
-| Sound effects (SFX) siap pakai offline | Cari/unduh manual dari internet | **Script bawaan `generate_sfx.py`** menghasilkan WAV `pop`, `bloop`, `whoosh`, `ding`, `click` secara lokal |
-| Tema warna & custom hex siap pakai | Bangun ulang dari nol tiap video | **6 tema siap pakai + custom warna hex** yang bisa diubah *live* di Remotion Studio (Zod) |
-| Template layout & *safe zone* 9:16 | Harus tulis ulang margin di setiap prompt | **4 template layout** (`clean-modern`, `pop-kinetic`, `split-broll`, `editorial-frame`) dengan batas aman tombol UI TikTok/Reels/Shorts |
+| Cleanup suara studio & `-14 LUFS` | Atur filter FFmpeg manual tiap sesi | **Script bawaan `enhance_audio.py`** (preset `podcast`/`natural` + video copy lossless) |
+| Potong jeda diam otomatis (*auto-cut*) | Perintah manual per video | **Script bawaan `detect_cuts.py`** (loudness EBU R128 + padding napas + penanda *punch-zoom*) |
+| Hapus *filler words* + highlight angka + `.srt` | Rapikan transkrip manual | **Script bawaan `process_captions.py`** (filter *umm/uhh/eee/anu*, auto-highlight angka/Rp/%, export `.srt`) |
+| Sound effects (SFX) siap pakai offline | Cari & unduh paket manual | **Script bawaan `generate_sfx.py`** menghasilkan WAV `pop`, `bloop`, `whoosh`, `ding`, `click` lokal |
+| Tema warna, template & kontrol live Studio | Bangun ulang dari nol tiap video | **6 tema + 4 template + custom hex** bisa diubah *live* lewat panel Zod di Studio |
+| Efek viral & *safe zone* multi-platform | Tulis ulang setiap prompt | **Text Behind Subject**, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`, **Bilingual Captions**, & *safe zone* `9:16` / `4:5` / `1:1` / `16:9` |
 
 ---
 
-## Pilihan Tema Warna Bawaan
+## Pilihan Tema Warna & Template Layout
 
 | Preset Tema | Warna Utama | Warna Sekunder | Karakter Visual |
 | :--- | :--- | :--- | :--- |
 | `citrus-pulse` | `#FF6B00` | `#FFB300` | Oranye hangat segar, energik & snappy |
 | `emerald-bounce` | `#10B981` | `#A3E635` | Hijau emerald/lime segar, animasi membal halus |
-| `cobalt-spark` | `#2563EB` | `#38BDF8` | Biru elektrik & cyan tajam, cocok untuk konten SaaS & AI |
+| `cobalt-spark` | `#2563EB` | `#38BDF8` | Biru elektrik & cyan tajam, cocok untuk SaaS & AI |
 | `crimson-noir` | `#E11D48` | `#FB7185` | Kontras gelap sinematik dengan pendar merah crimson |
 | `violet-neon` | `#7C3AED` | `#EC4899` | Ungu & magenta neon tegas, gaya kreatif & modern |
 | `monochrome-clean` | `#FFFFFF` | `#D4D4D8` | Hitam-putih minimalis bersih ala editorial iPhone/Apple |
-| `custom` | Bebas hex | Bebas hex | Timpa token warna apa pun langsung lewat prompt atau Remotion Studio |
-
-## Pilihan Template Layout
+| `custom` | Bebas hex | Bebas hex | Timpa token warna apa pun langsung lewat prompt atau Studio |
 
 | Template | Paling Cocok Untuk |
 | :--- | :--- |
@@ -67,11 +70,11 @@ Skill resmi Remotion mengajarkan agen AI **cara menulis kode Remotion yang valid
 
 ### Wajib (Required)
 - **Node.js (18+)** & `npx` (untuk menjalankan Remotion Studio & render video)
-- **FFmpeg & FFprobe** tersedia di `PATH` (untuk deteksi & potong jeda diam adaptif)
+- **FFmpeg & FFprobe** tersedia di `PATH` (untuk cleanup suara `-14 LUFS` & potong jeda diam adaptif)
 - **Python 3.10+** (hanya memakai *standard library*—tidak perlu `pip install`)
 
 ### Sangat Disarankan (Recommended)
-- **Official Remotion Agent Skills** — `prism-cut` mendelegasikan pembuatan project Remotion, transkripsi caption Whisper, preview Studio, dan render MP4 ke skill resmi Remotion agar selalu akurat dan mutakhir:
+- **Official Remotion Agent Skills** — `prism-cut` mendelegasikan scaffold Remotion, transkripsi Whisper, preview Studio, dan render MP4 ke skill resmi Remotion:
   ```bash
   npx skills add remotion-dev/skills
   ```
@@ -81,22 +84,32 @@ Skill resmi Remotion mengajarkan agen AI **cara menulis kode Remotion yang valid
 
 ## Cara Instalasi
 
-### Google Antigravity (Global — Aktif di Semua Workspace)
-
+### CLI Universal 1 Baris (Kompatibel Lintas Agen)
 ```bash
-git clone https://github.com/evanabaddon/prism-cut.git ~/.gemini/config/skills/prism-cut
+npx skills add evanabaddon/prism-cut
 ```
 
-Di Windows (PowerShell):
+### Script Installer 1 Baris (Antigravity, Claude Code, Cursor, Codex, Project)
 
+**Windows (PowerShell):**
 ```powershell
+# Default: Google Antigravity (~/.gemini/config/skills/prism-cut)
+irm https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.ps1 | iex
+
+# Atau clone langsung secara manual:
 git clone https://github.com/evanabaddon/prism-cut.git "$env:USERPROFILE\.gemini\config\skills\prism-cut"
 ```
 
-### Khusus Satu Project (Workspace Lokal)
-
+**macOS / Linux (Bash):**
 ```bash
-git clone https://github.com/evanabaddon/prism-cut.git .agents/skills/prism-cut
+# Default: Google Antigravity
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash
+
+# Pilih target Claude Code, Cursor, Codex, atau project saat ini (.agents/skills/prism-cut):
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target claude
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target cursor
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target codex
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target project
 ```
 
 ---
@@ -105,21 +118,23 @@ git clone https://github.com/evanabaddon/prism-cut.git .agents/skills/prism-cut
 
 Cukup beri perintah natural ke agen AI kamu:
 
-- *"Pakai skill `prism-cut` untuk edit `raw.mp4`, tema `cobalt-spark`, template `split-broll`."*
-- *"Edit video talking-head ini dengan `prism-cut`, template `pop-kinetic`, warna custom `#FF2E93` dan `#FFE600`, tambahkan callout card untuk 3 poin utama."*
-- *"Potong jeda diam dari `clip.mov`, generate SFX offline, lalu buka preview Remotion Studio."*
+- *"Pakai `prism-cut` untuk bersihkan audio ke -14 LUFS, potong jeda diam & filler words dari `raw.mp4`, lalu edit dengan tema `cobalt-spark` + `split-broll`."*
+- *"Edit klip ini pakai `prism-cut`: template `pop-kinetic`, warna custom `#FF2E93` & `#FFE600`, caption bilingual Indonesia + Inggris, `CounterStat` (`340%`), dan CTA end-card."*
+- *"Ubah `raw.mp4` jadi dua versi sekaligus (`9:16` Shorts dan `16:9` YouTube) pakai `prism-cut` dengan hook pembuka Text Behind Subject."*
 
 ### Menjalankan Script Bantu Secara Terpisah
 
-Deteksi jeda diam & buat daftar segmen potongan untuk Remotion:
-
 ```bash
-python scripts/detect_cuts.py public/raw.mp4 --min-silence 0.45 --pad-before 0.08 --pad-after 0.10 --fps 30 --out src/data/cuts.json
-```
+# 1. Bersihkan suara mentah & normalisasi ke -14 LUFS (video copy lossless)
+python scripts/enhance_audio.py public/raw.mp4 --preset podcast --out public/raw-clean.mp4
 
-Generate 5 file SFX WAV offline (`pop`, `bloop`, `whoosh`, `ding`, `click`):
+# 2. Deteksi jeda diam & buat daftar segmen potongan + penanda punch-zoom
+python scripts/detect_cuts.py public/raw-clean.mp4 --min-silence 0.45 --fps 30 --out src/data/cuts.json
 
-```bash
+# 3. Hapus filler words (ID/EN), auto-highlight angka/keyword & export .srt
+python scripts/process_captions.py src/data/captions.json --lang both --keywords "AI,gratis" --out src/data/captions-enriched.json --export-srt out/subtitles.srt
+
+# 4. Generate 5 file SFX WAV offline bebas royalti
 python scripts/generate_sfx.py --out-dir public/sfx
 ```
 
@@ -129,22 +144,28 @@ python scripts/generate_sfx.py --out-dir public/sfx
 
 ```text
 prism-cut/
-├── SKILL.md                           # Alur kerja utama skill untuk agen AI
-├── README.md                          # Dokumentasi Bahasa Inggris
-├── README.id.md                       # Dokumentasi Bahasa Indonesia
+├── SKILL.md                                  # Alur kerja utama skill untuk agen AI (v2.0)
+├── README.md                                 # Dokumentasi Bahasa Inggris
+├── README.id.md                              # Dokumentasi Bahasa Indonesia
+├── LICENSE                                   # Lisensi MIT
+├── install.ps1 / install.sh                  # Installer 1 baris lintas agen
 ├── assets/
-│   ├── previews/*.gif                 # Preview animasi ringan untuk galeri README
-│   └── samples/*.mp4                  # Sample video 720x1280 9:16 lengkap dengan SFX offline
+│   ├── previews/*.gif                        # 6 preview animasi ringan untuk galeri README
+│   └── samples/*.mp4                         # 6 sample video 720x1280 9:16 lengkap dengan SFX offline
 ├── references/
-│   ├── themes-and-templates.md        # Preset tema, template, safe zone & schema Zod
-│   └── components-and-sfx.md          # Blueprint komponen Remotion 4 & panduan mix SFX
+│   ├── themes-and-templates.md               # 6 preset tema, 4 template, safe zone & schema Zod
+│   ├── components-and-sfx.md                 # Blueprint komponen utama Remotion 4 & panduan mix SFX
+│   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
+│   └── multiplatform-and-bilingual.md        # Safe zone 9:16 / 4:5 / 1:1 / 16:9 & caption 2 bahasa
 └── scripts/
-    ├── detect_cuts.py                 # Detektor jeda diam adaptif FFmpeg & generator cut-list
-    └── generate_sfx.py                # Synthesizer SFX WAV offline tanpa dependensi eksternal
+    ├── enhance_audio.py                      # Cleanup suara & normalisasi 2-pass -14 LUFS
+    ├── detect_cuts.py                        # Detektor jeda diam adaptif FFmpeg & generator cut-list
+    ├── process_captions.py                   # Filter filler words ID/EN, highlighter keyword & export SRT
+    └── generate_sfx.py                       # Synthesizer SFX WAV offline tanpa dependensi eksternal
 ```
 
 ---
 
 ## Lisensi
 
-MIT
+MIT — lihat [LICENSE](LICENSE).

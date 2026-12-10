@@ -2,15 +2,20 @@
 
 > **English** | [Bahasa Indonesia](README.id.md)
 
-Multi-theme hybrid short-form video editing skill for AI coding agents (**Google Antigravity**, **Claude Code**, **Codex**, etc.) built on top of **Remotion 4** and **FFmpeg**.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Remotion 4](https://img.shields.io/badge/Remotion-4.x-0B84F3.svg)](https://remotion.dev)
+[![FFmpeg](https://img.shields.io/badge/FFmpeg-Auto--Cut%20%26%20--14%20LUFS-007808.svg)](https://ffmpeg.org)
+[![Multi-Agent Skill](https://img.shields.io/badge/Agents-Antigravity%20%7C%20Claude%20Code%20%7C%20Cursor%20%7C%20Codex-7C3AED.svg)](#installation)
 
-Turn raw talking-head footage into polished **9:16 TikTok / Instagram Reels / YouTube Shorts** videos via natural-language prompts—complete with adaptive silence auto-cutting, word-level dynamic captions, punch-in zooms, hook banners, floating callout cards, voice-preserving B-roll cutaways, and offline synthesized sound effects.
+Multi-theme hybrid video editing skill & motion design system for AI coding agents built on top of **Remotion 4** and **FFmpeg**.
+
+Turn raw talking-head footage into studio-grade **TikTok / Reels / YouTube Shorts (`9:16`), IG/LinkedIn Feed (`4:5`), Square (`1:1`), or YouTube (`16:9`)** edits via natural-language prompts—complete with **`-14 LUFS` voice cleanup**, **adaptive silence & filler-word auto-cutting**, **word-synced & bilingual captions**, **Text Behind Subject**, **animated stat counters**, **chapter progress bars**, **CTA end-cards**, **split-screen B-roll cutaways**, and **zero-dependency offline SFX**.
 
 ---
 
 ## Live Showcase
 
-All six built-in color themes and all four layout templates below were rendered directly with **Remotion 4** using `prism-cut`'s theme tokens, layout templates, and zero-dependency offline SFX (`scripts/generate_sfx.py`).
+All six built-in color themes and all four layout templates below were rendered directly with **Remotion 4** using `prism-cut`'s theme tokens, layout templates, and offline synthesized SFX (`scripts/generate_sfx.py`).
 
 | `citrus-pulse` + `clean-modern` | `emerald-bounce` + `pop-kinetic` | `cobalt-spark` + `split-broll` |
 | :---: | :---: | :---: |
@@ -26,21 +31,21 @@ All six built-in color themes and all four layout templates below were rendered 
 
 ## Why Prism Cut (Even If You Already Have Remotion)?
 
-If you already installed the official **Remotion Agent Skills**, you might wonder what `prism-cut` adds.
-
-Official Remotion skills teach your AI agent **how to write valid Remotion code** (APIs, syntax, Studio, rendering). **Prism Cut** sits on top as an **opinionated short-form editing pipeline & design system**, so you don't have to re-explain your editing workflow, color tokens, safe zones, zoom pacing, or sound design in every prompt.
+Official Remotion Agent Skills teach your AI agent **how to write valid Remotion code** (APIs, syntax, Studio, rendering). **Prism Cut** sits cleanly on top as an **opinionated creator editing pipeline & design system**, so you never have to re-prompt your audio chain, silence-cut parameters, safe zones, color tokens, or viral motion patterns from scratch.
 
 | Capability | Official Remotion Skills Only | Remotion + Prism Cut |
 | :--- | :--- | :--- |
-| Remotion 4 API & markup best practices | Included | Composes directly with official skills (no duplication) |
-| Adaptive silence removal (dead air auto-cut) | Manual FFmpeg commands per session | **Bundled `detect_cuts.py`** (EBU R128 loudness + breathing padding + punch-zoom JSON) |
-| Sound effects (SFX) ready offline | Manual download / external URLs | **Bundled `generate_sfx.py`** synthesizes `pop`, `bloop`, `whoosh`, `ding`, `click` WAVs locally |
-| Reusable visual themes & custom colors | Build from scratch every video | **6 curated themes + custom hex overrides** exposed live in Remotion Studio (Zod) |
-| Layout templates & 9:16 social safe zones | Specify margins every prompt | **4 layout templates** (`clean-modern`, `pop-kinetic`, `split-broll`, `editorial-frame`) with TikTok/Reels/Shorts safe-zone guardrails |
+| Remotion 4 API & markup best practices | Included | Composes cleanly with official skills (zero duplication) |
+| Studio voice cleanup & `-14 LUFS` loudness | Manual FFmpeg setup each time | **Bundled `enhance_audio.py`** (`podcast`/`natural` voice chain + lossless `-c:v copy`) |
+| Adaptive silence removal (dead air auto-cut) | Manual commands per video | **Bundled `detect_cuts.py`** (EBU R128 loudness + breathing padding + punch-zoom JSON) |
+| Filler-word cut + keyword highlight + `.srt` | Manual transcript cleanup | **Bundled `process_captions.py`** (ID/EN fillers, auto-highlight numbers/currencies, `.srt` export) |
+| Offline tactile sound effects (SFX) | Hunt/download packs manually | **Bundled `generate_sfx.py`** synthesizes `pop`, `bloop`, `whoosh`, `ding`, `click` WAVs locally |
+| Themes, templates & live Studio color picker | Build from scratch every video | **6 curated themes + 4 templates + custom hex overrides** exposed via Zod in Studio |
+| Viral motion & multi-platform safe zones | Re-specify every prompt | **Text Behind Subject**, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`, **Bilingual Captions**, & `9:16` / `4:5` / `1:1` / `16:9` safe zones |
 
 ---
 
-## Built-In Color Themes
+## Built-In Color Themes & Templates
 
 | Theme Preset | Primary | Secondary | Vibe |
 | :--- | :--- | :--- | :--- |
@@ -52,9 +57,7 @@ Official Remotion skills teach your AI agent **how to write valid Remotion code*
 | `monochrome-clean` | `#FFFFFF` | `#D4D4D8` | Clean minimalist Apple/iPhone editorial look |
 | `custom` | Any hex | Any hex | Override any color token live in Remotion Studio |
 
-## Layout Templates
-
-| Template | Best For |
+| Layout Template | Best For |
 | :--- | :--- |
 | `clean-modern` | Everyday talking-head tips with pill-highlighted captions & frosted callout cards |
 | `pop-kinetic` | High-energy hooks & viral reels with bold outline captions & dynamic punch-in cuts |
@@ -66,37 +69,47 @@ Official Remotion skills teach your AI agent **how to write valid Remotion code*
 ## Prerequisites
 
 ### Required
-- **Node.js (18+)** & `npx` (for Remotion rendering & Studio)
-- **FFmpeg & FFprobe** available in `PATH` (for adaptive silence auto-cutting)
-- **Python 3.10+** (standard library only—no `pip install` needed)
+- **Node.js (18+)** & `npx` (for Remotion Studio & rendering)
+- **FFmpeg & FFprobe** available in `PATH` (for `-14 LUFS` voice cleanup & adaptive silence cutting)
+- **Python 3.10+** (standard library only—zero `pip install` needed)
 
 ### Recommended
-- **Official Remotion Agent Skills** — `prism-cut` delegates Remotion scaffolding, Whisper caption transcription, Studio previews, and MP4 rendering to the official Remotion skills so instructions never go stale or conflict:
+- **Official Remotion Agent Skills** — `prism-cut` delegates Remotion scaffolding, Whisper transcription, Studio preview, and MP4 export to the official skills:
   ```bash
   npx skills add remotion-dev/skills
   ```
-  *(In Google Antigravity, you can also enable the built-in/official **Remotion** plugin.)*
+  *(In Google Antigravity, you can also enable the official **Remotion** plugin.)*
 
 ---
 
 ## Installation
 
-### Google Antigravity (Global — Available in All Workspaces)
-
+### Universal One-Line Skill CLI (Works Across Supported Agents)
 ```bash
-git clone https://github.com/evanabaddon/prism-cut.git ~/.gemini/config/skills/prism-cut
+npx skills add evanabaddon/prism-cut
 ```
 
-On Windows (PowerShell):
+### One-Line Installer Scripts (Antigravity, Claude Code, Cursor, Codex, Project)
 
+**Windows (PowerShell):**
 ```powershell
+# Default: Google Antigravity (~/.gemini/config/skills/prism-cut)
+irm https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.ps1 | iex
+
+# Or clone & target Claude Code / Cursor / Codex / Project:
 git clone https://github.com/evanabaddon/prism-cut.git "$env:USERPROFILE\.gemini\config\skills\prism-cut"
 ```
 
-### Project-Local Workspace
-
+**macOS / Linux (Bash):**
 ```bash
-git clone https://github.com/evanabaddon/prism-cut.git .agents/skills/prism-cut
+# Default: Google Antigravity
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash
+
+# Target Claude Code, Cursor, Codex, or current project (.agents/skills/prism-cut):
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target claude
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target cursor
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target codex
+curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target project
 ```
 
 ---
@@ -105,21 +118,23 @@ git clone https://github.com/evanabaddon/prism-cut.git .agents/skills/prism-cut
 
 Ask your AI agent naturally:
 
-- *"Use `prism-cut` to edit `raw.mp4` with the `cobalt-spark` theme and `split-broll` template."*
-- *"Edit this talking-head clip using `prism-cut`, template `pop-kinetic`, custom colors `#FF2E93` and `#FFE600`, and add callout cards for the 3 main tips."*
-- *"Auto-cut dead air from `clip.mov`, generate offline SFX, and open Remotion Studio preview."*
+- *"Use `prism-cut` to clean audio to -14 LUFS, auto-cut silence & fillers from `raw.mp4`, and edit with `cobalt-spark` + `split-broll`."*
+- *"Edit this clip with `prism-cut`: `pop-kinetic` template, custom colors `#FF2E93` and `#FFE600`, bilingual Indonesian + English captions, an animated `CounterStat` (`340%`), and a CTA end-card."*
+- *"Repurpose `raw.mp4` into both `9:16` Shorts and `16:9` YouTube using `prism-cut`, with a Text Behind Subject opening hook."*
 
 ### Standalone Helper Scripts
 
-Detect silences and generate Remotion cut segments:
-
 ```bash
-python scripts/detect_cuts.py public/raw.mp4 --min-silence 0.45 --pad-before 0.08 --pad-after 0.10 --fps 30 --out src/data/cuts.json
-```
+# 1. Clean raw voice & normalize to -14 LUFS (lossless video copy)
+python scripts/enhance_audio.py public/raw.mp4 --preset podcast --out public/raw-clean.mp4
 
-Generate offline tactile SFX WAV files:
+# 2. Detect silences & generate Remotion cut segments + punch-zoom markers
+python scripts/detect_cuts.py public/raw-clean.mp4 --min-silence 0.45 --fps 30 --out src/data/cuts.json
 
-```bash
+# 3. Strip ID/EN filler words, auto-highlight numbers/keywords & export .srt
+python scripts/process_captions.py src/data/captions.json --lang both --keywords "AI,gratis" --out src/data/captions-enriched.json --export-srt out/subtitles.srt
+
+# 4. Synthesize 5 offline royalty-free WAV SFX cues
 python scripts/generate_sfx.py --out-dir public/sfx
 ```
 
@@ -129,22 +144,28 @@ python scripts/generate_sfx.py --out-dir public/sfx
 
 ```text
 prism-cut/
-├── SKILL.md                           # Main agent skill workflow
-├── README.md                          # English documentation & live showcase
-├── README.id.md                       # Indonesian documentation (Bahasa Indonesia)
+├── SKILL.md                                  # Main agent skill workflow (v2.0)
+├── README.md                                 # English documentation & live showcase
+├── README.id.md                              # Indonesian documentation (Bahasa Indonesia)
+├── LICENSE                                   # MIT License
+├── install.ps1 / install.sh                  # Multi-agent 1-line installers
 ├── assets/
-│   ├── previews/*.gif                 # Lightweight animated previews for README gallery
-│   └── samples/*.mp4                  # Rendered 720x1280 9:16 sample videos with offline SFX
+│   ├── previews/*.gif                        # 6 lightweight animated previews for README gallery
+│   └── samples/*.mp4                         # 6 rendered 720x1280 9:16 samples with offline SFX
 ├── references/
-│   ├── themes-and-templates.md        # Color presets, templates, safe zones & Zod schema
-│   └── components-and-sfx.md          # Remotion 4 component blueprints & SFX mix map
+│   ├── themes-and-templates.md               # 6 color presets, 4 templates, safe zones & Zod schema
+│   ├── components-and-sfx.md                 # Core Remotion 4 component blueprints & SFX mix map
+│   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
+│   └── multiplatform-and-bilingual.md        # 9:16 / 4:5 / 1:1 / 16:9 safe zones & dual-language captions
 └── scripts/
-    ├── detect_cuts.py                 # Adaptive FFmpeg silence detector & cut-list generator
-    └── generate_sfx.py                # Zero-dependency offline WAV SFX synthesizer
+    ├── enhance_audio.py                      # Two-pass -14 LUFS voice cleaner & normalizer
+    ├── detect_cuts.py                        # Adaptive FFmpeg silence detector & cut-list generator
+    ├── process_captions.py                   # ID/EN filler-word filter, keyword highlighter & SRT exporter
+    └── generate_sfx.py                       # Zero-dependency offline WAV SFX synthesizer
 ```
 
 ---
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
