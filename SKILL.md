@@ -108,8 +108,18 @@ Load `remotion-markup` and `remotion-interactivity`:
 - Viral components (`TextBehindSubjectShot`, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`): [Viral Effects & Components](./references/viral-effects-and-components.md).
 - Optional Cover Still (`PrismCover`): [Long-Form Clipper Guide](./references/longform-clipper.md).
 
-### Step 7: Preview, Validate & Export
+### Step 7: Preview, Validate, Organize & Export
 
 1. Run `npx tsc --noEmit`.
 2. Open `npx remotion studio` (`remotion-studio`) so the user can live-switch themes, templates, custom hex colors, and preview cuts.
 3. Only run `npx remotion render` (`remotion-render`) or `npx remotion still PrismCover out/cover.png` when the user explicitly requests export.
+4. **Multi-Content Folder Convention (Drive/Publish Ready)**: Organize every video project cleanly under `prism-clips/<content-slug>/` (e.g. `prism-clips/tirta-x-aloy/`) so multiple contents never mix and `ready-to-upload/` can be uploaded straight to Google Drive:
+   ```text
+   prism-clips/<content-slug>/
+   ├── ready-to-upload/            # Clean deliverables only (ready for Drive/social upload)
+   │   ├── <clip-id>/              # Paired .mp4 + cover .png + .srt per clip
+   │   ├── publish-kit.md          # Hook titles, captions, pinned comments & hashtags
+   │   └── highlights.json         # Ranked viral highlight metadata
+   ├── raw-archive/                # Raw downloaded clips & full episode transcripts
+   └── remotion-project/           # Editable Remotion source & assets for future tweaks
+   ```
