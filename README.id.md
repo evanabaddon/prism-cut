@@ -7,9 +7,11 @@
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-Auto--Cut%20%26%20--14%20LUFS-007808.svg)](https://ffmpeg.org)
 [![Multi-Agent Skill](https://img.shields.io/badge/Agents-Antigravity%20%7C%20Claude%20Code%20%7C%20Cursor%20%7C%20Codex-7C3AED.svg)](#cara-instalasi)
 
-Skill editing video *hybrid* & sistem *motion design* multi-tema untuk AI coding agent yang dibangun di atas **Remotion 4** dan **FFmpeg**.
+**Skill editing video hybrid multi-tema & clipper podcast viral lokal** untuk AI coding agent yang dibangun di atas **Remotion 4** dan **FFmpeg**.
 
-Ubah rekaman *talking-head* mentah menjadi video siap tayang untuk **TikTok / Reels / YouTube Shorts (`9:16`), IG/LinkedIn Feed (`4:5`), Square (`1:1`), atau YouTube (`16:9`)** hanya lewat prompt bahasa natural—lengkap dengan **cleanup suara studio `-14 LUFS`**, **potong jeda diam & kata pengisi (*filler words*) otomatis**, **caption dinamis & bilingual 2 bahasa**, **efek *Text Behind Subject***, **animated stat counter**, **chapter progress bar**, **CTA end-card**, **B-roll *split-screen***, dan **SFX offline tanpa dependensi**.
+Dua alur kerja lengkap dalam satu skill ringan:
+1. **Direct Short-Form Editor**: Ubah rekaman *talking-head* mentah jadi video **9:16, 4:5, 1:1, atau 16:9** dengan **cleanup suara `-14 LUFS`**, **potong jeda diam & *filler words* otomatis**, **caption dinamis & bilingual**, ***Text Behind Subject***, **animated stat counter**, **chapter bar**, **CTA end-card**, **B-roll *split-screen***, dan **SFX offline**.
+2. **Long-Form / Podcast Viral Clipper** *(ala OpusClip/AutoClip, tanpa Redis/server/API key tambahan)*: Tempel **link YouTube/podcast** atau video 16:9 panjang → tarik subtitle cepat → **AI Viral Highlight Scoring (`0–100`)** → download HD **khusus segmen terbaik saja** → **smart `16:9 → 9:16` face-track crop atau 2-speaker podcast split** → poles motion graphics Remotion 4 → **auto cover thumbnail (`remotion still`) + publish kit**!
 
 ---
 
@@ -29,19 +31,16 @@ Keenam tema warna bawaan dan keempat template layout di bawah ini dirender langs
 
 ---
 
-## Kenapa Pakai Prism Cut (Meski Sudah Punya Remotion)?
+## Kenapa Prism Cut? (Dibanding Remotion Saja & Auto-Clipper Biasa)
 
-Skill resmi Remotion mengajarkan agen AI **cara menulis kode Remotion yang valid** (API, sintaks, Studio, render). **Prism Cut** bekerja rapi di atasnya sebagai **alur kerja editing siap pakai & sistem desain kreator**, sehingga kamu tidak perlu mengulang prompt panjang soal cleanup audio, potong jeda diam, *safe zone*, palet warna, atau komponen viral setiap kali mengedit video baru.
-
-| Kemampuan | Hanya Skill Resmi Remotion | Remotion + Prism Cut |
-| :--- | :--- | :--- |
-| Best practice & API Remotion 4 | Sudah ada | Terhubung langsung ke skill resmi (tanpa duplikasi) |
-| Cleanup suara studio & `-14 LUFS` | Atur filter FFmpeg manual tiap sesi | **Script bawaan `enhance_audio.py`** (preset `podcast`/`natural` + video copy lossless) |
-| Potong jeda diam otomatis (*auto-cut*) | Perintah manual per video | **Script bawaan `detect_cuts.py`** (loudness EBU R128 + padding napas + penanda *punch-zoom*) |
-| Hapus *filler words* + highlight angka + `.srt` | Rapikan transkrip manual | **Script bawaan `process_captions.py`** (filter *umm/uhh/eee/anu*, auto-highlight angka/Rp/%, export `.srt`) |
-| Sound effects (SFX) siap pakai offline | Cari & unduh paket manual | **Script bawaan `generate_sfx.py`** menghasilkan WAV `pop`, `bloop`, `whoosh`, `ding`, `click` lokal |
-| Tema warna, template & kontrol live Studio | Bangun ulang dari nol tiap video | **6 tema + 4 template + custom hex** bisa diubah *live* lewat panel Zod di Studio |
-| Efek viral & *safe zone* multi-platform | Tulis ulang setiap prompt | **Text Behind Subject**, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`, **Bilingual Captions**, & *safe zone* `9:16` / `4:5` / `1:1` / `16:9` |
+| Kemampuan | Hanya Skill Remotion | Auto-Clipper Biasa *(AutoClip / OpusClip)* | **Prism Cut + Remotion 4** |
+| :--- | :--- | :--- | :--- |
+| Infrastruktur yang dibutuhkan | Node.js | FastAPI + Redis + Celery / langganan SaaS berbayar | **Tanpa server, tanpa Redis, tanpa API key LLM tambahan** |
+| Ambil URL & cari momen viral | Manual | Download video penuh + API LLM eksternal | **`fetch_media.py` (tarik subs dulu + download HD per segmen)** + agen AI langsung beri skor `0–100` |
+| Smart `16:9 → 9:16` reframe | Crop manual | Face-tracking crop | **`smart_crop.py`** (OpenCV EMA face tracking + **2-speaker podcast split** otomatis + fallback FFmpeg) |
+| Cleanup suara `-14 LUFS` & auto-cut | Perintah FFmpeg manual | Potong dasar saja | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (filter filler ID/EN) |
+| Visual & motion graphics | Bangun dari nol tiap video | Subtitle statis FFmpeg | **6 tema + 4 template + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, SFX offline |
+| Cover thumbnail & materi upload | Buat manual | Ambil frame mentah | **Auto `PrismCover` `<Still>` PNG** + `publish-kit.md` (judul, caption, hashtag) |
 
 ---
 
@@ -69,22 +68,24 @@ Skill resmi Remotion mengajarkan agen AI **cara menulis kode Remotion yang valid
 ## Prasyarat
 
 ### Wajib (Required)
-- **Node.js (18+)** & `npx` (untuk menjalankan Remotion Studio & render video)
-- **FFmpeg & FFprobe** tersedia di `PATH` (untuk cleanup suara `-14 LUFS` & potong jeda diam adaptif)
-- **Python 3.10+** (hanya memakai *standard library*—tidak perlu `pip install`)
+- **Node.js (18+)** & `npx` (Remotion Studio & render video)
+- **FFmpeg & FFprobe** di `PATH` (cleanup suara `-14 LUFS`, potong jeda diam adaptif, 2-speaker podcast split)
+- **Python 3.10+** (cukup *standard library* untuk semua script utama)
 
-### Sangat Disarankan (Recommended)
-- **Official Remotion Agent Skills** — `prism-cut` mendelegasikan scaffold Remotion, transkripsi Whisper, preview Studio, dan render MP4 ke skill resmi Remotion:
+### Disarankan & Opsional
+- **Official Remotion Agent Skills** *(Disarankan)* — untuk scaffold project, transkripsi Whisper, preview Studio, dan render:
   ```bash
   npx skills add remotion-dev/skills
   ```
-  *(Di Google Antigravity, kamu juga cukup mengaktifkan plugin resmi **Remotion**.)*
+- **Untuk Mode Long-Form URL Clipper** *(Opsional)*:
+  - `yt-dlp` (`pip install -U yt-dlp`) — untuk mengambil subtitle & download segmen video langsung dari URL YouTube/podcast
+  - `opencv-python` (`pip install opencv-python`) — mengaktifkan *face tracking* halus di `smart_crop.py` *(jika tidak dipasang, otomatis fallback ke FFmpeg center/podcast-split)*
 
 ---
 
 ## Cara Instalasi
 
-### CLI Universal 1 Baris (Kompatibel Lintas Agen)
+### CLI Universal 1 Baris
 ```bash
 npx skills add evanabaddon/prism-cut
 ```
@@ -95,9 +96,6 @@ npx skills add evanabaddon/prism-cut
 ```powershell
 # Default: Google Antigravity (~/.gemini/config/skills/prism-cut)
 irm https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.ps1 | iex
-
-# Atau clone langsung secara manual:
-git clone https://github.com/evanabaddon/prism-cut.git "$env:USERPROFILE\.gemini\config\skills\prism-cut"
 ```
 
 **macOS / Linux (Bash):**
@@ -118,23 +116,32 @@ curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.
 
 Cukup beri perintah natural ke agen AI kamu:
 
-- *"Pakai `prism-cut` untuk bersihkan audio ke -14 LUFS, potong jeda diam & filler words dari `raw.mp4`, lalu edit dengan tema `cobalt-spark` + `split-broll`."*
-- *"Edit klip ini pakai `prism-cut`: template `pop-kinetic`, warna custom `#FF2E93` & `#FFE600`, caption bilingual Indonesia + Inggris, `CounterStat` (`340%`), dan CTA end-card."*
-- *"Ubah `raw.mp4` jadi dua versi sekaligus (`9:16` Shorts dan `16:9` YouTube) pakai `prism-cut` dengan hook pembuka Text Behind Subject."*
+- **Mode Clipper Podcast Viral:** *"Pakai `prism-cut` untuk `https://youtube.com/watch?v=...` — cari 3 momen paling viral, download klip #1 saja, ubah jadi 2-speaker podcast split, edit dengan tema `citrus-pulse`, dan buatkan cover PNG + publish kit."*
+- **Edit Klip Talking-Head Langsung:** *"Pakai `prism-cut` untuk bersihkan `raw.mp4` ke -14 LUFS, potong jeda diam & filler words, terapkan `cobalt-spark` + `split-broll`, dan generate SFX offline."*
+- **Multi-Platform + Bilingual:** *"Edit klip ini pakai `prism-cut` (`pop-kinetic`, warna custom `#FF2E93` & `#FFE600`, caption Indonesia + Inggris, hook Text Behind Subject) untuk `9:16` Shorts dan `16:9` YouTube sekaligus."*
 
 ### Menjalankan Script Bantu Secara Terpisah
 
 ```bash
-# 1. Bersihkan suara mentah & normalisasi ke -14 LUFS (video copy lossless)
-python scripts/enhance_audio.py public/raw.mp4 --preset podcast --out public/raw-clean.mp4
+# 1. Tarik metadata + subtitle YouTube saja (Tahap 1 penilaian momen viral)
+python scripts/fetch_media.py "<YOUTUBE_URL>" --subs-only --out-dir public/source --filename episode
 
-# 2. Deteksi jeda diam & buat daftar segmen potongan + penanda punch-zoom
+# 2. Download HANYA segmen highlight terbaik dalam HD (Tahap 2)
+python scripts/fetch_media.py "<YOUTUBE_URL>" --section "00:14:22-00:15:14" --out-dir public --filename raw
+
+# 3. Smart 16:9 -> 9:16 face-tracking crop atau 2-speaker podcast split
+python scripts/smart_crop.py public/raw.mp4 --mode auto --out-track src/data/cropTrack.json --out-video public/raw-vertical.mp4
+
+# 4. Cleanup suara & normalisasi ke -14 LUFS (video copy lossless)
+python scripts/enhance_audio.py public/raw-vertical.mp4 --preset podcast --out public/raw-clean.mp4
+
+# 5. Deteksi jeda diam & buat daftar segmen potongan + penanda punch-zoom
 python scripts/detect_cuts.py public/raw-clean.mp4 --min-silence 0.45 --fps 30 --out src/data/cuts.json
 
-# 3. Hapus filler words (ID/EN), auto-highlight angka/keyword & export .srt
+# 6. Hapus filler words ID/EN, auto-highlight angka/keyword & export .srt
 python scripts/process_captions.py src/data/captions.json --lang both --keywords "AI,gratis" --out src/data/captions-enriched.json --export-srt out/subtitles.srt
 
-# 4. Generate 5 file SFX WAV offline bebas royalti
+# 7. Generate 5 file SFX WAV offline bebas royalti
 python scripts/generate_sfx.py --out-dir public/sfx
 ```
 
@@ -144,7 +151,7 @@ python scripts/generate_sfx.py --out-dir public/sfx
 
 ```text
 prism-cut/
-├── SKILL.md                                  # Alur kerja utama skill untuk agen AI (v2.0)
+├── SKILL.md                                  # Alur kerja utama skill (Workflow A + Workflow B)
 ├── README.md                                 # Dokumentasi Bahasa Inggris
 ├── README.id.md                              # Dokumentasi Bahasa Indonesia
 ├── LICENSE                                   # Lisensi MIT
@@ -156,8 +163,11 @@ prism-cut/
 │   ├── themes-and-templates.md               # 6 preset tema, 4 template, safe zone & schema Zod
 │   ├── components-and-sfx.md                 # Blueprint komponen utama Remotion 4 & panduan mix SFX
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
-│   └── multiplatform-and-bilingual.md        # Safe zone 9:16 / 4:5 / 1:1 / 16:9 & caption 2 bahasa
+│   ├── multiplatform-and-bilingual.md        # Safe zone 9:16 / 4:5 / 1:1 / 16:9 & caption 2 bahasa
+│   └── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
 └── scripts/
+    ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
+    ├── smart_crop.py                         # Reframe 16:9 -> 9:16 OpenCV face-track & 2-speaker podcast split
     ├── enhance_audio.py                      # Cleanup suara & normalisasi 2-pass -14 LUFS
     ├── detect_cuts.py                        # Detektor jeda diam adaptif FFmpeg & generator cut-list
     ├── process_captions.py                   # Filter filler words ID/EN, highlighter keyword & export SRT

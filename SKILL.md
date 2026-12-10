@@ -1,25 +1,23 @@
 ---
 name: prism-cut
 description: >-
-  Hybrid video editing workflow and multi-theme motion design pack built on
-  Remotion 4 and FFmpeg. Use when the user asks to edit talking-head or
-  short-form videos (TikTok, Reels, YouTube Shorts, 9:16, 4:5, 1:1, 16:9),
-  normalize voice audio to -14 LUFS, auto-cut silence and filler words, add
-  dynamic or bilingual captions with keyword highlights, punch-in zooms,
-  callout cards, B-roll cutaways, Text Behind Subject matting, animated stat
-  counters, chapter progress bars, CTA end-cards, and offline sound effects,
-  or customize video color themes and layout templates.
+  Hybrid video editing workflow, long-form viral podcast clipper, and
+  multi-theme motion design pack built on Remotion 4 and FFmpeg. Use when the
+  user asks to turn a YouTube URL, podcast, or long 16:9 video into viral 9:16
+  Shorts/Reels/TikTok clips (highlight scoring, yt-dlp section fetch, smart
+  face-track crop or 2-speaker podcast split, cover thumbnail & publish kit),
+  OR edit talking-head/short-form videos (9:16, 4:5, 1:1, 16:9) with -14 LUFS
+  voice cleanup, silence & filler-word auto-cut, dynamic/bilingual captions,
+  Text Behind Subject, animated stat counters, chapter bars, CTA end-cards,
+  split-screen B-roll, offline SFX, and custom color themes/templates.
 ---
 
-# Prism Cut — Multi-Theme Hybrid Video Editing Skill
+# Prism Cut — Multi-Theme Video Editor & Viral Clipper Skill
 
-End-to-end agentic video editing workflow combining **studio-cleaned talking-head
-footage** (EBU R128 `-14 LUFS` voice cleanup + adaptive silence & filler-word
-cutting + punch-in zooms + word-synced or bilingual captions) with **high-retention
-motion graphics** (hook banners, callout cards, split-screen B-roll, Text Behind
-Subject, animated stat counters, chapter bars, CTA end-cards) and **offline
-tactile SFX**, with **selectable themes, templates, custom hex colors, and
-multi-platform framing**.
+End-to-end agentic video editing skill supporting **two seamless workflows**:
+
+- **Workflow A — Direct Short-Form Polish**: You already have a raw talking-head clip -> clean audio to `-14 LUFS`, auto-cut silence & fillers, add dynamic/bilingual captions, motion graphics, offline SFX, preview & export.
+- **Workflow B — Long-Form / Podcast Viral Clipper** *(OpusClip-style, local-first, zero Redis/API keys)*: Paste a YouTube/podcast URL or long 16:9 file -> fetch subtitles fast -> AI Viral Highlight Scoring (`0–100`) -> download ONLY the winning highlight section -> smart `16:9 -> 9:16` face-tracking or 2-speaker split -> polish with Workflow A -> render `PrismCover` thumbnail + `publish-kit.md`.
 
 > Always pair this skill with the installed Remotion skills (`remotion-best-practices`,
 > `remotion-create`, `remotion-captions`, `remotion-markup`, `remotion-interactivity`,
@@ -27,104 +25,91 @@ multi-platform framing**.
 
 ---
 
-## Step 1: Intake, Format, Theme & Template Selection
+## Workflow B: Long-Form / Podcast Viral Clipper *(Run first if input is a URL or long 16:9 video)*
 
-Before writing code, confirm (or state smart defaults if the user wants fast execution):
+Follow [Long-Form Clipper Guide](./references/longform-clipper.md) in full:
 
-1. **Source Media & Target Formats**
-   - Raw talking-head clip(s) and optional B-roll clips (copied into `public/`).
-   - Canvas format(s): default `1080x1920` (`9:16` Shorts/Reels/TikTok @ 30 fps). Also supports multi-platform repurposing (`4:5` IG/LinkedIn Feed `1080x1350`, `1:1` Square `1080x1080`, `16:9` YouTube `1920x1080`). See [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
-2. **Color Theme Preset (or Custom Hex Colors)**
-   See [Themes & Templates](./references/themes-and-templates.md) for exact tokens:
-   - `citrus-pulse` — Vibrant warm orange & amber (`#FF6B00` / `#FFB300`), energetic snappy pop.
-   - `emerald-bounce` — Fresh emerald & lime (`#10B981` / `#A3E635`), smooth rubbery bounce.
-   - `cobalt-spark` — Sharp electric blue & cyan (`#2563EB` / `#38BDF8`), SaaS / AI explainer.
-   - `crimson-noir` — Deep high-contrast dark grade with crimson glow (`#E11D48` / `#FB7185`).
-   - `violet-neon` — Vivid violet & magenta (`#7C3AED` / `#EC4899`), bold trend-forward look.
-   - `monochrome-clean` — Crisp white/zinc editorial contrast (`#FFFFFF` / `#18181B`), Apple minimal feel.
-   - `custom` — User-provided hex colors (`primaryColor`, `secondaryColor`, `textColor`, `surfaceColor`).
-3. **Layout Template**
-   - `clean-modern` *(default)* — Full-bleed talking-head, pill-highlighted captions, frosted callouts.
-   - `pop-kinetic` — Bold thick-outline uppercase bouncy captions, strong punch-in cuts, stat badges.
-   - `split-broll` — Split-screen B-roll cutaways while keeping talking-head face visible and voice live.
-   - `editorial-frame` — Subtle color grade + vignette, refined lower-third callouts, calm motion.
-
-Always expose **theme preset, layout template, and custom hex color overrides** in the
-composition's **Zod schema (`defaultProps`)** so the user can swap themes or tweak
-colors live inside Remotion Studio.
+1. **Stage 1 — Fast Metadata & Subtitles Fetch** *(saves bandwidth — skips downloading full 4K video)*:
+   ```bash
+   python "<SKILL_DIR>/scripts/fetch_media.py" "<URL>" --subs-only --sub-langs "id,en" --out-dir "public/source" --filename "episode"
+   ```
+   *(If no subtitles exist, use `--audio-only` and transcribe with `remotion-captions`.)*
+2. **Stage 2 — AI Viral Highlight Scoring (`0–100`)**:
+   Score the transcript using the 4-factor rubric (Hook Strength, Retention, Standalone Value, Shareability) and write top 3–5 ranked clips to `src/data/highlights.json`. Present candidates to the user (or auto-select Rank #1 if asked for full autopilot).
+3. **Stage 3 — Section-Only HD Download**:
+   ```bash
+   python "<SKILL_DIR>/scripts/fetch_media.py" "<URL>" --section "00:14:22-00:15:14" --out-dir "public" --filename "raw"
+   ```
+4. **Stage 4 — Smart `16:9 -> 9:16` Reframing (Face Tracking or 2-Speaker Podcast Split)**:
+   ```bash
+   python "<SKILL_DIR>/scripts/smart_crop.py" "public/raw.mp4" --mode auto --out-track "src/data/cropTrack.json" --out-video "public/raw-vertical.mp4"
+   ```
+   - Automatically detects 1 speaker (`face-track` smooth crop when `opencv-python` is installed) or 2 simultaneous speakers (`podcast-split` top/bottom split-screen via pure FFmpeg).
+5. **Continue into Workflow A (Step 1–7)** using `public/raw-vertical.mp4` (or `public/raw.mp4` + `cropTrack.json`), then generate the cover still (`npx remotion still PrismCover out/cover.png`) and `out/publish-kit.md`!
 
 ---
 
-## Step 2: Bootstrap the Remotion Project
+## Workflow A: Direct Short-Form Hybrid Editing
 
-- If no Remotion project exists yet, load `remotion-create` and scaffold the project.
-- Install needed packages with `npx remotion add`:
+### Step 1: Intake, Format, Theme & Template Selection
+
+Confirm (or state smart defaults):
+1. **Source Media & Formats**: Default `1080x1920` (`9:16` @ 30fps); supports multi-platform repurposing (`4:5` `1080x1350`, `1:1` `1080x1080`, `16:9` `1920x1080`). See [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
+2. **Color Theme Preset (or Custom Hex)** — see [Themes & Templates](./references/themes-and-templates.md):
+   - `citrus-pulse` (`#FF6B00` / `#FFB300`) · `emerald-bounce` (`#10B981` / `#A3E635`) · `cobalt-spark` (`#2563EB` / `#38BDF8`) · `crimson-noir` (`#E11D48` / `#FB7185`) · `violet-neon` (`#7C3AED` / `#EC4899`) · `monochrome-clean` (`#FFFFFF` / `#18181B`) · `custom` (any hex).
+3. **Layout Template**:
+   - `clean-modern` *(default)* · `pop-kinetic` · `split-broll` · `editorial-frame`.
+
+Always expose theme preset, layout template, and custom hex overrides in the
+composition's **Zod schema (`defaultProps`)** for live editing in Remotion Studio.
+
+### Step 2: Bootstrap the Remotion Project
+
+- If no project exists, load `remotion-create` and scaffold it.
+- Install needed packages via `npx remotion add`:
   ```bash
   npx remotion add @remotion/media @remotion/captions @remotion/transitions @remotion/effects @remotion/google-fonts zod
   ```
-  *(If using Text Behind Subject, also add `@remotion/video-matting`, `@huggingface/transformers`, `mediabunny`, `@mediabunny/server` per `remotion-markup/video-matting.md`.)*
-- Copy source footage into `public/` and reference local files via `staticFile()`.
+  *(For Text Behind Subject, also add `@remotion/video-matting`, `@huggingface/transformers`, `mediabunny`, `@mediabunny/server`.)*
 
----
+### Step 3: Studio Audio Cleanup & Auto-Cut Silence
 
-## Step 3: Audio Cleanup & Auto-Cut Silence
-
-### 3A. Studio Voice Cleanup & `-14 LUFS` Normalization *(Recommended for phone/raw mic audio)*
-```bash
-python "<SKILL_DIR>/scripts/enhance_audio.py" "public/raw.mp4" --preset podcast --target-lufs -14 --out "public/raw-clean.mp4"
-```
-Presets: `podcast` (rumble cut + light denoise + gentle compressor + vocal presence + `-14 LUFS`), `natural`, or `loudnorm-only`. Copies video stream losslessly (`-c:v copy`).
-
-### 3B. Adaptive Silence Detection (Auto-Cut Dead Air)
-```bash
-python "<SKILL_DIR>/scripts/detect_cuts.py" "public/raw-clean.mp4" --min-silence 0.45 --pad-before 0.08 --pad-after 0.10 --fps 30 --out "src/data/cuts.json"
-```
-- Verify `src/data/cuts.json` segments. Adjust with `--threshold-offset -4` (cut less) or `+3` (cut more) if needed.
-
----
-
-## Step 4: Transcribe, Remove Filler Words & Auto-Highlight
-
-1. Load `remotion-captions` (`transcribe-captions.md` or `import-srt-captions.md`) to generate word-level `Caption[]` JSON aligned to source timestamps.
-2. Clean filler words (`umm`, `uhh`, `eee`, `anu`, etc.), auto-tag numbers/currencies/keywords for accent highlights + SFX hits, and optionally export `.srt`:
-   ```bash
-   python "<SKILL_DIR>/scripts/process_captions.py" "src/data/captions.json" --lang both --keywords "AI,gratis,rahasia" --out "src/data/captions-enriched.json" --export-srt "out/subtitles.srt"
-   ```
-3. If the user wants **bilingual captions** (e.g., Indonesian + English), follow [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
-
----
-
-## Step 5: Prepare Offline Sound Effects (SFX)
-
-- **Offline synthesized SFX** (zero external downloads):
+- **Voice Cleanup & `-14 LUFS` Normalization** *(lossless video copy)*:
   ```bash
-  python "<SKILL_DIR>/scripts/generate_sfx.py" --out-dir "public/sfx"
+  python "<SKILL_DIR>/scripts/enhance_audio.py" "public/raw.mp4" --preset podcast --target-lufs -14 --out "public/raw-clean.mp4"
   ```
-  Generates `pop.wav`, `bloop.wav`, `whoosh.wav`, `ding.wav`, and `click.wav`.
-- Optionally pair with online Remotion SFX URLs (`remotion-markup/sfx.md`).
-- Mix SFX at `volume={0.22}`–`0.35` and duck BGM to `volume={0.08}`–`0.12`.
+- **Adaptive Silence Detection**:
+  ```bash
+  python "<SKILL_DIR>/scripts/detect_cuts.py" "public/raw-clean.mp4" --min-silence 0.45 --pad-before 0.08 --pad-after 0.10 --fps 30 --out "src/data/cuts.json"
+  ```
 
----
+### Step 4: Transcribe, Strip Filler Words & Auto-Highlight
 
-## Step 6: Build the Editable Hybrid Composition
+1. Load `remotion-captions` (`transcribe-captions.md` or `import-srt-captions.md`) for word-level `Caption[]` JSON.
+2. Clean ID/EN filler words, auto-highlight numbers/currencies/keywords + SFX cues, and optionally export `.srt`:
+   ```bash
+   python "<SKILL_DIR>/scripts/process_captions.py" "src/data/captions.json" --lang both --keywords "AI,gratis" --out "src/data/captions-enriched.json" --export-srt "out/subtitles.srt"
+   ```
+3. For **bilingual captions**, follow [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
 
-Load `remotion-markup` and `remotion-interactivity` before writing TSX:
+### Step 5: Prepare Offline Sound Effects (SFX)
 
-1. **Theme & Safe-Zone Setup**: Use `src/theme.ts` ([Themes & Templates](./references/themes-and-templates.md)) and `getSafeZone(width, height)` ([Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md)).
-2. **Timeline Architecture**:
-   - Use `<TransitionSeries>` for auto-cut speech clips; keep `<Video>` and shot-synced captions inside the same `<TransitionSeries.Sequence trimBefore={...} durationInFrames={...}>`.
-   - Place persistent overlays, hook banner, callout cards, split-screen B-roll, SFX cues, and BGM on sibling `<Sequence>` layers.
-   - Keep talking-head voice audio live during B-roll cutaways.
-3. **Core & Viral Motion Components**:
-   - Core blueprints (`PrismCaptions`, `HookBanner`, `CalloutCard`, `BrollCutaway`, `ProgressBar`): [Components & SFX](./references/components-and-sfx.md).
-   - High-retention upgrades (`TextBehindSubjectShot`, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`): [Viral Effects & Components](./references/viral-effects-and-components.md).
-4. **Remotion 4 Rules**: Use `<Video>` & `<Audio>` from `@remotion/media`, isolate `useCurrentFrame()` in leaf components, animate via inline `interpolate()` + `Easing.spring()` with CSS `scale`/`translate`/`rotate`.
+```bash
+python "<SKILL_DIR>/scripts/generate_sfx.py" --out-dir "public/sfx"
+```
+Generates `pop.wav`, `bloop.wav`, `whoosh.wav`, `ding.wav`, and `click.wav`. Keep SFX at `volume={0.22}`–`0.35` and BGM at `volume={0.08}`–`0.12`.
 
----
+### Step 6: Build the Editable Hybrid Composition
 
-## Step 7: Preview, Validate & Export
+Load `remotion-markup` and `remotion-interactivity`:
+- Use `src/theme.ts` ([Themes & Templates](./references/themes-and-templates.md)) and `getSafeZone()` ([Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md)).
+- Keep `<Video>` + shot-synced captions inside `<TransitionSeries.Sequence trimBefore={...} durationInFrames={...}>`.
+- Core overlays (`PrismCaptions`, `HookBanner`, `CalloutCard`, `BrollCutaway`, `ProgressBar`): [Components & SFX](./references/components-and-sfx.md).
+- Viral components (`TextBehindSubjectShot`, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`): [Viral Effects & Components](./references/viral-effects-and-components.md).
+- Optional Cover Still (`PrismCover`): [Long-Form Clipper Guide](./references/longform-clipper.md).
 
-1. **Typecheck**: Run `npx tsc --noEmit`.
-2. **Open Studio**: Load `remotion-best-practices` / `remotion-studio` and run `npx remotion studio` so the user can live-switch themes, templates, custom hex colors, and multi-platform compositions.
-3. **Spot-Check**: Verify audio-caption sync, safe zones for each target aspect ratio, contrast readability, and smooth cut seams.
-4. **Render (Only When Requested)**: Export final MP4(s) via `npx remotion render` (`remotion-render` skill) only when the user explicitly asks to render.
+### Step 7: Preview, Validate & Export
+
+1. Run `npx tsc --noEmit`.
+2. Open `npx remotion studio` (`remotion-studio`) so the user can live-switch themes, templates, custom hex colors, and preview cuts.
+3. Only run `npx remotion render` (`remotion-render`) or `npx remotion still PrismCover out/cover.png` when the user explicitly requests export.
