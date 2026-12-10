@@ -42,8 +42,15 @@ def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess:
     )
 
 
+def base_ytdlp_flags() -> list[str]:
+    flags = ["--no-playlist"]
+    if shutil.which("node"):
+        flags.extend(["--js-runtimes", "node", "--remote-components", "ejs:github"])
+    return flags
+
+
 def fetch_metadata(yt_dlp: str, url: str) -> dict:
-    proc = run_cmd([yt_dlp, "--dump-single-json", "--no-playlist", url])
+    proc = run_cmd([yt_dlp, "--dump-single-json", *base_ytdlp_flags(), url])
     if proc.returncode != 0:
         raise RuntimeError(f"yt-dlp metadata fetch failed:\n{proc.stderr[-600:]}")
     raw = json.loads(proc.stdout)
@@ -118,7 +125,7 @@ def main() -> int:
     if args.subs_only:
         cmd = [
             yt_dlp,
-            "--no-playlist",
+            *base_ytdlp_flags(),
             "--skip-download",
             "--write-subs",
             "--write-auto-subs",
@@ -128,6 +135,7 @@ def main() -> int:
             "srt/vtt/best",
             "--convert-subs",
             "srt",
+            "--ignore-errors",
             "-o",
             out_template,
             args.url,
@@ -135,7 +143,7 @@ def main() -> int:
     elif args.audio_only:
         cmd = [
             yt_dlp,
-            "--no-playlist",
+            *base_ytdlp_flags(),
             "-f",
             "bestaudio[ext=m4a]/bestaudio",
             "-o",
@@ -144,12 +152,13 @@ def main() -> int:
         ]
     else:
         fmt = (
+            f"bestvideo[vcodec^=avc1][height<={args.max_height}]+bestaudio[ext=m4a]/"
             f"bestvideo[height<={args.max_height}][ext=mp4]+bestaudio[ext=m4a]/"
             f"best[height<={args.max_height}][ext=mp4]/best"
         )
         cmd = [
             yt_dlp,
-            "--no-playlist",
+            *base_ytdlp_flags(),
             "-f",
             fmt,
             "--merge-output-format",
