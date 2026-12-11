@@ -2,14 +2,16 @@
 name: prism-cut
 description: >-
   Hybrid video editing workflow, long-form viral podcast clipper, and
-  multi-theme motion design pack built on Remotion 4 and FFmpeg. Use when the
-  user asks to turn a YouTube URL, podcast, or long 16:9 video into viral 9:16
-  Shorts/Reels/TikTok clips (highlight scoring, yt-dlp section fetch, smart
-  face-track crop or 2-speaker podcast split, cover thumbnail & publish kit),
-  OR edit talking-head/short-form videos (9:16, 4:5, 1:1, 16:9) with -14 LUFS
-  voice cleanup, silence & filler-word auto-cut, dynamic/bilingual captions,
-  Text Behind Subject, animated stat counters, chapter bars, CTA end-cards,
-  split-screen B-roll, offline SFX, and custom color themes/templates.
+  multi-theme white-label motion design pack built on Remotion 4 and FFmpeg.
+  Use when the user asks to turn a YouTube URL, podcast, or long 16:9 video
+  into viral 9:16 Shorts/Reels/TikTok clips (highlight scoring, yt-dlp section
+  fetch, smart face-track crop or 2-speaker podcast split, cover thumbnail &
+  publish kit), configure reusable channel/client Brand Kits (logo, @handle
+  watermark, source credit badge, custom palette, CTA), OR edit talking-head/
+  short-form videos (9:16, 4:5, 1:1, 16:9) with -14 LUFS voice cleanup,
+  silence & filler-word auto-cut, dynamic/bilingual captions, Text Behind
+  Subject, animated stat counters, chapter bars, CTA end-cards, split-screen
+  B-roll, offline SFX, and custom color themes/templates.
 ---
 
 # Prism Cut — Multi-Theme Video Editor & Viral Clipper Skill
@@ -51,16 +53,21 @@ Follow [Long-Form Clipper Guide](./references/longform-clipper.md) in full:
 
 ## Workflow A: Direct Short-Form Hybrid Editing
 
-### Step 1: Intake, Format, Theme & Template Selection
+### Step 1: Intake, Brand Kit, Format, Theme & Template Selection
 
 Confirm (or state smart defaults):
-1. **Source Media & Formats**: Default `1080x1920` (`9:16` @ 30fps); supports multi-platform repurposing (`4:5` `1080x1350`, `1:1` `1080x1080`, `16:9` `1920x1080`). See [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
-2. **Color Theme Preset (or Custom Hex)** — see [Themes & Templates](./references/themes-and-templates.md):
+1. **Brand Kit / Creator Identity (100% White-Label)** — see [Brand Kit Guide](./references/brand-kit.md):
+   - Check `prism-clips/_brands/` (`python "<SKILL_DIR>/scripts/init_brand.py" --list`) for an existing channel/client brand profile, or create one once via `scripts/init_brand.py`.
+   - Applies the user's own `channelName`, `@handle`, optional logo watermark, default theme/custom hex colors, CTA copy, default hashtags, and (for Workflow B podcast clips) automatic `SourceCreditBadge` from `episode.meta.json`.
+   - Never add a forced "Made with Prism Cut" watermark.
+2. **Source Media & Formats**: Default `1080x1920` (`9:16` @ 30fps); supports multi-platform repurposing (`4:5` `1080x1350`, `1:1` `1080x1080`, `16:9` `1920x1080`). See [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
+3. **Color Theme Preset (or Custom Hex)** — see [Themes & Templates](./references/themes-and-templates.md):
    - `citrus-pulse` (`#FF6B00` / `#FFB300`) · `emerald-bounce` (`#10B981` / `#A3E635`) · `cobalt-spark` (`#2563EB` / `#38BDF8`) · `crimson-noir` (`#E11D48` / `#FB7185`) · `violet-neon` (`#7C3AED` / `#EC4899`) · `monochrome-clean` (`#FFFFFF` / `#18181B`) · `custom` (any hex).
-3. **Layout Template**:
+4. **Layout Template**:
    - `clean-modern` *(default)* · `pop-kinetic` · `split-broll` · `editorial-frame`.
 
-Always expose theme preset, layout template, and custom hex overrides in the
+Always expose theme preset, layout template, custom hex overrides, and Brand Kit
+controls (`channelHandle`, `watermarkMode`, `showSourceCredit`) in the
 composition's **Zod schema (`defaultProps`)** for live editing in Remotion Studio.
 
 ### Step 2: Bootstrap the Remotion Project
@@ -105,6 +112,7 @@ Load `remotion-markup` and `remotion-interactivity`:
 - Use `src/theme.ts` ([Themes & Templates](./references/themes-and-templates.md)) and `getSafeZone()` ([Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md)).
 - Keep `<Video>` + shot-synced captions inside `<TransitionSeries.Sequence trimBefore={...} durationInFrames={...}>`.
 - Core overlays (`PrismCaptions`, `HookBanner`, `CalloutCard`, `BrollCutaway`, `ProgressBar`): [Components & SFX](./references/components-and-sfx.md).
+- Brand overlays (`BrandWatermark`, `SourceCreditBadge`, `BrandedCtaEndCard`): [Brand Kit Guide](./references/brand-kit.md).
 - Viral components (`TextBehindSubjectShot`, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`): [Viral Effects & Components](./references/viral-effects-and-components.md).
 - Optional Cover Still (`PrismCover`): [Long-Form Clipper Guide](./references/longform-clipper.md).
 

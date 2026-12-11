@@ -40,7 +40,8 @@ Keenam tema warna bawaan dan keempat template layout di bawah ini dirender langs
 | Smart `16:9 → 9:16` reframe | Crop manual | Face-tracking crop | **`smart_crop.py`** (OpenCV EMA face tracking + **2-speaker podcast split** otomatis + fallback FFmpeg) |
 | Cleanup suara `-14 LUFS` & auto-cut | Perintah FFmpeg manual | Potong dasar saja | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (filter filler ID/EN) |
 | Visual & motion graphics | Bangun dari nol tiap video | Subtitle statis FFmpeg | **6 tema + 4 template + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, SFX offline |
-| Cover thumbnail & materi upload | Buat manual | Ambil frame mentah | **Auto `PrismCover` `<Still>` PNG** + `publish-kit.md` (judul, caption, hashtag) |
+| Branding channel / klien | Hardcode ulang tiap video | Hapus watermark harus bayar | **100% White-Label Brand Kit (`init_brand.py`)** — logo, watermark `@handle`, badge `Source:` otomatis, multi-channel/agensi |
+| Cover thumbnail & materi upload | Buat manual | Ambil frame mentah | **Auto `PrismCover` `<Still>` PNG** + `publish-kit.md` bermerek (judul, caption, link bio, hashtag) |
 
 ---
 
@@ -123,6 +124,10 @@ Cukup beri perintah natural ke agen AI kamu:
 ### Menjalankan Script Bantu Secara Terpisah
 
 ```bash
+# 0. Buat/kelola Brand Kit white-label per channel atau klien agensi
+python scripts/init_brand.py --slug channel-saya --channel-name "Channel Saya" --handle "@channelsaya" --platform youtube --theme citrus-pulse --source-credit
+python scripts/init_brand.py --list
+
 # 1. Tarik metadata + subtitle YouTube saja (Tahap 1 penilaian momen viral)
 python scripts/fetch_media.py "<YOUTUBE_URL>" --subs-only --out-dir public/source --filename episode
 
@@ -160,12 +165,14 @@ prism-cut/
 │   ├── previews/*.gif                        # 6 preview animasi ringan untuk galeri README
 │   └── samples/*.mp4                         # 6 sample video 720x1280 9:16 lengkap dengan SFX offline
 ├── references/
+│   ├── brand-kit.md                          # Schema Brand Kit white-label, watermark, source credit & alur agensi
 │   ├── themes-and-templates.md               # 6 preset tema, 4 template, safe zone & schema Zod
 │   ├── components-and-sfx.md                 # Blueprint komponen utama Remotion 4 & panduan mix SFX
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
 │   ├── multiplatform-and-bilingual.md        # Safe zone 9:16 / 4:5 / 1:1 / 16:9 & caption 2 bahasa
 │   └── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
 └── scripts/
+    ├── init_brand.py                         # Manajer Brand Kit white-label multi-channel / klien
     ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
     ├── smart_crop.py                         # Reframe 16:9 -> 9:16 OpenCV face-track & 2-speaker podcast split
     ├── enhance_audio.py                      # Cleanup suara & normalisasi 2-pass -14 LUFS

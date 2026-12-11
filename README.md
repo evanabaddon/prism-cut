@@ -40,7 +40,8 @@ All six built-in color themes and all four layout templates below were rendered 
 | Smart `16:9 → 9:16` reframe | Manual crop | Face-tracking crop | **`smart_crop.py`** (OpenCV EMA face tracking + automatic **2-speaker podcast split** + FFmpeg fallback) |
 | Studio voice cleanup (`-14 LUFS`) & auto-cut | Manual FFmpeg | Basic cut only | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (ID/EN fillers) |
 | Visual polish & motion graphics | Build from scratch every video | Flat burned FFmpeg subtitles | **6 themes + 4 templates + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, offline SFX |
-| Cover thumbnail & posting assets | Manual | Basic frame capture | **Auto `PrismCover` `<Still>` PNG** + `publish-kit.md` (titles, caption, hashtags) |
+| Channel / client branding | Hardcode per video | Paid watermark removal | **100% White-Label Brand Kits (`init_brand.py`)** — reusable logo, `@handle` watermark, auto `Source:` credit badge, multi-channel/agency profiles |
+| Cover thumbnail & posting assets | Manual | Basic frame capture | **Auto `PrismCover` `<Still>` PNG** + branded `publish-kit.md` (titles, caption, bio link, hashtags) |
 
 ---
 
@@ -123,6 +124,10 @@ Ask your AI agent naturally:
 ### Standalone Helper Scripts
 
 ```bash
+# 0. Create/manage reusable white-label channel or client Brand Kits
+python scripts/init_brand.py --slug my-channel --channel-name "My Channel" --handle "@mychannel" --platform youtube --theme citrus-pulse --source-credit
+python scripts/init_brand.py --list
+
 # 1. Fetch YouTube metadata + subtitles only (Stage 1 viral scoring)
 python scripts/fetch_media.py "<YOUTUBE_URL>" --subs-only --out-dir public/source --filename episode
 
@@ -160,12 +165,14 @@ prism-cut/
 │   ├── previews/*.gif                        # 6 lightweight animated previews for README gallery
 │   └── samples/*.mp4                         # 6 rendered 720x1280 9:16 samples with offline SFX
 ├── references/
+│   ├── brand-kit.md                          # White-label Brand Kit schema, watermark, source credit & agency workflow
 │   ├── themes-and-templates.md               # 6 color presets, 4 templates, safe zones & Zod schema
 │   ├── components-and-sfx.md                 # Core Remotion 4 component blueprints & SFX mix map
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
 │   ├── multiplatform-and-bilingual.md        # 9:16 / 4:5 / 1:1 / 16:9 safe zones & dual-language captions
 │   └── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
 └── scripts/
+    ├── init_brand.py                         # White-label multi-channel/client Brand Kit manager
     ├── fetch_media.py                        # Bandwidth-smart yt-dlp subtitle & section-only downloader
     ├── smart_crop.py                         # 16:9 -> 9:16 OpenCV EMA face tracker & 2-speaker podcast split
     ├── enhance_audio.py                      # Two-pass -14 LUFS voice cleaner & normalizer
