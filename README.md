@@ -4,6 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Remotion 4](https://img.shields.io/badge/Remotion-4.x-0B84F3.svg)](https://remotion.dev)
+[![Three.js 3D](https://img.shields.io/badge/Three.js-3D%20Motion%20Pack-111827.svg)](references/threejs-3d-pack.md)
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-Auto--Cut%20%26%20--14%20LUFS-007808.svg)](https://ffmpeg.org)
 [![Multi-Agent Skill](https://img.shields.io/badge/Agents-Antigravity%20%7C%20Claude%20Code%20%7C%20Cursor%20%7C%20Codex-7C3AED.svg)](#installation)
 
@@ -29,6 +30,13 @@ All six built-in color themes and all four layout templates below were rendered 
 | ![Crimson Editorial Preview](assets/previews/crimson-editorial.gif) | ![Violet Kinetic Preview](assets/previews/violet-kinetic.gif) | ![Monochrome Clean Preview](assets/previews/monochrome-clean.gif) |
 | [Watch MP4 w/ SFX](assets/samples/crimson-editorial.mp4) | [Watch MP4 w/ SFX](assets/samples/violet-kinetic.mp4) | [Watch MP4 w/ SFX](assets/samples/monochrome-clean.mp4) |
 
+### 3D Podcast Motion Pack (`Three.js` + CSS 3D) & White-Label Brand Kit
+
+| `Three.js 3D Bar Chart` + `CSS 3D Tilt` + `Brand Kit (@handle & Source Credit)` |
+| :---: |
+| ![3D Podcast Motion Preview](assets/previews/3d-podcast-motion.gif) |
+| [Watch 3D MP4 w/ SFX](assets/samples/3d-podcast-motion.mp4) |
+
 ---
 
 ## Why Prism Cut? (vs Remotion Only & Standalone Auto-Clippers)
@@ -40,6 +48,7 @@ All six built-in color themes and all four layout templates below were rendered 
 | Smart `16:9 → 9:16` reframe | Manual crop | Face-tracking crop | **`smart_crop.py`** (OpenCV EMA face tracking + automatic **2-speaker podcast split** + FFmpeg fallback) |
 | Studio voice cleanup (`-14 LUFS`) & auto-cut | Manual FFmpeg | Basic cut only | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (ID/EN fillers) |
 | Visual polish & motion graphics | Build from scratch every video | Flat burned FFmpeg subtitles | **6 themes + 4 templates + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, offline SFX |
+| 3D Podcast & Explainer Depth | Manual `@remotion/three` wiring | Not supported | **2-tier 3D Motion Pack** (`3d-lite` fast CSS 3D tilted glass cards + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
 | Channel / client branding | Hardcode per video | Paid watermark removal | **100% White-Label Brand Kits (`init_brand.py`)** — reusable logo, `@handle` watermark, auto `Source:` credit badge, multi-channel/agency profiles |
 | Cover thumbnail & posting assets | Manual | Basic frame capture | **Auto `PrismCover` `<Still>` PNG** + branded `publish-kit.md` (titles, caption, bio link, hashtags) |
 
@@ -166,6 +175,7 @@ prism-cut/
 │   └── samples/*.mp4                         # 6 rendered 720x1280 9:16 samples with offline SFX
 ├── references/
 │   ├── brand-kit.md                          # White-label Brand Kit schema, watermark, source credit & agency workflow
+│   ├── threejs-3d-pack.md                    # 2-tier 3D Motion Pack (CSS 3D tilt + Three.js BarChart3D/PhoneMockup3D/LogoMedallion3D)
 │   ├── themes-and-templates.md               # 6 color presets, 4 templates, safe zones & Zod schema
 │   ├── components-and-sfx.md                 # Core Remotion 4 component blueprints & SFX mix map
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card

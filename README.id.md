@@ -4,6 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Remotion 4](https://img.shields.io/badge/Remotion-4.x-0B84F3.svg)](https://remotion.dev)
+[![Three.js 3D](https://img.shields.io/badge/Three.js-3D%20Motion%20Pack-111827.svg)](references/threejs-3d-pack.md)
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-Auto--Cut%20%26%20--14%20LUFS-007808.svg)](https://ffmpeg.org)
 [![Multi-Agent Skill](https://img.shields.io/badge/Agents-Antigravity%20%7C%20Claude%20Code%20%7C%20Cursor%20%7C%20Codex-7C3AED.svg)](#cara-instalasi)
 
@@ -29,6 +30,13 @@ Keenam tema warna bawaan dan keempat template layout di bawah ini dirender langs
 | ![Preview Crimson Editorial](assets/previews/crimson-editorial.gif) | ![Preview Violet Kinetic](assets/previews/violet-kinetic.gif) | ![Preview Monochrome Clean](assets/previews/monochrome-clean.gif) |
 | [Tonton MP4 + SFX](assets/samples/crimson-editorial.mp4) | [Tonton MP4 + SFX](assets/samples/violet-kinetic.mp4) | [Tonton MP4 + SFX](assets/samples/monochrome-clean.mp4) |
 
+### 3D Podcast Motion Pack (`Three.js` + CSS 3D) & White-Label Brand Kit
+
+| `Three.js 3D Bar Chart` + `CSS 3D Tilt` + `Brand Kit (@handle & Source Credit)` |
+| :---: |
+| ![Preview 3D Podcast Motion](assets/previews/3d-podcast-motion.gif) |
+| [Tonton MP4 3D + SFX](assets/samples/3d-podcast-motion.mp4) |
+
 ---
 
 ## Kenapa Prism Cut? (Dibanding Remotion Saja & Auto-Clipper Biasa)
@@ -40,6 +48,7 @@ Keenam tema warna bawaan dan keempat template layout di bawah ini dirender langs
 | Smart `16:9 → 9:16` reframe | Crop manual | Face-tracking crop | **`smart_crop.py`** (OpenCV EMA face tracking + **2-speaker podcast split** otomatis + fallback FFmpeg) |
 | Cleanup suara `-14 LUFS` & auto-cut | Perintah FFmpeg manual | Potong dasar saja | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (filter filler ID/EN) |
 | Visual & motion graphics | Bangun dari nol tiap video | Subtitle statis FFmpeg | **6 tema + 4 template + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, SFX offline |
+| Efek 3D Podcast & Explainer | Susun `@remotion/three` manual | Tidak tersedia | **3D Motion Pack 2-tier** (`3d-lite` kartu kaca miring CSS 3D cepat + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
 | Branding channel / klien | Hardcode ulang tiap video | Hapus watermark harus bayar | **100% White-Label Brand Kit (`init_brand.py`)** — logo, watermark `@handle`, badge `Source:` otomatis, multi-channel/agensi |
 | Cover thumbnail & materi upload | Buat manual | Ambil frame mentah | **Auto `PrismCover` `<Still>` PNG** + `publish-kit.md` bermerek (judul, caption, link bio, hashtag) |
 
@@ -166,6 +175,7 @@ prism-cut/
 │   └── samples/*.mp4                         # 6 sample video 720x1280 9:16 lengkap dengan SFX offline
 ├── references/
 │   ├── brand-kit.md                          # Schema Brand Kit white-label, watermark, source credit & alur agensi
+│   ├── threejs-3d-pack.md                    # 3D Motion Pack 2-tier (CSS 3D tilt + Three.js BarChart3D/PhoneMockup3D/LogoMedallion3D)
 │   ├── themes-and-templates.md               # 6 preset tema, 4 template, safe zone & schema Zod
 │   ├── components-and-sfx.md                 # Blueprint komponen utama Remotion 4 & panduan mix SFX
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card

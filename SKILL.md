@@ -2,12 +2,14 @@
 name: prism-cut
 description: >-
   Hybrid video editing workflow, long-form viral podcast clipper, and
-  multi-theme white-label motion design pack built on Remotion 4 and FFmpeg.
-  Use when the user asks to turn a YouTube URL, podcast, or long 16:9 video
-  into viral 9:16 Shorts/Reels/TikTok clips (highlight scoring, yt-dlp section
-  fetch, smart face-track crop or 2-speaker podcast split, cover thumbnail &
-  publish kit), configure reusable channel/client Brand Kits (logo, @handle
-  watermark, source credit badge, custom palette, CTA), OR edit talking-head/
+  multi-theme white-label 2D/3D motion design pack built on Remotion 4,
+  Three.js, and FFmpeg. Use when the user asks to turn a YouTube URL, podcast,
+  or long 16:9 video into viral 9:16 Shorts/Reels/TikTok clips (highlight
+  scoring, yt-dlp section fetch, smart face-track crop or 2-speaker podcast
+  split, cover thumbnail & publish kit), configure reusable channel/client
+  Brand Kits (logo, @handle watermark, source credit badge, custom palette,
+  CTA), add 3D Three.js/CSS 3D podcast inserts (3D tilted glass stat cards,
+  3D bar charts, 3D phone mockups, 3D brand logo stings), OR edit talking-head/
   short-form videos (9:16, 4:5, 1:1, 16:9) with -14 LUFS voice cleanup,
   silence & filler-word auto-cut, dynamic/bilingual captions, Text Behind
   Subject, animated stat counters, chapter bars, CTA end-cards, split-screen
@@ -114,6 +116,7 @@ Load `remotion-markup` and `remotion-interactivity`:
 - Core overlays (`PrismCaptions`, `HookBanner`, `CalloutCard`, `BrollCutaway`, `ProgressBar`): [Components & SFX](./references/components-and-sfx.md).
 - Brand overlays (`BrandWatermark`, `SourceCreditBadge`, `BrandedCtaEndCard`): [Brand Kit Guide](./references/brand-kit.md).
 - Viral components (`TextBehindSubjectShot`, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`): [Viral Effects & Components](./references/viral-effects-and-components.md).
+- Optional 3D Motion Pack (`3d-lite` CSS 3D tilted glass cards & `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D` for short 3–5s climax inserts): [3D Motion Pack](./references/threejs-3d-pack.md).
 - Optional Cover Still (`PrismCover`): [Long-Form Clipper Guide](./references/longform-clipper.md).
 
 ### Step 7: Preview, Validate, Organize & Export
