@@ -16,24 +16,19 @@
 
 ---
 
-## Original Aesthetic Pillars (Zero Imitation)
+## Original Aesthetic Pillars — Prism Diorama 2.0 (Zero Imitation)
 
-1. **Sculpted Paper-Porcelain Miniature Figures (`DioramaFigure`)** — Tactile matte faceted cloaks, glowing woven scarves, calm minimalist porcelain heads, grounded contact shadows, and breathing/posture choreography (`quiet-stand`, `seated-slump`, `laugh-chat`, `look-window`, `reach-warmth`, `listen-close`).
-2. **Custom GLSL Volumetric Lighting & Sky Dome (`DioramaAtmosphere`)** — Zero external post-processing npm dependencies! Smooth vertical sky-to-horizon gradients, additive glowing sun/moon halos, and feathered **Volumetric God-Ray Light Shafts** that render deterministically in headless Chromium with zero WebGL race conditions.
-3. **5 Cinema Lighting Presets (`lighting`)**:
-   - `midnight-rain` — Deep indigo night sky, cool cyan rim light, warm amber window/lamp accent.
-   - `amber-cafe` — Honey pendant glow, rich espresso shadows, soft warm background bokeh.
-   - `storm-indigo` — High-contrast cobalt mist & cool rim tension (ideal for `[twist]` / `[reality]`).
-   - `golden-dawn` — Backlit peach-gold horizon sun with **violet-blue shadow fill** (never muddy brown!) for `[punchline]`.
-   - `studio-paper` — Clean architectural skylight with crisp shadows (ideal for business, news, or policy explainers).
-4. **5 Reusable Architectural Miniature Stages (`stage`)**:
-   - `rainy-window` — Dark room with glowing rainy window mullions, diagonal light shaft, warm desk lamp & coffee mug.
-   - `warm-cafe` — Round wooden table, 3 coffee cups, 3 pendant lamps with golden cones, warm window bokeh.
-   - `glass-office` — Minimalist architectural pillars, glowing late-night laptop desk.
-   - `quiet-balcony` — Overlook railing facing distant miniature city towers with tiny lit windows.
-   - `dawn-horizon` — Layered paper-craft terraced hills, wooden bench, rising sun halo & twin god rays.
-5. **5 Smooth Damped Camera Rigs (`camera`)**:
-   - `wide-diorama`, `medium-hero`, `two-shot`, `over-shoulder`, `slow-orbit-rise`.
+1. **Painterly Editorial Cutout Characters (`DioramaFigure`)** — Inspired by narrative indie games (*Florence / Gris*) and handcrafted lit paper-theater illustrations (**zero bean-head, zero stick-figure, zero thick cartoon black ink!**). High-DPI `CanvasTexture` illustrations with tailored layered trench coats, woven scarf folds, hair strands, subtle tinted contours, **directional crescent face/coat shading synced to the active 3D sun**, head-to-collar cast shadow, rim light, ground bounce glow, **strictly grounded feet locked at `y=0`**, hierarchical breathing/head-tilt/blink/arm articulation, plus an **invisible 3D shadow proxy (`castShadow`)** casting real soft shadows onto the floor!
+2. **Procedural Hand-Painted Canvas2D Textures (`DioramaTextures.ts`)** — Zero external texture files! Deterministic procedural wood planks, gouache plaster walls, mortar brick, mottled stone gravel, and patterned café tiles.
+3. **70–110+ Layered 3D Props Per Stage (`DioramaStages.tsx`)** — Anti empty-space design across Foreground, Midground, and Background:
+   - `rainy-window` (~85 props) — Hardwood planks, woven rug, rainy window + distant city bokeh, draped curtains, bookshelf packed with 27 colorful books, framed art, desk + banker's lamp + notebook + mug, potted plants, diagonal volumetric light shaft.
+   - `warm-cafe` (~90 props) — Patterned tiles, brick accent wall, timber ceiling rafters, espresso bar + machine + menu board, 11 catenary Edison string bulbs, round wood table + cups + chairs, 3 pendant lamps with volumetric cones, corner plants.
+   - `glass-office` (~65 props) — Curtain-wall mullions, distant lit skyscraper skyline, executive wood desk + glowing monitor + stacked binders + mug, lush plants.
+   - `quiet-balcony` (~100 props) — Tiled balcony, iron railing with 17 balusters, planters, warm lantern post, 16-building layered city skyline with 64 lit warm/cool apartment windows + rooftop antennas.
+   - `dawn-horizon` (~110 props) — Painted earthy overlook terrace, 34 tactile 3D pebbles, 24 grass tufts, 18 layered silhouette pines, multi-tiered violet-plum mountain ridges, timber bench, warm trail lantern post, drifting 3D clouds & twin golden-hour god rays!
+4. **Physically Motivated Cinema Lighting (`DioramaAtmosphere.tsx`)** — Locked sun/key `directionalLight` with real **`PCFSoftShadowMap`** (`shadow-bias = -0.0008`), **`HemisphereLight`** natural sky-to-ground bounce, **3D drifting sculpted clouds**, **`ACESFilmicToneMapping`**, and **`logarithmicDepthBuffer: true`** across 5 presets (`midnight-rain`, `amber-cafe`, `storm-indigo`, `golden-dawn`, `studio-paper`).
+5. **5 Smooth Low-Angle Cinematic Glide Rigs (`camera`)**:
+   - `wide-diorama`, `medium-hero`, `two-shot`, `over-shoulder`, `slow-orbit-rise` with continuous glide + subtle Dutch tilt.
 
 ---
 

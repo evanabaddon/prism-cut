@@ -1,9 +1,11 @@
 import React from "react";
+import * as THREE from "three";
 import { ThreeCanvas } from "@remotion/three";
 import { AbsoluteFill, useVideoConfig } from "remotion";
 import {
   AtmosphericSkyDome,
   AtmosphericWeather,
+  DriftingClouds3D,
   LIGHTING_PRESETS,
 } from "./DioramaAtmosphere";
 import { DioramaFigure } from "./DioramaFigures";
@@ -32,38 +34,58 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
   const { width, height } = useVideoConfig();
   const palette = LIGHTING_PRESETS[lighting];
 
+  const showOutdoorClouds =
+    stage === "dawn-horizon" || stage === "quiet-balcony" || stage === "glass-office";
+
   return (
     <AbsoluteFill style={{ backgroundColor: palette.skyTop }}>
       <ThreeCanvas
         width={width}
         height={height}
-        camera={{ position: [0.05, 1.38, 6.2], fov: 44 }}
+        shadows="percentage"
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.08,
+          logarithmicDepthBuffer: true,
+        }}
+        camera={{ position: [0.05, 1.38, 6.15], fov: 44 }}
         style={{ position: "absolute", inset: 0 }}
       >
         <fog attach="fog" args={[palette.fogColor, palette.fogNear, palette.fogFar]} />
         <AtmosphericSkyDome palette={palette} />
+        {showOutdoorClouds ? <DriftingClouds3D palette={palette} frame={24} /> : null}
 
         <ambientLight color={palette.ambientColor} intensity={palette.ambientIntensity} />
+        <hemisphereLight
+          args={[palette.hemiSky, palette.hemiGround, palette.hemiIntensity]}
+        />
         <directionalLight
           position={palette.keyPos}
           color={palette.keyColor}
           intensity={palette.keyIntensity}
+          castShadow
+          shadow-mapSize-width={1024}
+          shadow-mapSize-height={1024}
+          shadow-bias={-0.0008}
+          shadow-radius={3.2}
+          shadow-camera-left={-6}
+          shadow-camera-right={6}
+          shadow-camera-top={6}
+          shadow-camera-bottom={-6}
         />
         <pointLight
           position={palette.rimPos}
           color={palette.rimColor}
           intensity={palette.rimIntensity}
-          distance={14}
-        />
-        <hemisphereLight
-          args={[palette.ambientColor, palette.fillColor, palette.fillIntensity]}
+          distance={16}
         />
 
-        {/* Balanced framing: full figures with generous headroom above the lower-third title */}
-        <group position={[0, 0.35, 0]} rotation={[-0.04, -0.05, 0]}>
+        {/* Balanced framing: full painterly figures + lantern + mountains above lower-third title */}
+        <group position={[0, 0.34, 0]} rotation={[-0.03, -0.05, 0]}>
           <DioramaStage stage={stage} palette={palette} />
           {characters.map((ch) => (
-            <DioramaFigure key={ch.id} spec={ch} frame={24} />
+            <DioramaFigure key={ch.id} spec={ch} palette={palette} frame={24} />
           ))}
           <AtmosphericWeather mode={weather} frame={24} color={palette.shaftColor} />
         </group>
@@ -72,7 +94,7 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
       <AbsoluteFill
         style={{
           background:
-            "radial-gradient(circle at 50% 35%, transparent 22%, rgba(5,7,14,0.52) 100%), linear-gradient(180deg, rgba(5,7,14,0.28) 0%, rgba(5,7,14,0) 24%, rgba(5,7,14,0.74) 64%, rgba(5,7,14,0.96) 100%)",
+            "radial-gradient(circle at 50% 35%, transparent 24%, rgba(5,7,14,0.5) 100%), linear-gradient(180deg, rgba(5,7,14,0.26) 0%, rgba(5,7,14,0) 22%, rgba(5,7,14,0.72) 64%, rgba(5,7,14,0.96) 100%)",
         }}
       />
 

@@ -11,142 +11,166 @@ export interface LightingPalette {
   fogFar: number;
   ambientColor: string;
   ambientIntensity: number;
+  hemiSky: string;
+  hemiGround: string;
+  hemiIntensity: number;
   keyColor: string;
   keyIntensity: number;
-  keyPos: [number, number, number];
+  keyPos: [number, number, number]; // Locked to sun/moon direction!
   rimColor: string;
   rimIntensity: number;
   rimPos: [number, number, number];
-  fillColor: string;
-  fillIntensity: number;
   sunDiscColor: string;
   sunDiscPos: [number, number, number];
   sunDiscScale: number;
   shaftColor: string;
   shaftOpacity: number;
+  cloudColor: string;
+  cloudRimColor: string;
+  lightSide: "left" | "right" | "back";
   gradeTint: string;
 }
 
 export const LIGHTING_PRESETS: Record<LightingPresetId, LightingPalette> = {
   "midnight-rain": {
-    skyTop: "#070B18",
-    skyMid: "#111B33",
-    skyHorizon: "#1E2F4D",
-    fogColor: "#0E162B",
-    fogNear: 7.5,
-    fogFar: 22,
+    skyTop: "#060A17",
+    skyMid: "#13203D",
+    skyHorizon: "#253D63",
+    fogColor: "#111B33",
+    fogNear: 9.5,
+    fogFar: 28,
     ambientColor: "#6B8BB8",
-    ambientIntensity: 0.55,
+    ambientIntensity: 0.42,
+    hemiSky: "#4B6FA5",
+    hemiGround: "#2C1F1A",
+    hemiIntensity: 0.72,
     keyColor: "#FDBA74",
-    keyIntensity: 2.1,
-    keyPos: [3.2, 4.2, 3.6],
+    keyIntensity: 2.3,
+    keyPos: [4.2, 4.8, 3.8],
     rimColor: "#38BDF8",
-    rimIntensity: 2.2,
-    rimPos: [-3.8, 3.2, -2.5],
-    fillColor: "#1E3A8A",
-    fillIntensity: 0.85,
+    rimIntensity: 2.4,
+    rimPos: [-4.0, 3.4, -2.8],
     sunDiscColor: "#BAE6FD",
-    sunDiscPos: [-2.6, 3.8, -11.5],
-    sunDiscScale: 0.85,
+    sunDiscPos: [-3.2, 4.4, -14.0],
+    sunDiscScale: 0.95,
     shaftColor: "#93C5FD",
     shaftOpacity: 0.16,
-    gradeTint: "rgba(15, 28, 58, 0.14)",
+    cloudColor: "#1E2D4F",
+    cloudRimColor: "#60A5FA",
+    lightSide: "right",
+    gradeTint: "rgba(18, 36, 72, 0.12)",
   },
   "amber-cafe": {
-    skyTop: "#1B1218",
-    skyMid: "#3A2322",
-    skyHorizon: "#8C4A2F",
-    fogColor: "#241618",
-    fogNear: 8.5,
-    fogFar: 22,
+    skyTop: "#1A1014",
+    skyMid: "#3F231F",
+    skyHorizon: "#A6562E",
+    fogColor: "#261616",
+    fogNear: 10.0,
+    fogFar: 26,
     ambientColor: "#FDE68A",
-    ambientIntensity: 0.62,
-    keyColor: "#FBBF24",
+    ambientIntensity: 0.48,
+    hemiSky: "#FDBA74",
+    hemiGround: "#3B1F16",
+    hemiIntensity: 0.85,
+    keyColor: "#FCD34D",
     keyIntensity: 2.6,
-    keyPos: [0.6, 4.6, 2.2],
+    keyPos: [2.4, 5.2, 3.2],
     rimColor: "#FB923C",
     rimIntensity: 1.9,
-    rimPos: [-3.5, 2.6, -2.2],
-    fillColor: "#6D28D9",
-    fillIntensity: 0.55,
+    rimPos: [-3.8, 2.8, -2.5],
     sunDiscColor: "#FDE68A",
-    sunDiscPos: [0.0, 2.8, -10.5],
-    sunDiscScale: 1.4,
+    sunDiscPos: [1.2, 3.2, -13.0],
+    sunDiscScale: 1.45,
     shaftColor: "#FCD34D",
-    shaftOpacity: 0.22,
-    gradeTint: "rgba(180, 83, 9, 0.10)",
+    shaftOpacity: 0.21,
+    cloudColor: "#4A2724",
+    cloudRimColor: "#FDBA74",
+    lightSide: "right",
+    gradeTint: "rgba(180, 83, 9, 0.08)",
   },
   "storm-indigo": {
-    skyTop: "#090D1C",
-    skyMid: "#1B2542",
-    skyHorizon: "#3B4A70",
-    fogColor: "#151D35",
-    fogNear: 6.5,
-    fogFar: 19,
-    ambientColor: "#818CF8",
-    ambientIntensity: 0.52,
-    keyColor: "#E0F2FE",
-    keyIntensity: 1.7,
-    keyPos: [-3.0, 5.0, 2.8],
-    rimColor: "#60A5FA",
-    rimIntensity: 2.6,
-    rimPos: [3.2, 2.8, -3.0],
-    fillColor: "#312E81",
-    fillIntensity: 0.95,
-    sunDiscColor: "#C7D2FE",
-    sunDiscPos: [2.2, 3.2, -11.5],
-    sunDiscScale: 1.0,
-    shaftColor: "#A5B4FC",
-    shaftOpacity: 0.18,
-    gradeTint: "rgba(30, 41, 82, 0.16)",
-  },
-  "golden-dawn": {
-    skyTop: "#1E1B3A",
-    skyMid: "#7C3F58",
-    skyHorizon: "#FDBA74",
-    fogColor: "#4C2E47",
+    skyTop: "#080D1C",
+    skyMid: "#1C294A",
+    skyHorizon: "#415482",
+    fogColor: "#17223E",
     fogNear: 8.5,
     fogFar: 24,
-    ambientColor: "#C4B5FD", // violet-blue shadow fill (never muddy brown!)
-    ambientIntensity: 0.72,
-    keyColor: "#FDE68A",
+    ambientColor: "#818CF8",
+    ambientIntensity: 0.44,
+    hemiSky: "#64748B",
+    hemiGround: "#1E1B3A",
+    hemiIntensity: 0.78,
+    keyColor: "#E0F2FE",
+    keyIntensity: 2.1,
+    keyPos: [-4.2, 5.4, 3.2],
+    rimColor: "#60A5FA",
+    rimIntensity: 2.6,
+    rimPos: [3.8, 3.0, -3.2],
+    sunDiscColor: "#C7D2FE",
+    sunDiscPos: [-3.0, 4.0, -14.0],
+    sunDiscScale: 1.1,
+    shaftColor: "#A5B4FC",
+    shaftOpacity: 0.18,
+    cloudColor: "#233054",
+    cloudRimColor: "#93C5FD",
+    lightSide: "left",
+    gradeTint: "rgba(30, 41, 82, 0.14)",
+  },
+  "golden-dawn": {
+    skyTop: "#1B1B3A",
+    skyMid: "#8D4359",
+    skyHorizon: "#FDBA74",
+    fogColor: "#5C354C",
+    fogNear: 10.5,
+    fogFar: 30,
+    ambientColor: "#C4B5FD", // violet-blue shadows (never muddy brown!)
+    ambientIntensity: 0.52,
+    hemiSky: "#FDBA74",
+    hemiGround: "#4C3575",
+    hemiIntensity: 0.92,
+    keyColor: "#FFE4B5",
     keyIntensity: 3.1,
-    keyPos: [0.8, 2.2, -5.5], // signature backlit low sun!
+    keyPos: [1.2, 3.4, -5.8], // Backlit low golden sun locked to sun disc
     rimColor: "#F59E0B",
-    rimIntensity: 2.8,
-    rimPos: [2.5, 3.0, 2.8],
-    fillColor: "#6366F1",
-    fillIntensity: 0.85,
+    rimIntensity: 2.6,
+    rimPos: [3.2, 2.8, 3.2],
     sunDiscColor: "#FFFBEB",
-    sunDiscPos: [0.0, 1.45, -10.5],
-    sunDiscScale: 2.15,
+    sunDiscPos: [0.4, 2.2, -13.5],
+    sunDiscScale: 2.5,
     shaftColor: "#FDE68A",
-    shaftOpacity: 0.25,
-    gradeTint: "rgba(245, 158, 11, 0.08)",
+    shaftOpacity: 0.24,
+    cloudColor: "#6B3A5E",
+    cloudRimColor: "#FDE68A",
+    lightSide: "back",
+    gradeTint: "rgba(245, 158, 11, 0.06)",
   },
   "studio-paper": {
-    skyTop: "#1E293B",
-    skyMid: "#334155",
-    skyHorizon: "#64748B",
-    fogColor: "#263244",
-    fogNear: 9.0,
-    fogFar: 25,
+    skyTop: "#1C293E",
+    skyMid: "#364B68",
+    skyHorizon: "#758CA8",
+    fogColor: "#2C3D55",
+    fogNear: 10.0,
+    fogFar: 28,
     ambientColor: "#E2E8F0",
-    ambientIntensity: 0.82,
+    ambientIntensity: 0.56,
+    hemiSky: "#E0F2FE",
+    hemiGround: "#334155",
+    hemiIntensity: 0.88,
     keyColor: "#FFF7ED",
-    keyIntensity: 2.4,
-    keyPos: [3.8, 5.5, 4.0],
+    keyIntensity: 2.5,
+    keyPos: [4.4, 5.8, 4.2],
     rimColor: "#38BDF8",
-    rimIntensity: 1.8,
-    rimPos: [-4.0, 3.0, -3.0],
-    fillColor: "#94A3B8",
-    fillIntensity: 0.75,
+    rimIntensity: 1.9,
+    rimPos: [-4.2, 3.2, -3.2],
     sunDiscColor: "#F8FAFC",
-    sunDiscPos: [2.8, 4.2, -12.0],
-    sunDiscScale: 1.1,
+    sunDiscPos: [3.4, 4.8, -14.5],
+    sunDiscScale: 1.15,
     shaftColor: "#E2E8F0",
     shaftOpacity: 0.14,
-    gradeTint: "rgba(15, 23, 42, 0.06)",
+    cloudColor: "#475B78",
+    cloudRimColor: "#E2E8F0",
+    lightSide: "right",
+    gradeTint: "rgba(15, 23, 42, 0.05)",
   },
 };
 
@@ -176,9 +200,9 @@ export const AtmosphericSkyDome: React.FC<{ palette: LightingPalette }> = ({
         uniform vec3 uHorizon;
         varying vec3 vWorldPos;
         void main() {
-          float h = clamp((normalize(vWorldPos).y + 0.15) * 1.35, 0.0, 1.0);
+          float h = clamp((normalize(vWorldPos).y + 0.12) * 1.38, 0.0, 1.0);
           vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.42, h));
-          col = mix(col, uTop, smoothstep(0.38, 1.0, h));
+          col = mix(col, uTop, smoothstep(0.36, 1.0, h));
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -205,8 +229,8 @@ export const AtmosphericSkyDome: React.FC<{ palette: LightingPalette }> = ({
         varying vec2 vUv;
         void main() {
           float d = length(vUv - 0.5) * 2.0;
-          float core = smoothstep(0.38, 0.0, d);
-          float glow = pow(clamp(1.0 - d, 0.0, 1.0), 2.4) * 0.68;
+          float core = smoothstep(0.34, 0.0, d);
+          float glow = pow(clamp(1.0 - d, 0.0, 1.0), 2.3) * 0.72;
           gl_FragColor = vec4(uColor, clamp(core + glow, 0.0, 1.0));
         }
       `,
@@ -216,15 +240,59 @@ export const AtmosphericSkyDome: React.FC<{ palette: LightingPalette }> = ({
   return (
     <group>
       <mesh material={skyMat}>
-        <sphereGeometry args={[28, 32, 20]} />
+        <sphereGeometry args={[32, 32, 20]} />
       </mesh>
       <mesh
         position={palette.sunDiscPos}
-        scale={[palette.sunDiscScale * 4.2, palette.sunDiscScale * 4.2, 1]}
+        scale={[palette.sunDiscScale * 4.6, palette.sunDiscScale * 4.6, 1]}
         material={haloMat}
       >
         <planeGeometry args={[1, 1]} />
       </mesh>
+    </group>
+  );
+};
+
+/**
+ * Drifting 3D Sculpted Volumetric Clouds (multi-puff silhouettes catching rim light)
+ */
+export const DriftingClouds3D: React.FC<{
+  palette: LightingPalette;
+  frame: number;
+}> = ({ palette, frame }) => {
+  const clusters = [
+    { x: -4.2, y: 4.1, z: -10.2, s: 1.1, speed: 0.0045 },
+    { x: 0.8, y: 4.8, z: -11.5, s: 1.35, speed: 0.0032 },
+    { x: 4.5, y: 3.7, z: -9.8, s: 0.95, speed: 0.0052 },
+    { x: -1.8, y: 3.2, z: -12.0, s: 1.2, speed: 0.0028 },
+  ];
+
+  return (
+    <group>
+      {clusters.map((c, ci) => {
+        const driftX = ((c.x + frame * c.speed + 8) % 16) - 8;
+        return (
+          <group key={ci} position={[driftX, c.y, c.z]} scale={[c.s, c.s * 0.62, c.s * 0.7]}>
+            {[
+              [-0.85, -0.08, 0, 0.58],
+              [-0.25, 0.22, 0.12, 0.76],
+              [0.42, 0.12, -0.05, 0.68],
+              [0.95, -0.1, 0.06, 0.5],
+            ].map(([px, py, pz, r], pi) => (
+              <mesh key={pi} position={[px, py, pz]}>
+                <dodecahedronGeometry args={[r, 1]} />
+                <meshStandardMaterial
+                  color={palette.cloudColor}
+                  emissive={palette.cloudRimColor}
+                  emissiveIntensity={0.22}
+                  roughness={0.92}
+                  flatShading
+                />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
     </group>
   );
 };
@@ -309,11 +377,11 @@ function makeSeededParticles(count: number, seed: number): ParticleSeed[] {
   };
   for (let i = 0; i < count; i++) {
     out.push({
-      x: (rand() - 0.5) * 9.5,
-      y: rand() * 7.5 - 1.0,
-      z: (rand() - 0.5) * 7.5 - 1.2,
-      speed: 0.015 + rand() * 0.03,
-      size: 0.018 + rand() * 0.028,
+      x: (rand() - 0.5) * 10.0,
+      y: rand() * 7.5 - 0.6,
+      z: (rand() - 0.5) * 7.5 - 1.0,
+      speed: 0.015 + rand() * 0.028,
+      size: 0.016 + rand() * 0.026,
       phase: rand() * Math.PI * 2,
     });
   }
@@ -326,7 +394,7 @@ export const AtmosphericWeather: React.FC<{
   color: string;
 }> = ({ mode, frame, color }) => {
   const items = useMemo(
-    () => makeSeededParticles(mode === "rain" ? 70 : 48, mode === "rain" ? 901 : 407),
+    () => makeSeededParticles(mode === "rain" ? 84 : 56, mode === "rain" ? 901 : 407),
     [mode]
   );
 
@@ -336,14 +404,14 @@ export const AtmosphericWeather: React.FC<{
     return (
       <group>
         {items.map((p, idx) => {
-          const y = 6.2 - ((p.y + frame * (p.speed * 5.2) + 7.5) % 8.2);
+          const y = 6.2 - ((p.y + frame * (p.speed * 5.4) + 7.5) % 8.0);
           return (
-            <mesh key={idx} position={[p.x, y, p.z]} rotation={[0, 0, -0.1]}>
-              <cylinderGeometry args={[0.005, 0.005, 0.34, 4]} />
+            <mesh key={idx} position={[p.x, y, p.z]} rotation={[0, 0, -0.11]}>
+              <cylinderGeometry args={[0.004, 0.004, 0.36, 4]} />
               <meshBasicMaterial
                 color="#BAE6FD"
                 transparent
-                opacity={0.34}
+                opacity={0.32}
                 depthWrite={false}
               />
             </mesh>
@@ -357,11 +425,11 @@ export const AtmosphericWeather: React.FC<{
   return (
     <group>
       {items.map((p, idx) => {
-        const y = ((p.y + frame * p.speed + 2.0) % 7.2) - 1.2;
+        const y = ((p.y + frame * p.speed + 2.0) % 7.2) - 0.8;
         const x = p.x + Math.sin(frame * 0.022 + p.phase) * 0.28;
         return (
           <mesh key={idx} position={[x, y, p.z]}>
-            <octahedronGeometry args={[p.size * (isEmbers ? 1.2 : 1.0), 0]} />
+            <octahedronGeometry args={[p.size * (isEmbers ? 1.25 : 1.0), 0]} />
             <meshBasicMaterial
               color={isEmbers ? "#FDE68A" : color}
               transparent

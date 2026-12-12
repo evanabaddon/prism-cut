@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import * as THREE from "three";
 import { ThreeCanvas } from "@remotion/three";
 import {
   AbsoluteFill,
@@ -13,12 +14,16 @@ import {
 import {
   AtmosphericSkyDome,
   AtmosphericWeather,
+  DriftingClouds3D,
   LIGHTING_PRESETS,
 } from "./DioramaAtmosphere";
 import { DioramaFigure } from "./DioramaFigures";
 import { DioramaStage } from "./DioramaStages";
 import type { CameraRigId, DioramaScenePlan, DioramaVideoPlan, StoryWord } from "./types";
 
+/**
+ * Continuous Low-Angle Cinematic Glide Rigs + subtle Dutch tilt (never static!)
+ */
 function getCameraTransform(
   rig: CameraRigId,
   progress: number
@@ -27,32 +32,52 @@ function getCameraTransform(
   switch (rig) {
     case "wide-diorama":
       return {
-        pos: [interpolate(ease, [0, 1], [-0.45, 0.45]), 1.38, interpolate(ease, [0, 1], [6.6, 5.95])],
-        rot: [-0.06, interpolate(ease, [0, 1], [-0.06, 0.06]), 0],
+        pos: [
+          interpolate(ease, [0, 1], [-0.55, 0.55]),
+          interpolate(ease, [0, 1], [1.28, 1.48]),
+          interpolate(ease, [0, 1], [6.65, 5.9]),
+        ],
+        rot: [-0.04, interpolate(ease, [0, 1], [-0.06, 0.06]), interpolate(ease, [0, 1], [-0.014, 0.014])],
       };
     case "medium-hero":
       return {
-        pos: [interpolate(ease, [0, 1], [0.22, -0.22]), 1.28, interpolate(ease, [0, 1], [4.95, 4.45])],
-        rot: [-0.03, interpolate(ease, [0, 1], [0.04, -0.04]), 0],
+        pos: [
+          interpolate(ease, [0, 1], [0.28, -0.28]),
+          interpolate(ease, [0, 1], [1.2, 1.32]),
+          interpolate(ease, [0, 1], [4.95, 4.35]),
+        ],
+        rot: [-0.02, interpolate(ease, [0, 1], [0.04, -0.04]), interpolate(ease, [0, 1], [0.012, -0.012])],
       };
     case "two-shot":
       return {
-        pos: [interpolate(ease, [0, 1], [-0.35, 0.35]), 1.32, interpolate(ease, [0, 1], [5.85, 5.35])],
-        rot: [-0.04, interpolate(ease, [0, 1], [-0.05, 0.05]), 0],
+        pos: [
+          interpolate(ease, [0, 1], [-0.42, 0.42]),
+          interpolate(ease, [0, 1], [1.26, 1.38]),
+          interpolate(ease, [0, 1], [5.85, 5.25]),
+        ],
+        rot: [-0.03, interpolate(ease, [0, 1], [-0.05, 0.05]), interpolate(ease, [0, 1], [-0.012, 0.012])],
       };
     case "over-shoulder":
       return {
-        pos: [interpolate(ease, [0, 1], [-0.55, -0.2]), 1.35, interpolate(ease, [0, 1], [5.25, 4.75])],
-        rot: [-0.04, interpolate(ease, [0, 1], [-0.08, -0.02]), 0],
+        pos: [
+          interpolate(ease, [0, 1], [-0.62, -0.18]),
+          interpolate(ease, [0, 1], [1.28, 1.42]),
+          interpolate(ease, [0, 1], [5.25, 4.65]),
+        ],
+        rot: [-0.03, interpolate(ease, [0, 1], [-0.08, -0.02]), 0.015],
       };
     case "slow-orbit-rise":
       return {
         pos: [
-          interpolate(ease, [0, 1], [-0.5, 0.5]),
-          interpolate(ease, [0, 1], [1.22, 1.52]),
-          interpolate(ease, [0, 1], [6.1, 5.4]),
+          interpolate(ease, [0, 1], [-0.58, 0.58]),
+          interpolate(ease, [0, 1], [1.18, 1.56]),
+          interpolate(ease, [0, 1], [6.15, 5.35]),
         ],
-        rot: [interpolate(ease, [0, 1], [-0.02, -0.07]), interpolate(ease, [0, 1], [-0.08, 0.08]), 0],
+        rot: [
+          interpolate(ease, [0, 1], [-0.01, -0.06]),
+          interpolate(ease, [0, 1], [-0.08, 0.08]),
+          interpolate(ease, [0, 1], [-0.015, 0.015]),
+        ],
       };
   }
 }
@@ -65,7 +90,6 @@ const DioramaSceneShot: React.FC<{ scene: DioramaScenePlan }> = ({ scene }) => {
   const palette = LIGHTING_PRESETS[scene.lighting];
   const cam = getCameraTransform(scene.camera, progress);
 
-  // Subtle cross-fade dip on scene entry & exit for organic cinema pacing
   const fadeIn = interpolate(localFrame, [0, 10], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
@@ -78,40 +102,67 @@ const DioramaSceneShot: React.FC<{ scene: DioramaScenePlan }> = ({ scene }) => {
   );
   const opacity = Math.min(fadeIn, fadeOut);
 
+  const showOutdoorClouds =
+    scene.stage === "dawn-horizon" ||
+    scene.stage === "quiet-balcony" ||
+    scene.stage === "glass-office";
+
   return (
     <AbsoluteFill style={{ opacity }}>
       <ThreeCanvas
         width={width}
         height={height}
+        shadows="percentage"
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.08,
+          logarithmicDepthBuffer: true,
+        }}
         camera={{ position: cam.pos, fov: 42 }}
         style={{ position: "absolute", inset: 0 }}
       >
         <fog attach="fog" args={[palette.fogColor, palette.fogNear, palette.fogFar]} />
 
         <AtmosphericSkyDome palette={palette} />
+        {showOutdoorClouds ? <DriftingClouds3D palette={palette} frame={localFrame} /> : null}
 
-        {/* Cinema 3-Point + Backlit Lighting Rig */}
+        {/* Physically Motivated Locked-Sun Rig + Hemisphere Bounce + Real Soft Shadows */}
         <ambientLight color={palette.ambientColor} intensity={palette.ambientIntensity} />
+        <hemisphereLight
+          args={[palette.hemiSky, palette.hemiGround, palette.hemiIntensity]}
+        />
         <directionalLight
           position={palette.keyPos}
           color={palette.keyColor}
           intensity={palette.keyIntensity}
+          castShadow
+          shadow-mapSize-width={1024}
+          shadow-mapSize-height={1024}
+          shadow-bias={-0.0008}
+          shadow-radius={3.2}
+          shadow-camera-left={-6}
+          shadow-camera-right={6}
+          shadow-camera-top={6}
+          shadow-camera-bottom={-6}
         />
         <pointLight
           position={palette.rimPos}
           color={palette.rimColor}
           intensity={palette.rimIntensity}
-          distance={14}
-        />
-        <hemisphereLight
-          args={[palette.ambientColor, palette.fillColor, palette.fillIntensity]}
+          distance={16}
         />
 
-        {/* World Stage + Characters — gently elevated above lower-third caption zone */}
-        <group position={[0, 0.12, 0]} rotation={cam.rot}>
+        {/* World Stage + Painterly Cutout Characters + Atmospheric Weather */}
+        <group position={[0, 0.14, 0]} rotation={cam.rot}>
           <DioramaStage stage={scene.stage} palette={palette} />
           {scene.characters.map((ch) => (
-            <DioramaFigure key={ch.id} spec={ch} frame={localFrame} />
+            <DioramaFigure
+              key={ch.id}
+              spec={ch}
+              palette={palette}
+              frame={localFrame}
+            />
           ))}
           <AtmosphericWeather
             mode={scene.weather ?? "dust"}
@@ -121,10 +172,10 @@ const DioramaSceneShot: React.FC<{ scene: DioramaScenePlan }> = ({ scene }) => {
         </group>
       </ThreeCanvas>
 
-      {/* Atmospheric Color Grade Tint + Optical Vignette + Lower Scrim */}
+      {/* Atmospheric Color Grade Tint + Optical Vignette + Clean Lower Scrim */}
       <AbsoluteFill
         style={{
-          background: `${palette.gradeTint}`,
+          background: palette.gradeTint,
           mixBlendMode: "screen",
           pointerEvents: "none",
         }}
@@ -132,7 +183,7 @@ const DioramaSceneShot: React.FC<{ scene: DioramaScenePlan }> = ({ scene }) => {
       <AbsoluteFill
         style={{
           background:
-            "radial-gradient(circle at 50% 42%, transparent 28%, rgba(4,6,14,0.62) 100%), linear-gradient(180deg, rgba(4,6,14,0.42) 0%, rgba(4,6,14,0) 22%, rgba(4,6,14,0) 60%, rgba(4,6,14,0.88) 100%)",
+            "radial-gradient(circle at 50% 40%, transparent 28%, rgba(4,6,14,0.58) 100%), linear-gradient(180deg, rgba(4,6,14,0.34) 0%, rgba(4,6,14,0) 20%, rgba(4,6,14,0) 60%, rgba(4,6,14,0.88) 100%)",
           pointerEvents: "none",
         }}
       />
@@ -163,7 +214,7 @@ const OpeningTitle: React.FC<{ title: string; accent: string }> = ({
     <div
       style={{
         position: "absolute",
-        top: 670,
+        top: 675,
         left: 48,
         right: 48,
         textAlign: "center",
@@ -226,7 +277,7 @@ const EditorialCaptions: React.FC<{
         position: "absolute",
         left: 42,
         right: 42,
-        bottom: 222,
+        bottom: 215,
         display: "flex",
         flexWrap: "wrap",
         justifyContent: "center",
@@ -265,7 +316,7 @@ const EditorialCaptions: React.FC<{
                   ? accent
                   : isPast
                     ? "rgba(255,255,255,0.95)"
-                    : "rgba(255,255,255,0.56)",
+                    : "rgba(255,255,255,0.58)",
               scale: String(popScale),
               textShadow: isActive
                 ? "0 0 26px rgba(245, 158, 11, 0.78), 0 4px 18px rgba(0,0,0,0.95)"
@@ -308,7 +359,6 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#070B18" }}>
-      {/* Multi-Shot Procedural Diorama Stages */}
       {scenes.map((scene, idx) => (
         <Sequence
           key={`${scene.beatTag}-${idx}`}
@@ -340,12 +390,10 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
         />
       </div>
 
-      {/* Subtle Opening Editorial Title */}
       <Sequence from={8} durationInFrames={108}>
         <OpeningTitle title={openingTitle} accent={accentColor} />
       </Sequence>
 
-      {/* Optional Minimal Brand Handle */}
       {brandHandle ? (
         <div
           style={{
@@ -362,14 +410,12 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
         </div>
       ) : null}
 
-      {/* Word-Synced Editorial Captions */}
       <EditorialCaptions
         captions={captions}
         keywords={keywordSet}
         accent={accentColor}
       />
 
-      {/* Audio Layers */}
       <Audio src={staticFile(narrationFile)} volume={1.0} />
       {ambientBgmFile ? (
         <Audio src={staticFile(ambientBgmFile)} volume={0.18} />
