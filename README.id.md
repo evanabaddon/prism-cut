@@ -220,7 +220,8 @@ prism-cut/
     ├── enhance_audio.py                      # Cleanup suara & normalisasi 2-pass -14 LUFS
     ├── detect_cuts.py                        # Detektor jeda diam adaptif FFmpeg & generator cut-list
     ├── process_captions.py                   # Filter filler words ID/EN, highlighter keyword & export SRT
-    ├── sync_timeline.py                      # Sinkronisasi presisi subtitle, SRT & cue visual/3D berbasis kata (0ms drift)
+    ├── generate_hook_tts.py                  # Opsional: generator suara TTS Hook Cold-Open 2-4 dtk (-14 LUFS) untuk pembuka podcast
+    ├── sync_timeline.py                      # Sinkronisasi presisi subtitle, SRT, offset cold-open opsional & cue visual/3D berbasis kata
     ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + ambient pad WAV
     └── generate_sfx.py                       # Synthesizer SFX WAV offline tanpa dependensi eksternal
 ```

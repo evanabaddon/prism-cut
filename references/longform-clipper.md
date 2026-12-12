@@ -91,6 +91,10 @@ Never let subtitles, B-roll, or 3D inserts drift out of sync with a podcast spea
      --out "src/data/timeline-synced.json" --export-srt "out/subtitles.srt"
    ```
 3. **Word-Anchor All 3D Inserts & Callouts**: Never hardcode guessed frames like `dockStartFrame={360}`. Read `dockStartFrame` / `dockEndFrame` directly from `timeline-synced.json` (`visualCues` / `dockWindows`) and use `<OffthreadVideo>` for frame-accurate parallel rendering.
+4. **Optional Viral TTS Hook Cold-Open (Off by Default)**: When a podcast clip opens slowly and the user opts in to a 2–3s narrator TTS hook intro:
+   - Run `python "<SKILL_DIR>/scripts/generate_hook_tts.py" --text "..." --out-dir public/audio --out-json src/data/hook-tts.json` (`-14 LUFS`, supports `--vo-file` too).
+   - Pass `--intro-json src/data/hook-tts.json` to `sync_timeline.py` — automatically prepends hook word captions (`0 → introFrames`) and shifts all main podcast subtitles, `.srt`, and 3D cues by `+introFrames` with zero drift!
+   - Render `<HookColdOpen visualStyle="teaser-clip" | "freeze-hook" />` (from `templates/prism-3d-pack/HookColdOpen.tsx`) in `<Sequence from={0} durationInFrames={introFrames}>` and wrap the main clip in `<Sequence from={introFrames}>`. Omit completely for direct live-speaker openings.
 
 ---
 

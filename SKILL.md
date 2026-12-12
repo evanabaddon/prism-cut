@@ -124,15 +124,22 @@ composition's **Zod schema (`defaultProps`)** for live editing in Remotion Studi
    ```bash
    python "<SKILL_DIR>/scripts/process_captions.py" "src/data/captions.json" --lang both --keywords "AI,gratis" --out "src/data/captions-enriched.json"
    ```
-3. **Mandatory Timeline Sync & Word-Anchored 3D/Visual Cues (`scripts/sync_timeline.py`)**:
-   Remaps every word timestamp through `cuts.json` + `<TransitionSeries>` overlap frames AND locks every `Hybrid3DStage` dock window, `BarChart3D`, `CalloutCard`, and `.srt` cue to the **exact frame the keyword is spoken** (zero manual frame guessing, ±0ms drift!):
+3. **Optional TTS Hook Cold-Open (Off by Default — Enable Only When Requested!)**:
+   - If the user asks for a viral 2–3s narrator TTS hook intro before a slow-opening podcast clip (or skip completely for direct live-speaker openings!), run:
+     ```bash
+     python "<SKILL_DIR>/scripts/generate_hook_tts.py" --text "Ternyata lebih dari 80% orang Indonesia kurang vitamin ini!" --voice id-ID-ArdiNeural --rate 6 --fps 30 --out-dir "public/audio" --out-json "src/data/hook-tts.json"
+     ```
+   - Then pass `--intro-json "src/data/hook-tts.json"` into `sync_timeline.py` below so all main podcast captions, `.srt`, and 3D cues automatically shift by `introFrames` (`0ms` drift!), and drop `<HookColdOpen />` (copied via `scaffold_3d_pack.py`) inside `<Sequence from={0} durationInFrames={introFrames}>` with the main clip starting at `<Sequence from={introFrames}>`.
+4. **Mandatory Timeline Sync & Word-Anchored 3D/Visual Cues (`scripts/sync_timeline.py`)**:
+   Remaps every word timestamp through `cuts.json` + `<TransitionSeries>` overlap frames (plus optional `--intro-json` cold-open offset) AND locks every `Hybrid3DStage` dock window, 3D visual, `CalloutCard`, and `.srt` cue to the **exact frame the keyword is spoken** (zero manual frame guessing, ±0ms drift!):
    ```bash
    python "<SKILL_DIR>/scripts/sync_timeline.py" "src/data/captions-enriched.json" \
      --cuts "src/data/cuts.json" --video "public/raw-clean.mp4" --fps 30 --transition-frames 0 \
      --anchor "chart_main:turun 15:4.5" --anchor "card_tip:3 langkah:3.5" \
      --out "src/data/timeline-synced.json" --export-srt "out/subtitles.srt"
+   # Add --intro-json "src/data/hook-tts.json" ONLY if using the optional TTS Hook Cold-Open!
    ```
-4. For **bilingual captions**, follow [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
+5. For **bilingual captions**, follow [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
 
 ### Step 5: Prepare Offline Sound Effects (SFX)
 

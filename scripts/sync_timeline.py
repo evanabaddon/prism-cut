@@ -129,6 +129,7 @@ def build_timeline_segments(
     video_duration_sec: float | None,
     fps: int,
     transition_frames: int,
+    intro_frames: int = 0,
 ) -> tuple[list[dict], int]:
     if cuts_path and cuts_path.exists():
         cuts_data = json.loads(cuts_path.read_text(encoding="utf-8"))
@@ -149,7 +150,7 @@ def build_timeline_segments(
         ]
 
     mapped: list[dict] = []
-    edited_cursor_frame = 0
+    edited_cursor_frame = max(0, int(intro_frames))
     for idx, seg in enumerate(raw_segs):
         trim_before = int(seg.get("trimBeforeFrames", round(float(seg.get("startSec", 0.0)) * fps)))
         dur_frames = int(seg.get("durationInFrames", max(1, round((float(seg.get("endSec", 0.0)) - float(seg.get("startSec", 0.0))) * fps))))
@@ -158,7 +159,7 @@ def build_timeline_segments(
 
         # Account for TransitionSeries overlap if transitions are used
         overlap = transition_frames if idx > 0 else 0
-        edited_start_frame = max(0, edited_cursor_frame - overlap)
+        edited_start_frame = max(intro_frames, edited_cursor_frame - overlap)
         edited_end_frame = edited_start_frame + dur_frames
 
         mapped.append(
@@ -177,7 +178,7 @@ def build_timeline_segments(
         )
         edited_cursor_frame = edited_end_frame
 
-    total_frames = mapped[-1]["editedEndFrame"] if mapped else 0
+    total_frames = mapped[-1]["editedEndFrame"] if mapped else max(0, int(intro_frames))
     return mapped, total_frames
 
 
@@ -329,6 +330,18 @@ def main() -> int:
         help="Overlap frames per <TransitionSeries.Transition> (default: 0 for hard jump cuts)",
     )
     parser.add_argument(
+        "--intro-frames",
+        type=int,
+        default=0,
+        help="Optional cold-open intro frames to offset the main clip (default: 0 = no cold open)",
+    )
+    parser.add_argument(
+        "--intro-json",
+        type=Path,
+        default=None,
+        help="Optional hook-tts.json from generate_hook_tts.py (auto-sets intro frames & prepends hook captions)",
+    )
+    parser.add_argument(
         "--anchor",
         action="append",
         default=[],
@@ -353,17 +366,41 @@ def main() -> int:
     video_health = probe_sync_health(args.video) if (args.video and args.video.exists()) else None
     vid_dur = video_health.get("videoDurationSec") if isinstance(video_health, dict) else None
 
+    intro_frames = max(0, int(args.intro_frames))
+    hook_meta = None
+    hook_captions: list[dict] = []
+    if args.intro_json and args.intro_json.exists():
+        hook_meta = json.loads(args.intro_json.read_text(encoding="utf-8"))
+        intro_frames = int(hook_meta.get("durationInFrames", intro_frames))
+        for w in hook_meta.get("words", []):
+            s_ms = int(round(float(w.get("startMs", 0))))
+            e_ms = int(round(float(w.get("endMs", s_ms + 120))))
+            hook_captions.append(
+                {
+                    "text": w.get("text", ""),
+                    "startMs": s_ms,
+                    "endMs": e_ms,
+                    "startFrame": int(round((s_ms / 1000.0) * args.fps)),
+                    "endFrame": int(round((e_ms / 1000.0) * args.fps)),
+                    "isHook": True,
+                }
+            )
+
     segments, total_frames = build_timeline_segments(
-        args.cuts, captions, vid_dur, args.fps, args.transition_frames
+        args.cuts, captions, vid_dur, args.fps, args.transition_frames, intro_frames=intro_frames
     )
-    synced_captions = remap_captions(captions, segments, args.fps)
+    main_synced_captions = remap_captions(captions, segments, args.fps)
+    # Resolve 3D/visual anchors against main podcast speech (shifted by intro_frames!)
     visual_cues = resolve_word_anchors(
-        args.anchor, synced_captions, total_frames, args.fps, lead_sec=args.anchor_lead
+        args.anchor, main_synced_captions, total_frames, args.fps, lead_sec=args.anchor_lead
     )
+    all_captions = hook_captions + main_synced_captions
 
     payload = {
         "fps": args.fps,
         "transitionFrames": args.transition_frames,
+        "introFrames": intro_frames,
+        "hookColdOpen": hook_meta,
         "totalDurationInFrames": total_frames,
         "totalDurationSec": round(total_frames / args.fps, 3),
         "videoSyncHealth": video_health,
@@ -375,19 +412,20 @@ def main() -> int:
             for c in visual_cues
             if c.get("matched")
         ],
-        "captions": synced_captions,
+        "captions": all_captions,
     }
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     if args.export_srt:
-        export_srt(synced_captions, args.export_srt, words_per_cue=args.words_per_cue)
+        export_srt(all_captions, args.export_srt, words_per_cue=args.words_per_cue)
 
     matched_count = sum(1 for c in visual_cues if c.get("matched"))
     print(
-        f"Synced {len(synced_captions)}/{len(captions)} words across {len(segments)} segment(s) "
-        f"({total_frames} frames @ {args.fps}fps), {matched_count}/{len(visual_cues)} visual/3D anchors locked -> {args.out}"
+        f"Synced {len(main_synced_captions)}/{len(captions)} main words (+{len(hook_captions)} hook words, introOffset={intro_frames}f) "
+        f"across {len(segments)} segment(s) ({total_frames} frames @ {args.fps}fps), "
+        f"{matched_count}/{len(visual_cues)} visual/3D anchors locked -> {args.out}"
     )
     if video_health and video_health.get("warnings"):
         for w in video_health["warnings"]:

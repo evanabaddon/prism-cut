@@ -221,7 +221,8 @@ prism-cut/
     ├── enhance_audio.py                      # Two-pass -14 LUFS voice cleaner & normalizer
     ├── detect_cuts.py                        # Adaptive FFmpeg silence detector & cut-list generator
     ├── process_captions.py                   # ID/EN filler-word filter, keyword highlighter & SRT exporter
-    ├── sync_timeline.py                      # Exact cut-remapped subtitle, SRT & word-anchored 3D/visual sync engine
+    ├── generate_hook_tts.py                  # Optional 2-4s -14 LUFS TTS Hook Cold-Open generator for podcast/talking-head intros
+    ├── sync_timeline.py                      # Exact cut-remapped subtitle, SRT, optional cold-open offset & word-anchored 3D sync engine
     ├── generate_tts.py                       # Tagged script -> Edge Neural TTS + word timestamps + ambient pad WAV
     └── generate_sfx.py                       # Zero-dependency offline WAV SFX synthesizer
 ```
