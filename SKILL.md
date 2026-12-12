@@ -93,14 +93,17 @@ Always expose theme preset, layout template, custom hex overrides, and Brand Kit
 controls (`channelHandle`, `watermarkMode`, `showSourceCredit`) in the
 composition's **Zod schema (`defaultProps`)** for live editing in Remotion Studio.
 
-### Step 2: Bootstrap the Remotion Project
+### Step 2: Link the Shared Single-Install Remotion Runtime *(NEVER `npm install` Per Video!)*
 
-- If no project exists, load `remotion-create` and scaffold it.
-- Install needed packages via `npx remotion add`:
+- **Zero-Reinstall Rule**: Never run `npm install` or `remotion-create` from scratch for every new video project! Instead, use one permanent shared runtime at `~/prism-clips/_runtime` (`scripts/setup_runtime.py`):
   ```bash
-  npx remotion add @remotion/media @remotion/captions @remotion/transitions @remotion/effects @remotion/google-fonts zod
+  # Check if shared runtime is already ready (Remotion 4 + Three.js + Chromium):
+  python "<SKILL_DIR>/scripts/setup_runtime.py" --status
+
+  # Instant zero-copy link (<0.1s, 0 MB extra disk, 0 npm install! Auto-installs ONCE if missing):
+  python "<SKILL_DIR>/scripts/setup_runtime.py" --link "prism-clips/<content-slug>/remotion-project"
   ```
-  *(For Text Behind Subject, also add `@remotion/video-matting`, `@huggingface/transformers`, `mediabunny`, `@mediabunny/server`.)*
+- Only install extra optional packages (e.g. `@remotion/video-matting` for Text Behind Subject) ONCE inside `~/prism-clips/_runtime` so every future project inherits them automatically.
 
 ### Step 3: Studio Audio Cleanup & Auto-Cut Silence
 
@@ -150,13 +153,16 @@ Load `remotion-markup` and `remotion-interactivity`:
 1. Run `npx tsc --noEmit`.
 2. Open `npx remotion studio` (`remotion-studio`) so the user can live-switch themes, templates, custom hex colors, and preview cuts.
 3. Only run `npx remotion render` (`remotion-render`) or `npx remotion still PrismCover out/cover.png` when the user explicitly requests export.
-4. **Multi-Content Folder Convention (Drive/Publish Ready)**: Organize every video project cleanly under `prism-clips/<content-slug>/` (e.g. `prism-clips/tirta-x-aloy/`) so multiple contents never mix and `ready-to-upload/` can be uploaded straight to Google Drive:
+4. **Multi-Content Folder Convention (Drive/Publish Ready)**: Organize every video project cleanly under `prism-clips/<content-slug>/` (e.g. `prism-clips/tirta-x-aloy/`) sharing ONE single `prism-clips/_runtime/` (0 MB duplicate `node_modules`!) so multiple contents never mix and `ready-to-upload/` can be uploaded straight to Google Drive:
    ```text
-   prism-clips/<content-slug>/
-   ├── ready-to-upload/            # Clean deliverables only (ready for Drive/social upload)
-   │   ├── <clip-id>/              # Paired .mp4 + cover .png + .srt per clip
-   │   ├── publish-kit.md          # Hook titles, captions, pinned comments & hashtags
-   │   └── highlights.json         # Ranked viral highlight metadata
-   ├── raw-archive/                # Raw downloaded clips & full episode transcripts
-   └── remotion-project/           # Editable Remotion source & assets for future tweaks
+   prism-clips/
+   ├── _runtime/                   # Shared single-install Remotion + Three.js node_modules (linked via setup_runtime.py)
+   ├── _brands/                    # Reusable white-label Brand Kits (init_brand.py)
+   └── <content-slug>/
+       ├── ready-to-upload/        # Clean deliverables only (ready for Drive/social upload)
+       │   ├── <clip-id>/          # Paired .mp4 + cover .png + .srt per clip
+       │   ├── publish-kit.md      # Hook titles, captions, pinned comments & hashtags
+       │   └── highlights.json     # Ranked viral highlight metadata
+       ├── raw-archive/            # Raw downloaded clips & full episode transcripts
+       └── remotion-project/       # Lightweight source (~50 KB, node_modules linked to ../_runtime)
    ```

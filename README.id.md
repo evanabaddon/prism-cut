@@ -167,8 +167,11 @@ python scripts/generate_sfx.py --out-dir public/sfx
 #    (Tambahkan --vo-file path/ke/vo-saya.mp3 jika sudah punya rekaman VO sendiri!)
 python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --out-dir public/audio
 
-# 9. Scaffold engine reusable Prism Diorama 3D (0 token untuk dipakai ulang di setiap Short baru!)
-python scripts/scaffold_diorama.py remotion-project/src
+# 9. Link project ke shared runtime Remotion + Three.js sekali install (0 npm install, hemat disk!)
+python scripts/setup_runtime.py --link prism-clips/video-saya/remotion-project
+
+# 10. Scaffold engine reusable Prism Diorama 3D (0 token untuk dipakai ulang di setiap Short baru!)
+python scripts/scaffold_diorama.py prism-clips/video-saya/remotion-project/src
 ```
 
 ---
@@ -199,6 +202,7 @@ prism-cut/
 │   └── prism-diorama/                        # Engine diorama 3D Three.js reusable (dipasang lewat scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # Manajer Brand Kit white-label multi-channel / klien
+    ├── setup_runtime.py                      # Shared runtime linker sekali install (tanpa npm install ulang tiap project!)
     ├── scaffold_diorama.py                   # Installer 1 perintah untuk engine 3D reusable Prism Diorama
     ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
     ├── smart_crop.py                         # Reframe 16:9 -> 9:16 OpenCV face-track & 2-speaker podcast split

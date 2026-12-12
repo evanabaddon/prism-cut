@@ -168,8 +168,11 @@ python scripts/generate_sfx.py --out-dir public/sfx
 #    (Add --vo-file path/to/my-vo.mp3 to use your own pre-recorded voiceover instead!)
 python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --out-dir public/audio
 
-# 9. Scaffold the reusable Prism Diorama 3D Engine (0 tokens to reuse across every new Short!)
-python scripts/scaffold_diorama.py remotion-project/src
+# 9. Link project to the shared single-install Remotion + Three.js runtime (0 npm install, 0 MB duplicate disk!)
+python scripts/setup_runtime.py --link prism-clips/my-video/remotion-project
+
+# 10. Scaffold the reusable Prism Diorama 3D Engine (0 tokens to reuse across every new Short!)
+python scripts/scaffold_diorama.py prism-clips/my-video/remotion-project/src
 ```
 
 ---
@@ -200,6 +203,7 @@ prism-cut/
 │   └── prism-diorama/                        # Reusable Three.js volumetric diorama engine (copied via scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # White-label multi-channel/client Brand Kit manager
+    ├── setup_runtime.py                      # Single-install shared Remotion + Three.js runtime linker (zero npm reinstall!)
     ├── scaffold_diorama.py                   # 1-command installer for the reusable Prism Diorama 3D engine
     ├── fetch_media.py                        # Bandwidth-smart yt-dlp subtitle & section-only downloader
     ├── smart_crop.py                         # 16:9 -> 9:16 OpenCV EMA face tracker & 2-speaker podcast split
