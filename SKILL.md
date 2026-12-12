@@ -21,7 +21,7 @@ End-to-end agentic video production skill supporting **three seamless workflows*
 
 - **Workflow A — Direct Short-Form Polish**: You already have a raw talking-head clip -> clean audio to `-14 LUFS`, auto-cut silence & fillers, add dynamic/bilingual captions, 2D/3D motion graphics, offline SFX, preview & export.
 - **Workflow B — Long-Form / Podcast Viral Clipper** *(OpusClip-style, local-first, zero Redis/API keys)*: Paste a YouTube/podcast URL or long 16:9 file -> fetch subtitles fast -> AI Viral Highlight Scoring (`0–100`) -> download ONLY the winning highlight section -> smart `16:9 -> 9:16` face-tracking or 2-speaker split -> polish with Workflow A -> render `PrismCover` thumbnail + `publish-kit.md`.
-- **Workflow C — Faceless Script-to-Video (Motivational / Storytelling / Explainer)**: Paste a plain or emotionally tagged script (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) -> generate natural neural voiceover (`-14 LUFS`) + exact word-level storyboard + optional ambient pad BGM via `scripts/generate_tts.py` -> pair each beat with cohesive 9:16 cinematic stills (Ken Burns + crossfades) or kinetic typography -> render polished MP4, cover still, `.srt`, and `publish-kit.md`.
+- **Workflow C — Faceless Script-to-Video (Motivational / Storytelling / Explainer)**: Paste a plain or emotionally tagged script (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — or bring your own recorded VO (`--vo-file`) — -> generate natural neural voiceover (`-14 LUFS`) + word-level storyboard + ambient pad BGM via `scripts/generate_tts.py` -> scaffold the **reusable, original `Prism Diorama` 3D engine (`scripts/scaffold_diorama.py`)** and write ONLY a compact ~45-line declarative scene plan (**zero AI images, ~90% fewer tokens, volumetric god-ray lighting & sculpted miniature stages**) -> render polished MP4, cover still, `.srt`, and `publish-kit.md`.
 
 > Always pair this skill with the installed Remotion skills (`remotion-best-practices`,
 > `remotion-create`, `remotion-captions`, `remotion-markup`, `remotion-interactivity`,
@@ -33,13 +33,18 @@ End-to-end agentic video production skill supporting **three seamless workflows*
 
 Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md) in full:
 
-1. **Generate Neural Voiceover, Storyboard & Ambient Pad** *(free `edge-tts`, zero API keys)*:
+1. **Generate Neural Voiceover (or Bring Your Own VO), Storyboard & Ambient Pad** *(free `edge-tts`, zero API keys)*:
    ```bash
-   python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --voice id-ID-ArdiNeural --rate -6 --pitch -2 --fps 30 --generate-ambient-bgm --out-dir "public/audio"
+   python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --voice id-ID-ArdiNeural --rate -6 --fps 30 --generate-ambient-bgm --out-dir "public/audio"
+   # Or bring your own pre-recorded voiceover:
+   python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --vo-file "my-vo.wav" --fps 30 --generate-ambient-bgm --out-dir "public/audio"
    ```
-   - Automatically strips `[tag]` markers from speech & captions (never display `[intrigue]`/`[twist]` on screen!) while using them for dramatic pause timing & Ken Burns motion direction.
-2. **Prepare Visuals (Default: Zero-Image Three.js 3D!)**: Default to **`threejs-atmospheric`** (procedural Three.js 3D emotional world driven by beat tags — **0 AI images, 0 image quota, ultra token-efficient**, ideal for batch folders of ideas + VOs!). Optionally use `cinematic-stills`, `kinetic-editorial`, or local B-roll when explicitly requested.
-3. **Compose in Remotion 4**: Animate each scene with smooth Ken Burns zoom/pan + `0.5s` crossfade + subtle atmospheric dust motes + clean editorial captions synced to `storyboard.json` + soft ambient BGM (`volume={0.14}`–`0.18`) + minimal tasteful SFX only on key turns (`[twist]`/`[punchline]`).
+   - Automatically strips `[tag]` markers from speech & captions (never display `[intrigue]`/`[twist]` on screen!) while using them for dramatic pause timing & scene choreography.
+2. **Prepare Visuals (Default: Zero-Image `prism-diorama` 3D Engine — Ultra Token-Efficient!)**:
+   - Run `python "<SKILL_DIR>/scripts/scaffold_diorama.py" "remotion-project/src"` to copy the reusable **Prism Diorama 3D Engine** (see [Prism Diorama 3D Guide](./references/prism-diorama-3d.md)) — custom GLSL sky dome, volumetric god-ray light shafts, 5 cinema lighting presets (`midnight-rain`, `amber-cafe`, `storm-indigo`, `golden-dawn`, `studio-paper`), 5 architectural miniature stages, and original sculpted porcelain-paper figures.
+   - **Token Discipline**: NEVER rewrite the Three.js engine per video! Only write a tiny ~45-line declarative `dioramaPlan.ts` mapping each beat to `{ stage, lighting, camera, weather, characters }` (~90% token savings, 0 AI images, 0 image quota).
+   - Alternative modes when explicitly requested: `threejs-atmospheric` (abstract geometric 3D), `cinematic-stills` (Ken Burns photos), or `kinetic-editorial`.
+3. **Compose in Remotion 4**: Pass your declarative plan to `<PrismDioramaStory />` and `<PrismDioramaCover />` — includes multi-shot damped camera rigs, cross-fades, clean editorial captions synced to `storyboard.json`, soft ambient BGM (`volume={0.14}`–`0.18`), and minimal tasteful SFX only on key turns (`[twist]`/`[punchline]`).
 4. **Export & Organize**: Render MP4 + clean `PrismCover` thumbnail + `.srt` + `publish-kit.md` into `prism-clips/<content-slug>/ready-to-upload/` following the Human-Craft Editorial Guardrails below.
 
 ---

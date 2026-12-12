@@ -13,7 +13,7 @@
 Three end-to-end workflows in one lightweight skill:
 1. **Direct Short-Form Editor**: Turn raw talking-head footage into polished **9:16, 4:5, 1:1, or 16:9** edits with **`-14 LUFS` voice cleanup**, **adaptive silence & filler-word cutting**, **dynamic/bilingual captions**, **Text Behind Subject**, **3D `Hybrid3DStage` inserts**, **split-screen B-roll**, and **offline SFX**.
 2. **Long-Form / Podcast Viral Clipper** *(OpusClip-style, zero Redis/servers/extra API keys)*: Paste a **YouTube/podcast URL** or 16:9 long video -> fast subtitle fetch -> **AI Viral Highlight Scoring (`0–100`)** -> section-only HD download -> **smart `16:9 → 9:16` face-track crop or 2-speaker podcast split** -> Remotion 4 polish -> **auto cover thumbnail + publish kit**.
-3. **Faceless Script-to-Video Studio *(Zero-Image Three.js 3D Default)***: Paste a plain or emotionally tagged script (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — or bring your own recorded voiceover (`--vo-file`) — -> **free neural voiceover (`edge-tts`, `-14 LUFS`) + word-level storyboard + copyright-free ambient chord pad (`generate_tts.py`)** -> **procedural Three.js 3D atmospheric worlds by default (zero AI image tokens, zero image quota!)** or optional cinematic Ken Burns stills!
+3. **Faceless Script-to-Video Studio *(Original `Prism Diorama` 3D Engine — Zero Images, ~90% Token Savings!)***: Paste a plain or emotionally tagged script (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — or bring your own recorded voiceover (`--vo-file`) — -> **free neural voiceover (`edge-tts`, `-14 LUFS`) + word-level storyboard + copyright-free ambient chord pad (`generate_tts.py`)** -> **reusable `Prism Diorama` 3D engine (`scaffold_diorama.py`)** with custom GLSL volumetric god-ray light shafts, 5 cinema lighting presets (`midnight-rain`, `amber-cafe`, `storm-indigo`, `golden-dawn`, `studio-paper`), 5 architectural miniature stages, and original porcelain-paper figures driven by a tiny ~45-line declarative scene plan!
 
 ---
 
@@ -52,7 +52,7 @@ When a 3D Data Breakdown enters, the speaker's video smoothly **shrinks and dock
 | Studio voice cleanup (`-14 LUFS`) & auto-cut | Manual FFmpeg | Basic cut only | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (ID/EN fillers) |
 | Visual polish & motion graphics | Build from scratch every video | Flat burned FFmpeg subtitles | **6 themes + 4 templates + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, offline SFX |
 | 3D Podcast & Explainer Depth | Manual `@remotion/three` wiring | Not supported | **2-tier 3D Motion Pack** (`Hybrid3DStage` dock-and-expand + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
-| Faceless Script-to-Video (No Camera) | Manual TTS + sync | Not supported | **Workflow C (`generate_tts.py`)** — free neural VO (`edge-tts`) or **Bring-Your-Own-VO (`--vo-file`)**, **zero-image Three.js 3D atmospheric worlds (default)**, word-level captions & ambient pad BGM |
+| Faceless Script-to-Video (No Camera) | Manual TTS + sync | Not supported | **Workflow C (`Prism Diorama` 3D Engine)** — free neural VO (`edge-tts`) or **BYO-VO (`--vo-file`)**, **reusable volumetric 3D miniature stages (`scaffold_diorama.py`)**, ~45-line scene plan (~90% fewer tokens, 0 AI images!) |
 | Channel / client branding | Hardcode per video | Paid watermark removal | **100% White-Label Multi-Brand DNA (`init_brand.py --archetype`)** — distinct typography, pacing & layouts per channel (podcast vs politics vs storytelling), logo, `@handle`, auto `Source:` credit |
 | Cover thumbnail & posting assets | Manual | Basic frame capture | **Auto `PrismCover` `<Still>` PNG** + branded `publish-kit.md` (titles, caption, bio link, hashtags) |
 
@@ -167,6 +167,9 @@ python scripts/generate_sfx.py --out-dir public/sfx
 # 8. Faceless Script-to-Video: tagged script -> neural TTS (-14 LUFS) + storyboard + ambient pad BGM
 #    (Add --vo-file path/to/my-vo.mp3 to use your own pre-recorded voiceover instead!)
 python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --out-dir public/audio
+
+# 9. Scaffold the reusable Prism Diorama 3D Engine (0 tokens to reuse across every new Short!)
+python scripts/scaffold_diorama.py remotion-project/src
 ```
 
 ---
@@ -191,9 +194,13 @@ prism-cut/
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
 │   ├── multiplatform-and-bilingual.md        # 9:16 / 4:5 / 1:1 / 16:9 safe zones & dual-language captions
 │   ├── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
-│   └── faceless-script-to-video.md           # Workflow C: zero-image Three.js 3D default, tagged script, TTS/BYO-VO & ambient BGM
+│   ├── faceless-script-to-video.md           # Workflow C: zero-image Three.js 3D default, tagged script, TTS/BYO-VO & ambient BGM
+│   └── prism-diorama-3d.md                   # Original Prism Diorama 3D Engine (volumetric lighting, stages, ~90% token savings)
+├── templates/
+│   └── prism-diorama/                        # Reusable Three.js volumetric diorama engine (copied via scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # White-label multi-channel/client Brand Kit manager
+    ├── scaffold_diorama.py                   # 1-command installer for the reusable Prism Diorama 3D engine
     ├── fetch_media.py                        # Bandwidth-smart yt-dlp subtitle & section-only downloader
     ├── smart_crop.py                         # 16:9 -> 9:16 OpenCV EMA face tracker & 2-speaker podcast split
     ├── enhance_audio.py                      # Two-pass -14 LUFS voice cleaner & normalizer

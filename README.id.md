@@ -13,7 +13,7 @@
 Tiga alur kerja lengkap dalam satu skill ringan:
 1. **Direct Short-Form Editor**: Ubah rekaman *talking-head* mentah jadi video **9:16, 4:5, 1:1, atau 16:9** dengan **cleanup suara `-14 LUFS`**, **potong jeda diam & *filler words* otomatis**, **caption dinamis & bilingual**, ***Text Behind Subject***, **efek 3D `Hybrid3DStage`**, **B-roll *split-screen***, dan **SFX offline**.
 2. **Long-Form / Podcast Viral Clipper** *(ala OpusClip/AutoClip, tanpa Redis/server/API key tambahan)*: Tempel **link YouTube/podcast** atau video 16:9 panjang → tarik subtitle cepat → **AI Viral Highlight Scoring (`0–100`)** → download HD khusus segmen terbaik → **smart `16:9 → 9:16` face-track crop / 2-speaker podcast split** → poles Remotion 4 → **auto cover thumbnail + publish kit**.
-3. **Faceless Script-to-Video Studio *(Default Three.js 3D Tanpa Gambar AI!)***: Tempel skrip polos atau bertag emosi (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — atau pakai rekaman VO kamu sendiri (`--vo-file`) — → **voiceover AI neural gratis (`edge-tts`, `-14 LUFS`) + storyboard sinkron per kata + musik *ambient pad* bebas hak cipta (`generate_tts.py`)** → **dunia 3D prosedural Three.js secara default (0 token gambar, 0 kuota gambar!)** atau opsi *cinematic stills* Ken Burns!
+3. **Faceless Script-to-Video Studio *(Engine 3D Orisinal `Prism Diorama` — 0 Gambar AI, Hemat Token ~90%!)***: Tempel skrip polos atau bertag emosi (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — atau pakai rekaman VO kamu sendiri (`--vo-file`) — → **voiceover AI neural gratis (`edge-tts`, `-14 LUFS`) + storyboard sinkron per kata + musik *ambient pad* bebas hak cipta (`generate_tts.py`)** → **engine 3D reusable `Prism Diorama` (`scaffold_diorama.py`)** dengan *volumetric god-ray light shafts* GLSL kustom, 5 preset pencahayaan sinematik (`midnight-rain`, `amber-cafe`, `storm-indigo`, `golden-dawn`, `studio-paper`), 5 panggung miniatur arsitektural, dan figur *porcelain-paper* orisinal — cukup tulis ~45 baris *scene plan* per video!
 
 ---
 
@@ -52,7 +52,7 @@ Saat kartu 3D Data muncul, video pembicara otomatis **mengecil mulus masuk ke ko
 | Cleanup suara `-14 LUFS` & auto-cut | Perintah FFmpeg manual | Potong dasar saja | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (filter filler ID/EN) |
 | Visual & motion graphics | Bangun dari nol tiap video | Subtitle statis FFmpeg | **6 tema + 4 template + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, SFX offline |
 | Efek 3D Podcast & Explainer | Susun `@remotion/three` manual | Tidak tersedia | **3D Motion Pack 2-tier** (`Hybrid3DStage` dock-and-expand + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
-| Faceless Script-to-Video (Tanpa Kamera) | TTS & sinkronisasi manual | Tidak tersedia | **Workflow C (`generate_tts.py`)** — VO neural gratis (`edge-tts`) atau **Bring-Your-Own-VO (`--vo-file`)**, **dunia 3D Three.js tanpa gambar AI (default)**, caption per kata & *ambient pad* BGM |
+| Faceless Script-to-Video (Tanpa Kamera) | TTS & sinkronisasi manual | Tidak tersedia | **Workflow C (`Prism Diorama` 3D Engine)** — VO neural gratis (`edge-tts`) atau **BYO-VO (`--vo-file`)**, **panggung miniatur 3D volumetrik reusable (`scaffold_diorama.py`)**, cukup ~45 baris *scene plan* (hemat ~90% token, 0 gambar AI!) |
 | Branding channel / klien | Hardcode ulang tiap video | Hapus watermark harus bayar | **100% White-Label Multi-Brand DNA (`init_brand.py --archetype`)** — gaya visual, font & ritme beda tiap channel (podcast vs politik vs cerita), logo, `@handle`, badge `Source:` |
 | Cover thumbnail & materi upload | Buat manual | Ambil frame mentah | **Auto `PrismCover` `<Still>` PNG** + `publish-kit.md` bermerek (judul, caption, link bio, hashtag) |
 
@@ -166,6 +166,9 @@ python scripts/generate_sfx.py --out-dir public/sfx
 # 8. Faceless Script-to-Video: skrip bertag -> TTS neural (-14 LUFS) + storyboard + ambient pad BGM
 #    (Tambahkan --vo-file path/ke/vo-saya.mp3 jika sudah punya rekaman VO sendiri!)
 python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --out-dir public/audio
+
+# 9. Scaffold engine reusable Prism Diorama 3D (0 token untuk dipakai ulang di setiap Short baru!)
+python scripts/scaffold_diorama.py remotion-project/src
 ```
 
 ---
@@ -190,9 +193,13 @@ prism-cut/
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
 │   ├── multiplatform-and-bilingual.md        # Safe zone 9:16 / 4:5 / 1:1 / 16:9 & caption 2 bahasa
 │   ├── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
-│   └── faceless-script-to-video.md           # Workflow C: default Three.js 3D tanpa gambar, parser skrip bertag, TTS/BYO-VO & ambient BGM
+│   ├── faceless-script-to-video.md           # Workflow C: default Three.js 3D tanpa gambar, parser skrip bertag, TTS/BYO-VO & ambient BGM
+│   └── prism-diorama-3d.md                   # Engine 3D Orisinal Prism Diorama (cahaya volumetrik, panggung miniatur, hemat ~90% token)
+├── templates/
+│   └── prism-diorama/                        # Engine diorama 3D Three.js reusable (dipasang lewat scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # Manajer Brand Kit white-label multi-channel / klien
+    ├── scaffold_diorama.py                   # Installer 1 perintah untuk engine 3D reusable Prism Diorama
     ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
     ├── smart_crop.py                         # Reframe 16:9 -> 9:16 OpenCV face-track & 2-speaker podcast split
     ├── enhance_audio.py                      # Cleanup suara & normalisasi 2-pass -14 LUFS
