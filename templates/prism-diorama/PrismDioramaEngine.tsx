@@ -163,7 +163,7 @@ const OpeningTitle: React.FC<{ title: string; accent: string }> = ({
     <div
       style={{
         position: "absolute",
-        top: 132,
+        top: 670,
         left: 48,
         right: 48,
         textAlign: "center",
