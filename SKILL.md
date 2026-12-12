@@ -117,14 +117,22 @@ composition's **Zod schema (`defaultProps`)** for live editing in Remotion Studi
   python "<SKILL_DIR>/scripts/detect_cuts.py" "public/raw-clean.mp4" --min-silence 0.45 --pad-before 0.08 --pad-after 0.10 --fps 30 --out "src/data/cuts.json"
   ```
 
-### Step 4: Transcribe, Strip Filler Words & Auto-Highlight
+### Step 4: Transcribe Final Clip, Sync Cuts & Word-Anchor 3D/Visual Cues *(Zero-Drift Sync Law!)*
 
-1. Load `remotion-captions` (`transcribe-captions.md` or `import-srt-captions.md`) for word-level `Caption[]` JSON.
-2. Clean ID/EN filler words, auto-highlight numbers/currencies/keywords + SFX cues, and optionally export `.srt`:
+1. **NEVER reuse Stage-1 YouTube `.srt` timings for final captions or 3D cues** (yt-dlp `--download-sections` can shift start keyframes by 0.5–2.5s!). Always transcribe the **final normalized 30fps CFR `public/raw-clean.mp4`** via `remotion-captions` (`transcribe-captions.md`) with word-level timestamps.
+2. Clean ID/EN filler words and auto-highlight numbers/currencies/keywords:
    ```bash
-   python "<SKILL_DIR>/scripts/process_captions.py" "src/data/captions.json" --lang both --keywords "AI,gratis" --out "src/data/captions-enriched.json" --export-srt "out/subtitles.srt"
+   python "<SKILL_DIR>/scripts/process_captions.py" "src/data/captions.json" --lang both --keywords "AI,gratis" --out "src/data/captions-enriched.json"
    ```
-3. For **bilingual captions**, follow [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
+3. **Mandatory Timeline Sync & Word-Anchored 3D/Visual Cues (`scripts/sync_timeline.py`)**:
+   Remaps every word timestamp through `cuts.json` + `<TransitionSeries>` overlap frames AND locks every `Hybrid3DStage` dock window, `BarChart3D`, `CalloutCard`, and `.srt` cue to the **exact frame the keyword is spoken** (zero manual frame guessing, ±0ms drift!):
+   ```bash
+   python "<SKILL_DIR>/scripts/sync_timeline.py" "src/data/captions-enriched.json" \
+     --cuts "src/data/cuts.json" --video "public/raw-clean.mp4" --fps 30 --transition-frames 0 \
+     --anchor "chart_main:turun 15:4.5" --anchor "card_tip:3 langkah:3.5" \
+     --out "src/data/timeline-synced.json" --export-srt "out/subtitles.srt"
+   ```
+4. For **bilingual captions**, follow [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
 
 ### Step 5: Prepare Offline Sound Effects (SFX)
 
@@ -137,7 +145,7 @@ Generates `pop.wav`, `bloop.wav`, `whoosh.wav`, `ding.wav`, and `click.wav`. Kee
 
 Load `remotion-markup` and `remotion-interactivity`:
 - Use `src/theme.ts` ([Themes & Templates](./references/themes-and-templates.md)) and `getSafeZone()` ([Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md)).
-- Keep `<Video>` + shot-synced captions inside `<TransitionSeries.Sequence trimBefore={...} durationInFrames={...}>`.
+- Keep `<OffthreadVideo>` (preferred for zero-drift frame-accurate seeking across jump cuts) inside `<TransitionSeries.Sequence trimBefore={seg.trimBeforeFrames} durationInFrames={seg.durationInFrames}>`, and drive `<PrismCaptions>`, `Hybrid3DStage`, `BarChart3D`, and `CalloutCard` **strictly from `timeline-synced.json`** (`captions`, `dockWindows`, `visualCues`)!
 - Core overlays (`PrismCaptions`, `HookBanner`, `CalloutCard`, `BrollCutaway`, `ProgressBar`): [Components & SFX](./references/components-and-sfx.md).
 - Brand overlays (`BrandWatermark`, `SourceCreditBadge`, `BrandedCtaEndCard`): [Brand Kit Guide](./references/brand-kit.md).
 - Viral components (`TextBehindSubjectShot`, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`): [Viral Effects & Components](./references/viral-effects-and-components.md).

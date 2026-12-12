@@ -28,6 +28,8 @@ faces.
 1. Always wrap 3D scenes in `<ThreeCanvas width={width} height={height}>` from `@remotion/three` with proper lights (`<ambientLight>` + `<directionalLight>` + `<pointLight>`).
 2. **NEVER use `useFrame()` from `@react-three/fiber`** — it causes frame flickering during parallel headless rendering. Drive **100% of rotation, position, scale, and camera motion from `useCurrentFrame()` + `interpolate()` + `Easing.spring()`**.
 3. Any `<Sequence>` nested inside `<ThreeCanvas>` MUST set `layout="none"`.
+4. **Word-Anchor Every 3D Beat (`scripts/sync_timeline.py`)**: NEVER hardcode guessed `dockStartFrame` / `dockEndFrame` values! Always generate `src/data/timeline-synced.json` using `sync_timeline.py --anchor "chart_id:spoken phrase:4.5"` so `Hybrid3DStage` and `BarChart3D` / `Card3DTilt` enter on the **exact edited frame** the speaker says the matching phrase (even after silence jump cuts!).
+5. Use **`<OffthreadVideo>`** inside `Hybrid3DStage` on 30fps CFR clips (`smart_crop.py`) to eliminate HTML5 `<Video>` parallel-tab seeking drift.
 
 ---
 

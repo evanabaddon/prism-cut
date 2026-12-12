@@ -157,8 +157,11 @@ python scripts/enhance_audio.py public/raw-vertical.mp4 --preset podcast --out p
 # 5. Deteksi jeda diam & buat daftar segmen potongan + penanda punch-zoom
 python scripts/detect_cuts.py public/raw-clean.mp4 --min-silence 0.45 --fps 30 --out src/data/cuts.json
 
-# 6. Hapus filler words ID/EN, auto-highlight angka/keyword & export .srt
-python scripts/process_captions.py src/data/captions.json --lang both --keywords "AI,gratis" --out src/data/captions-enriched.json --export-srt out/subtitles.srt
+# 6. Hapus filler words ID/EN & auto-highlight angka/keyword
+python scripts/process_captions.py src/data/captions.json --lang both --keywords "AI,gratis" --out src/data/captions-enriched.json
+
+# 6b. Exact Timeline Sync: sinkronkan subtitle + SRT pasca jump-cut & kunci frame kartu 3D tepat di kata yang diucapkan!
+python scripts/sync_timeline.py src/data/captions-enriched.json --cuts src/data/cuts.json --video public/raw-clean.mp4 --fps 30 --anchor "chart1:15 kilo:4.5" --out src/data/timeline-synced.json --export-srt out/subtitles.srt
 
 # 7. Generate 5 file SFX WAV offline bebas royalti
 python scripts/generate_sfx.py --out-dir public/sfx
@@ -209,6 +212,7 @@ prism-cut/
     ├── enhance_audio.py                      # Cleanup suara & normalisasi 2-pass -14 LUFS
     ├── detect_cuts.py                        # Detektor jeda diam adaptif FFmpeg & generator cut-list
     ├── process_captions.py                   # Filter filler words ID/EN, highlighter keyword & export SRT
+    ├── sync_timeline.py                      # Sinkronisasi presisi subtitle, SRT & cue visual/3D berbasis kata (0ms drift)
     ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + ambient pad WAV
     └── generate_sfx.py                       # Synthesizer SFX WAV offline tanpa dependensi eksternal
 ```

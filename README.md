@@ -158,8 +158,11 @@ python scripts/enhance_audio.py public/raw-vertical.mp4 --preset podcast --out p
 # 5. Detect silences & generate Remotion cut segments + punch-zoom markers
 python scripts/detect_cuts.py public/raw-clean.mp4 --min-silence 0.45 --fps 30 --out src/data/cuts.json
 
-# 6. Strip ID/EN filler words, auto-highlight metrics/keywords & export .srt
-python scripts/process_captions.py src/data/captions.json --lang both --keywords "AI,gratis" --out src/data/captions-enriched.json --export-srt out/subtitles.srt
+# 6. Strip ID/EN filler words & auto-highlight metrics/keywords
+python scripts/process_captions.py src/data/captions.json --lang both --keywords "AI,gratis" --out src/data/captions-enriched.json
+
+# 6b. Exact Timeline Sync: remap captions + SRT across cuts AND word-anchor 3D/callout cues (±0ms drift!)
+python scripts/sync_timeline.py src/data/captions-enriched.json --cuts src/data/cuts.json --video public/raw-clean.mp4 --fps 30 --anchor "chart1:15 kilo:4.5" --out src/data/timeline-synced.json --export-srt out/subtitles.srt
 
 # 7. Synthesize 5 offline royalty-free WAV SFX cues
 python scripts/generate_sfx.py --out-dir public/sfx
@@ -210,6 +213,7 @@ prism-cut/
     ├── enhance_audio.py                      # Two-pass -14 LUFS voice cleaner & normalizer
     ├── detect_cuts.py                        # Adaptive FFmpeg silence detector & cut-list generator
     ├── process_captions.py                   # ID/EN filler-word filter, keyword highlighter & SRT exporter
+    ├── sync_timeline.py                      # Exact cut-remapped subtitle, SRT & word-anchored 3D/visual sync engine
     ├── generate_tts.py                       # Tagged script -> Edge Neural TTS + word timestamps + ambient pad WAV
     └── generate_sfx.py                       # Zero-dependency offline WAV SFX synthesizer
 ```

@@ -140,23 +140,26 @@ def analyze_faces_opencv(
 
 
 def render_podcast_split(
-    video_path: Path, out_mp4: Path, out_width: int = 1080, out_height: int = 1920
+    video_path: Path, out_mp4: Path, out_width: int = 1080, out_height: int = 1920, target_fps: int = 30
 ) -> None:
     half_h = (out_height - 8) // 2  # 8px dark sleek divider between speakers
     filter_complex = (
-        f"[0:v]split=2[left][right];"
+        f"[0:v]setpts=PTS-STARTPTS,fps={target_fps},split=2[left][right];"
         f"[left]crop=iw/2:ih:0:0,scale={out_width}:{half_h}:force_original_aspect_ratio=increase,"
         f"crop={out_width}:{half_h}[top];"
         f"[right]crop=iw/2:ih:iw/2:0,scale={out_width}:{half_h}:force_original_aspect_ratio=increase,"
         f"crop={out_width}:{half_h}[bot];"
         f"[top]pad={out_width}:{half_h + 8}:0:0:color=#09090B[top_pad];"
-        f"[top_pad][bot]vstack=inputs=2[v]"
+        f"[top_pad][bot]vstack=inputs=2[v];"
+        f"[0:a]asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[a]"
     )
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         "ffmpeg",
         "-y",
         "-hide_banner",
+        "-fflags",
+        "+genpts",
         "-i",
         str(video_path),
         "-filter_complex",
@@ -164,9 +167,17 @@ def render_podcast_split(
         "-map",
         "[v]",
         "-map",
-        "0:a?",
+        "[a]",
+        "-r",
+        str(target_fps),
+        "-vsync",
+        "cfr",
         "-c:v",
         "libx264",
+        "-g",
+        str(target_fps),
+        "-keyint_min",
+        str(target_fps),
         "-crf",
         "20",
         "-pix_fmt",
@@ -175,6 +186,8 @@ def render_podcast_split(
         "aac",
         "-b:a",
         "192k",
+        "-avoid_negative_ts",
+        "make_zero",
         "-movflags",
         "+faststart",
         str(out_mp4),
@@ -190,6 +203,7 @@ def render_center_or_weighted_crop(
     center_x_norm: float,
     out_width: int = 1080,
     out_height: int = 1920,
+    target_fps: int = 30,
 ) -> None:
     meta = probe_video(video_path)
     src_w, src_h = meta["width"], meta["height"]
@@ -198,6 +212,7 @@ def render_center_or_weighted_crop(
     crop_x = max(0, min(max(0, src_w - crop_w), crop_x))
 
     vf = (
+        f"setpts=PTS-STARTPTS,fps={target_fps},"
         f"crop={crop_w}:{src_h}:{crop_x}:0,"
         f"scale={out_width}:{out_height}:flags=lanczos"
     )
@@ -206,16 +221,28 @@ def render_center_or_weighted_crop(
         "ffmpeg",
         "-y",
         "-hide_banner",
+        "-fflags",
+        "+genpts",
         "-i",
         str(video_path),
         "-vf",
         vf,
+        "-af",
+        "asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0",
         "-map",
         "0:v:0",
         "-map",
         "0:a?",
+        "-r",
+        str(target_fps),
+        "-vsync",
+        "cfr",
         "-c:v",
         "libx264",
+        "-g",
+        str(target_fps),
+        "-keyint_min",
+        str(target_fps),
         "-crf",
         "20",
         "-pix_fmt",
@@ -224,6 +251,8 @@ def render_center_or_weighted_crop(
         "aac",
         "-b:a",
         "192k",
+        "-avoid_negative_ts",
+        "make_zero",
         "-movflags",
         "+faststart",
         str(out_mp4),

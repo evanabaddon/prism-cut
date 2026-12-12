@@ -71,6 +71,22 @@ python "<SKILL_DIR>/scripts/smart_crop.py" "public/raw.mp4" --mode auto --out-tr
   style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: `${cxPct}% 50%` }}
   ```
 - **Two Speakers (`podcast-split`)**: Automatically detects 2 simultaneous speakers (or force with `--mode podcast-split`) and renders a crisp `1080x1920` top/bottom split-screen with an 8px dark divider—keeping both host and guest visible while captions sit cleanly across the lower third!
+- **Built-In Zero-Drift CFR Normalization**: `smart_crop.py` automatically normalizes output video to **constant `30fps` (`-r 30 -vsync cfr -g 30`)** with **`setpts=PTS-STARTPTS` / `asetpts=PTS-STARTPTS`** so Remotion seeking and Whisper timestamps align to `0.000s` with zero VFR drift.
+
+---
+
+## 3.5. Zero-Drift Podcast Sync Law (`scripts/sync_timeline.py`)
+
+Never let subtitles, B-roll, or 3D inserts drift out of sync with a podcast speaker:
+1. **Stage-1 YouTube `.srt` is ONLY for highlight scoring** — NEVER reuse it for final captions because `yt-dlp --download-sections` cuts on nearby keyframes (`±0.5s–2.5s` offset). Always transcribe the final normalized `public/raw-clean.mp4` with Whisper word timestamps.
+2. **Remap Every Caption & 3D Cue Through `sync_timeline.py`**: Whenever `detect_cuts.py` removes silences (or `<TransitionSeries>` uses transition overlaps), run:
+   ```bash
+   python "<SKILL_DIR>/scripts/sync_timeline.py" "src/data/captions-enriched.json" \
+     --cuts "src/data/cuts.json" --video "public/raw-clean.mp4" --fps 30 --transition-frames 0 \
+     --anchor "chart_1:spoken keyword:4.5" \
+     --out "src/data/timeline-synced.json" --export-srt "out/subtitles.srt"
+   ```
+3. **Word-Anchor All 3D Inserts & Callouts**: Never hardcode guessed frames like `dockStartFrame={360}`. Read `dockStartFrame` / `dockEndFrame` directly from `timeline-synced.json` (`visualCues` / `dockWindows`) and use `<OffthreadVideo>` for frame-accurate parallel rendering.
 
 ---
 

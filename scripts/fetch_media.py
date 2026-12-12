@@ -172,6 +172,8 @@ def main() -> int:
                     "--download-sections",
                     f"*{args.section.strip()}",
                     "--force-keyframes-at-cuts",
+                    "--postprocessor-args",
+                    "ffmpeg:-fflags +genpts -avoid_negative_ts make_zero",
                 ]
             )
         cmd.append(args.url)
