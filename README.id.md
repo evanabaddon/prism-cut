@@ -30,9 +30,11 @@ Keenam tema warna bawaan dan keempat template layout di bawah ini dirender langs
 | ![Preview Crimson Editorial](assets/previews/crimson-editorial.gif) | ![Preview Violet Kinetic](assets/previews/violet-kinetic.gif) | ![Preview Monochrome Clean](assets/previews/monochrome-clean.gif) |
 | [Tonton MP4 + SFX](assets/samples/crimson-editorial.mp4) | [Tonton MP4 + SFX](assets/samples/violet-kinetic.mp4) | [Tonton MP4 + SFX](assets/samples/monochrome-clean.mp4) |
 
-### 3D Podcast Motion Pack (`Three.js` + CSS 3D) & White-Label Brand Kit
+### 3D Podcast Motion Pack (`Hybrid3DStage` + `Three.js`) & White-Label Brand Kit
 
-| `Three.js 3D Bar Chart` + `CSS 3D Tilt` + `Brand Kit (@handle & Source Credit)` |
+Saat kartu 3D Data muncul, video pembicara otomatis **mengecil mulus masuk ke kontainer 3D `SPEAKER CAM` melayang di bawah** di atas latar *dark dot-grid* menyala — wajah pembicara tidak pernah ketutupan!
+
+| `Hybrid3DStage (3D Dock)` + `Three.js 3D Bar Chart` + `Brand Kit (@handle & Source Credit)` |
 | :---: |
 | ![Preview 3D Podcast Motion](assets/previews/3d-podcast-motion.gif) |
 | [Tonton MP4 3D + SFX](assets/samples/3d-podcast-motion.mp4) |

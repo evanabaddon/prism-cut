@@ -30,9 +30,11 @@ All six built-in color themes and all four layout templates below were rendered 
 | ![Crimson Editorial Preview](assets/previews/crimson-editorial.gif) | ![Violet Kinetic Preview](assets/previews/violet-kinetic.gif) | ![Monochrome Clean Preview](assets/previews/monochrome-clean.gif) |
 | [Watch MP4 w/ SFX](assets/samples/crimson-editorial.mp4) | [Watch MP4 w/ SFX](assets/samples/violet-kinetic.mp4) | [Watch MP4 w/ SFX](assets/samples/monochrome-clean.mp4) |
 
-### 3D Podcast Motion Pack (`Three.js` + CSS 3D) & White-Label Brand Kit
+### 3D Podcast Motion Pack (`Hybrid3DStage` + `Three.js`) & White-Label Brand Kit
 
-| `Three.js 3D Bar Chart` + `CSS 3D Tilt` + `Brand Kit (@handle & Source Credit)` |
+When a 3D Data Breakdown enters, the speaker's video smoothly **shrinks and docks into a 3D-tilted floating `SPEAKER CAM` container below** over a glowing dark studio dot-grid—zero face obstruction!
+
+| `Hybrid3DStage (3D Dock)` + `Three.js 3D Bar Chart` + `Brand Kit (@handle & Source Credit)` |
 | :---: |
 | ![3D Podcast Motion Preview](assets/previews/3d-podcast-motion.gif) |
 | [Watch 3D MP4 w/ SFX](assets/samples/3d-podcast-motion.mp4) |

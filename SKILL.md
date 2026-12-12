@@ -116,7 +116,7 @@ Load `remotion-markup` and `remotion-interactivity`:
 - Core overlays (`PrismCaptions`, `HookBanner`, `CalloutCard`, `BrollCutaway`, `ProgressBar`): [Components & SFX](./references/components-and-sfx.md).
 - Brand overlays (`BrandWatermark`, `SourceCreditBadge`, `BrandedCtaEndCard`): [Brand Kit Guide](./references/brand-kit.md).
 - Viral components (`TextBehindSubjectShot`, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`): [Viral Effects & Components](./references/viral-effects-and-components.md).
-- Optional 3D Motion Pack (`3d-lite` CSS 3D tilted glass cards & `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D` for short 3–5s climax inserts): [3D Motion Pack](./references/threejs-3d-pack.md).
+- Optional 3D Motion Pack (`3d-lite` CSS 3D tilted glass cards & `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D` for 3–5s climax inserts — **always wrap talking-head video in `Hybrid3DStage` so the video shrinks & docks into a 3D rounded container below instead of covering the speaker's face!**): [3D Motion Pack](./references/threejs-3d-pack.md).
 - Optional Cover Still (`PrismCover`): [Long-Form Clipper Guide](./references/longform-clipper.md).
 
 ### Step 7: Preview, Validate, Organize & Export

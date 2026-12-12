@@ -13,11 +13,13 @@ faces.
 | **`3d-lite`** *(Default for podcasts)* | CSS 3D Perspective (`perspective` + `rotateX/Y` + specular sweep) | None | **Same as 2D (Fast)** | 3D tilted glass quote/stat cards, floating evidence screenshots, podcast hook slates |
 | **`3d-webgl`** *(True 3D Hero Beats)* | `@remotion/three` + `three` + `@react-three/fiber` | `npx remotion add @remotion/three` + `npm i three @types/three @react-three/fiber` | 2–4× slower (WebGL) | 3–5s climax inserts: `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`, 3D metallic props |
 
-> **Golden Podcast Rule:** Never run a heavy full-screen Three.js scene across
-> an entire 60-second podcast clip. Mount `<ThreeCanvas>` **only inside short
-> 3–5 second `<Sequence>` climax beats** (big stats, evidence reveals, or
-> closing Brand Kit sting) so render times stay fast and speakers' facial
-> reactions stay front and center.
+> **Golden Podcast Rule (Zero Face Obstruction):** Never slap a 3D card on top
+> of a speaker's face! Always wrap the talking-head video in **`Hybrid3DStage`**
+> (Pattern 0 below): when a 3–5s 3D insert enters, the video smoothly **shrinks
+> and docks into a 3D-tilted rounded floating monitor container in the lower
+> half** (revealing a glowing dark studio dot-grid backdrop) while the Three.js
+> 3D Data / Chart / Phone card floats cleanly above it. When the 3D beat ends,
+> the video expands smoothly back to full-bleed!
 
 ---
 
@@ -29,7 +31,117 @@ faces.
 
 ---
 
-## 4 Signature 3D Podcast & Creator Patterns
+## 5 Signature 3D Podcast & Creator Patterns
+
+### Pattern 0 (Recommended Default): `Hybrid3DStage` (3D Video Shrink-to-Dock + Top 3D Stage)
+
+Eliminates face occlusion completely while creating a signature *hybrid 2D/3D*
+studio look. Pass `dockWindows` (array of `[startFrame, endFrame]` ranges where
+a 3D card is active); the talking-head video automatically shrinks into a
+3D-tilted rounded glass-bordered container below with `objectPosition: "50% 16%"`
+(face-safe framing) and expands back to full-screen afterward:
+
+```tsx
+import React from "react";
+import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import type { ThemeTokens } from "./theme";
+
+export const Hybrid3DStage: React.FC<{
+  dockStartFrame: number;
+  dockEndFrame: number;
+  theme: ThemeTokens;
+  faceFocusY?: string; // e.g. "16%" so speaker face stays centered when docked
+  children: React.ReactNode; // your <Video> or <OffthreadVideo>
+}> = ({ dockStartFrame, dockEndFrame, theme, faceFocusY = "18%", children }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const trans = Math.round(0.45 * fps);
+
+  // 0 = full-screen talking head, 1 = docked inside 3D floating lower monitor
+  const dock = interpolate(
+    frame,
+    [dockStartFrame - trans, dockStartFrame, dockEndFrame, dockEndFrame + trans],
+    [0, 1, 1, 0],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+    }
+  );
+
+  // Subtle breathing 3D tilt while docked
+  const tiltY = dock * interpolate(frame, [dockStartFrame, dockEndFrame], [5, -5], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const tiltX = dock * 5;
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#07070C", overflow: "hidden" }}>
+      {/* Ambient dark studio dot-grid + theme glow revealed behind docked 3D cards */}
+      <AbsoluteFill
+        style={{
+          opacity: dock,
+          backgroundImage: `radial-gradient(rgba(255,255,255,0.12) 1.5px, transparent 1.5px)`,
+          backgroundSize: "28px 28px",
+        }}
+      />
+      <AbsoluteFill
+        style={{
+          opacity: dock * 0.85,
+          background: `radial-gradient(ellipse 90% 45% at 50% 24%, ${theme.glow}, transparent 70%), radial-gradient(ellipse 80% 45% at 50% 80%, ${theme.glow}, transparent 75%)`,
+        }}
+      />
+
+      {/* 3D Perspective Container wrapping the live video */}
+      <div
+        style={{
+          position: "absolute",
+          top: `${interpolate(dock, [0, 1], [0, 48.5])}%`,
+          left: `${interpolate(dock, [0, 1], [0, 5.2])}%`,
+          width: `${interpolate(dock, [0, 1], [100, 89.6])}%`,
+          height: `${interpolate(dock, [0, 1], [100, 34.5])}%`,
+          perspective: 1200,
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            borderRadius: interpolate(dock, [0, 1], [0, 28]),
+            overflow: "hidden",
+            transform: `rotateX(${tiltX}deg) rotateY(${tiltY}deg)`,
+            border: dock > 0.05 ? `2.5px solid ${theme.border}` : "0px solid transparent",
+            boxShadow:
+              dock > 0.05
+                ? `0 28px 64px rgba(0,0,0,0.75), 0 0 36px ${theme.glow}`
+                : "none",
+            position: "relative",
+          }}
+        >
+          {/* Face-safe wrapper: keeps speaker head & eyes centered in the docked card */}
+          <div
+            style={{
+              width: "100%",
+              height: "100%",
+              ["--face-pos" as string]: `50% ${faceFocusY}`,
+            }}
+          >
+            {children}
+          </div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+```
+
+> **Tip:** On the inner `<Video>` / `<OffthreadVideo>` inside `Hybrid3DStage`, set
+> `style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 18%" }}`
+> so when the container shrinks into a wide rounded 3D card (`89.6% x 34.5%`),
+> the speaker's face & upper shoulders stay dead-center inside the frame!
+
+---
 
 ### Pattern 1: `Card3DTilt` (`3d-lite` — Tactile 3D Glass Stat / Quote Card)
 
