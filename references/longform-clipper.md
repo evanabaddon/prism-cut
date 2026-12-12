@@ -77,7 +77,13 @@ python "<SKILL_DIR>/scripts/smart_crop.py" "public/raw.mp4" --mode auto --out-tr
 ## 4. Auto Cover Thumbnail (`PrismCover` `<Still>`)
 
 Register a `<Still>` composition in `src/Root.tsx` using the same theme tokens
-so every rendered clip automatically gets a high-CTR 9:16 cover frame:
+so every rendered clip automatically gets a high-CTR 9:16 cover frame.
+
+> **Editorial Cover Rule:** Keep cover footers/badges strictly content- or
+> show-driven (e.g. `Source: Tirta PengPengPeng`, `#NGOPENK`, `PODCAST HIGHLIGHTS`).
+> **Never** print technical/meta hype tags like `3D MOTION EDITION`, `AI EDITED`,
+> `MOTION PACK`, or duplicate the channel handle in both the top pill and bottom
+> footer simultaneously.
 
 ```tsx
 import { Still } from "remotion";
