@@ -181,22 +181,72 @@ def fallback_word_timings(text: str, duration_ms: int) -> list[dict]:
     return out
 
 
-def generate_ambient_pad_wav(out_wav: Path, duration_sec: float) -> None:
-    """Synthesize a soft, warm emotional chord pad (Am -> F -> C -> G) in pure Python."""
+BGM_MOODS = ("warm-piano", "tense-pulse", "hopeful-dawn", "documentary-minimal")
+
+
+def generate_ambient_pad_wav(
+    out_wav: Path, duration_sec: float, mood: str = "warm-piano"
+) -> None:
+    """Synthesize copyright-free procedural BGM in 4 distinct moods (pure Python stdlib).
+
+    Moods:
+      - warm-piano          : felt electric piano & warm pad (Am7 -> Fmaj7 -> Cmaj7 -> G6)
+      - tense-pulse         : dark cinematic drone + 80 BPM heartbeat sub-pulse (Dm -> Bb -> Gm -> A7)
+      - hopeful-dawn        : bright uplifting shimmer pad + pentatonic bell sparkles (Cmaj9 -> Gmaj7 -> Am9 -> Fmaj7)
+      - documentary-minimal : crisp 96 BPM plucked marimba pulse over clean neutral bed (Em9 -> Cmaj7 -> Gmaj7 -> D6)
+    """
+    if mood not in BGM_MOODS:
+        raise ValueError(f"Unsupported BGM mood '{mood}'. Choose from: {', '.join(BGM_MOODS)}")
+
     sr = 44100
     total_samples = int(sr * (duration_sec + 0.5))
-    # Warm low-mid voicings (Hz): Am7, Fmaj7, Cmaj7, G6
-    chords = [
-        [110.00, 164.81, 220.00, 261.63, 329.63],
-        [87.31, 130.81, 174.61, 220.00, 261.63],
-        [130.81, 196.00, 261.63, 329.63, 392.00],
-        [98.00, 146.83, 196.00, 246.94, 329.63],
-    ]
-    chord_dur = 4.5
+
+    if mood == "warm-piano":
+        chords = [
+            [110.00, 164.81, 220.00, 261.63, 329.63],
+            [87.31, 130.81, 174.61, 220.00, 261.63],
+            [130.81, 196.00, 261.63, 329.63, 392.00],
+            [98.00, 146.83, 196.00, 246.94, 329.63],
+        ]
+        chord_dur = 4.5
+        lp_alpha = 0.068
+        gain = 0.66
+    elif mood == "tense-pulse":
+        chords = [
+            [73.42, 110.00, 146.83, 174.61, 220.00],  # Dm
+            [58.27, 116.54, 146.83, 174.61, 233.08],  # Bb
+            [98.00, 116.54, 146.83, 196.00, 233.08],  # Gm
+            [55.00, 110.00, 138.59, 164.81, 220.00],  # A7 tension
+        ]
+        chord_dur = 4.0
+        lp_alpha = 0.048
+        gain = 0.64
+    elif mood == "hopeful-dawn":
+        chords = [
+            [130.81, 196.00, 246.94, 293.66, 392.00],  # Cmaj9
+            [98.00, 196.00, 246.94, 293.66, 369.99],   # Gmaj7
+            [110.00, 164.81, 246.94, 261.63, 329.63],  # Am9
+            [87.31, 174.61, 220.00, 261.63, 329.63],   # Fmaj7
+        ]
+        chord_dur = 4.0
+        lp_alpha = 0.095
+        gain = 0.64
+    else:  # documentary-minimal
+        chords = [
+            [82.41, 164.81, 196.00, 246.94, 369.99],   # Em9
+            [65.41, 130.81, 196.00, 246.94, 329.63],   # Cmaj7
+            [98.00, 196.00, 246.94, 293.66, 369.99],   # Gmaj7
+            [73.42, 146.83, 220.00, 246.94, 293.66],   # D6
+        ]
+        chord_dur = 3.75
+        lp_alpha = 0.11
+        gain = 0.60
+
     lp = 0.0
     pcm = bytearray()
-    fade_in = int(sr * 1.5)
-    fade_out = int(sr * 2.2)
+    fade_in = int(sr * 1.4)
+    fade_out = int(sr * 2.0)
+    two_pi = 2.0 * math.pi
 
     for i in range(total_samples):
         t = i / sr
@@ -205,24 +255,66 @@ def generate_ambient_pad_wav(out_wav: Path, duration_sec: float) -> None:
         next_idx = (c_idx + 1) % len(chords)
         frac = c_pos - c_idx
         xfade = max(0.0, min(1.0, (frac - 0.72) / 0.28))
+        beat_in_chord = frac * chord_dur
 
         s1 = 0.0
         for j, freq in enumerate(chords[c_idx]):
             detune = 1.0 + (0.0018 if j % 2 == 0 else -0.0016)
-            s1 += math.sin(2.0 * math.pi * freq * t) + 0.35 * math.sin(
-                2.0 * math.pi * freq * detune * t
-            )
+            s1 += math.sin(two_pi * freq * t) + 0.35 * math.sin(two_pi * freq * detune * t)
         s2 = 0.0
         for j, freq in enumerate(chords[next_idx]):
             detune = 1.0 + (0.0018 if j % 2 == 0 else -0.0016)
-            s2 += math.sin(2.0 * math.pi * freq * t) + 0.35 * math.sin(
-                2.0 * math.pi * freq * detune * t
-            )
+            s2 += math.sin(two_pi * freq * t) + 0.35 * math.sin(two_pi * freq * detune * t)
 
-        raw = ((1.0 - xfade) * s1 + xfade * s2) / 7.5
-        # Gentle breathing LFO + warm single-pole low-pass
-        breath = 0.82 + 0.18 * math.sin(2.0 * math.pi * 0.14 * t)
-        lp += 0.065 * (raw * breath - lp)
+        pad = ((1.0 - xfade) * s1 + xfade * s2) / 7.5
+        layer = 0.0
+
+        if mood == "warm-piano":
+            # Soft felt electric-piano bloom on each chord change
+            felt_env = math.exp(-beat_in_chord * 1.45) * min(1.0, beat_in_chord / 0.03)
+            top_notes = chords[c_idx][2:]
+            felt = sum(
+                math.sin(two_pi * f * t) + 0.22 * math.sin(two_pi * f * 2.0 * t)
+                for f in top_notes
+            ) / max(1, len(top_notes))
+            breath = 0.82 + 0.18 * math.sin(two_pi * 0.14 * t)
+            raw = pad * breath + felt * felt_env * 0.28
+        elif mood == "tense-pulse":
+            # Dark 80 BPM (0.75s) low heartbeat pulse + subtle ominous shimmer
+            pulse_t = t % 0.75
+            thump_env = math.exp(-pulse_t * 9.5) * min(1.0, pulse_t / 0.012)
+            sub_freq = chords[c_idx][0] * 0.5
+            thump = math.sin(two_pi * max(42.0, sub_freq) * t) * thump_env * 0.52
+            shimmer = 0.06 * math.sin(two_pi * chords[c_idx][-1] * 2.0 * t) * (
+                0.5 + 0.5 * math.sin(two_pi * 0.33 * t)
+            )
+            raw = pad * 0.78 + thump + shimmer
+        elif mood == "hopeful-dawn":
+            # Gentle uplifting arpeggiated bell notes every 0.5s
+            step_dur = 0.5
+            step_idx = int(t / step_dur)
+            step_t = t - step_idx * step_dur
+            arp_notes = chords[c_idx][1:]
+            note_f = arp_notes[step_idx % len(arp_notes)] * 2.0
+            bell_env = math.exp(-step_t * 4.8) * min(1.0, step_t / 0.015)
+            bell = (
+                math.sin(two_pi * note_f * t) + 0.25 * math.sin(two_pi * note_f * 2.0 * t)
+            ) * bell_env * 0.20
+            breath = 0.85 + 0.15 * math.sin(two_pi * 0.18 * t)
+            raw = pad * breath + bell
+        else:  # documentary-minimal
+            # Clean 96 BPM (0.625s/beat -> 0.3125s eighth-note) marimba/kalimba pluck
+            pluck_dur = 0.3125
+            p_idx = int(t / pluck_dur)
+            p_t = t - p_idx * pluck_dur
+            accent = 1.0 if (p_idx % 4 == 0) else (0.65 if p_idx % 2 == 0 else 0.38)
+            pluck_notes = [chords[c_idx][1], chords[c_idx][2], chords[c_idx][3], chords[c_idx][4]]
+            pf = pluck_notes[p_idx % len(pluck_notes)] * (2.0 if p_idx % 4 == 2 else 1.0)
+            p_env = math.exp(-p_t * 14.0) * min(1.0, p_t / 0.008)
+            pluck = math.sin(two_pi * pf * t) * p_env * accent * 0.34
+            raw = pad * 0.52 + pluck
+
+        lp += lp_alpha * (raw - lp)
 
         env = 1.0
         if i < fade_in:
@@ -230,7 +322,7 @@ def generate_ambient_pad_wav(out_wav: Path, duration_sec: float) -> None:
         elif i > total_samples - fade_out:
             env = max(0.0, (total_samples - i) / fade_out)
 
-        sample = max(-1.0, min(1.0, lp * env * 0.65))
+        sample = max(-1.0, min(1.0, (lp + layer) * env * gain))
         pcm.extend(struct.pack("<h", int(sample * 32767)))
 
     out_wav.parent.mkdir(parents=True, exist_ok=True)
@@ -239,6 +331,54 @@ def generate_ambient_pad_wav(out_wav: Path, duration_sec: float) -> None:
         wf.setsampwidth(2)
         wf.setframerate(sr)
         wf.writeframes(bytes(pcm))
+
+
+def duck_bgm_against_voice(
+    bgm_wav: Path,
+    voice_wav: Path,
+    out_wav: Path,
+    threshold: float = 0.025,
+    ratio: float = 7.0,
+    attack_ms: int = 35,
+    release_ms: int = 420,
+) -> None:
+    """Apply FFmpeg sidechaincompress so BGM ducks automatically under speech and swells in pauses."""
+    filter_complex = (
+        "[0:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=mono[bgm];"
+        "[1:a]highpass=f=100,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=mono[key];"
+        f"[bgm][key]sidechaincompress=threshold={threshold}:ratio={ratio}:"
+        f"attack={attack_ms}:release={release_ms}:makeup=1:knee=3[ducked]"
+    )
+    tmp_out = out_wav.with_suffix(".ducking.tmp.wav")
+    proc = run_cmd(
+        [
+            "ffmpeg",
+            "-y",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-i",
+            str(bgm_wav),
+            "-i",
+            str(voice_wav),
+            "-filter_complex",
+            filter_complex,
+            "-map",
+            "[ducked]",
+            "-ar",
+            "48000",
+            "-ac",
+            "1",
+            "-c:a",
+            "pcm_s16le",
+            str(tmp_out),
+        ]
+    )
+    if proc.returncode != 0:
+        if tmp_out.exists():
+            tmp_out.unlink()
+        raise RuntimeError(f"FFmpeg sidechaincompress ducking failed: {proc.stderr}")
+    tmp_out.replace(out_wav)
 
 
 def format_srt_time(ms: int) -> str:
@@ -523,9 +663,13 @@ async def build_all(args: argparse.Namespace) -> int:
     total_frames = int(math.ceil(total_sec * args.fps))
 
     ambient_path = None
-    if args.generate_ambient_bgm:
+    bgm_ducked = False
+    if args.generate_ambient_bgm or args.duck_bgm:
         ambient_path = args.out_dir / "ambient-pad.wav"
-        generate_ambient_pad_wav(ambient_path, total_sec)
+        generate_ambient_pad_wav(ambient_path, total_sec, mood=args.bgm_mood)
+        if args.duck_bgm:
+            duck_bgm_against_voice(ambient_path, narration_out, ambient_path)
+            bgm_ducked = True
 
     storyboard = {
         "voice": args.voice,
@@ -534,6 +678,8 @@ async def build_all(args: argparse.Namespace) -> int:
         "totalDurationInFrames": total_frames,
         "narrationFile": "audio/narration.wav",
         "ambientBgmFile": "audio/ambient-pad.wav" if ambient_path else None,
+        "bgmMood": args.bgm_mood if ambient_path else None,
+        "bgmDucked": bgm_ducked,
         "sceneCount": len(storyboard_scenes),
         "scenes": storyboard_scenes,
         "captions": all_words,
@@ -556,6 +702,8 @@ async def build_all(args: argparse.Namespace) -> int:
                 "totalDurationInFrames": total_frames,
                 "narration": str(narration_out),
                 "ambientBgm": str(ambient_path) if ambient_path else None,
+                "bgmMood": args.bgm_mood if ambient_path else None,
+                "bgmDucked": bgm_ducked,
                 "storyboard": str(sb_path),
                 "srt": str(srt_path),
             },
@@ -610,7 +758,18 @@ def main() -> int:
     parser.add_argument(
         "--generate-ambient-bgm",
         action="store_true",
-        help="Also synthesize a soft copyright-free ambient chord pad WAV (ambient-pad.wav)",
+        help="Also synthesize a copyright-free procedural BGM WAV (ambient-pad.wav)",
+    )
+    parser.add_argument(
+        "--bgm-mood",
+        choices=BGM_MOODS,
+        default="warm-piano",
+        help="Procedural BGM mood: warm-piano (default), tense-pulse, hopeful-dawn, documentary-minimal",
+    )
+    parser.add_argument(
+        "--duck-bgm",
+        action="store_true",
+        help="Apply FFmpeg sidechaincompress auto-ducking against narration.wav (BGM dips under speech & swells in pauses)",
     )
     args = parser.parse_args()
     if not args.script.exists():

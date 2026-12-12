@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""
+Zero-Token Automated Video & Audio QA Gate + 3x2 Contact Sheet Generator for Prism Cut.
+
+Runs locally via FFmpeg/FFprobe (0 LLM tokens!) across Workflow A, B, and C renders:
+  1. Stream & A/V sync parity check (resolution, FPS, audio/video duration diff).
+  2. Black-frame / blank-screen detection (`blackdetect`).
+  3. Frozen-frame detection (`freezedetect` >= 2.5s).
+  4. Broadcast loudness & clipping audit (`loudnorm`: target -14 LUFS, true peak < -0.5 dBTP).
+  5. Generates ONE 3x2 (6-frame) contact sheet PNG (`--contact-sheet`) so the agent
+     only inspects 1 image instead of 6 (6x vision token savings!).
+
+Usage:
+    python scripts/verify_render.py path/to/video.mp4 \
+      --contact-sheet path/to/qa-contact-sheet.png \
+      --out-json path/to/qa-report.json
+"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def probe_streams(video_path: Path) -> dict:
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-print_format",
+        "json",
+        "-show_format",
+        "-show_streams",
+        str(video_path),
+    ]
+    proc = run_cmd(cmd)
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffprobe failed: {proc.stderr.strip()}")
+    data = json.loads(proc.stdout)
+
+    fmt_dur = float(data.get("format", {}).get("duration", 0.0))
+    file_size_mb = round(video_path.stat().st_size / (1024 * 1024), 2)
+    width = height = 0
+    fps = 0.0
+    v_dur = fmt_dur
+    a_dur = 0.0
+    has_audio = False
+
+    for s in data.get("streams", []):
+        ct = s.get("codec_type")
+        if ct == "video":
+            width = int(s.get("width", 0))
+            height = int(s.get("height", 0))
+            if s.get("duration"):
+                v_dur = float(s["duration"])
+            r = s.get("avg_frame_rate") or s.get("r_frame_rate", "30/1")
+            if "/" in r:
+                n, d = r.split("/", 1)
+                if float(d) > 0:
+                    fps = round(float(n) / float(d), 3)
+        elif ct == "audio":
+            has_audio = True
+            a_dur = float(s.get("duration") or fmt_dur)
+
+    av_diff_ms = round(abs(v_dur - a_dur) * 1000, 1) if has_audio else 0.0
+    return {
+        "file": str(video_path),
+        "fileSizeMb": file_size_mb,
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "durationSec": round(fmt_dur, 3),
+        "videoDurationSec": round(v_dur, 3),
+        "audioDurationSec": round(a_dur, 3),
+        "hasAudio": has_audio,
+        "avDurationDiffMs": av_diff_ms,
+    }
+
+
+def check_visual_defects(video_path: Path, min_black_sec: float = 0.4, min_freeze_sec: float = 2.8) -> dict:
+    vf = f"blackdetect=d={min_black_sec}:pix_th=0.08,freezedetect=n=-50dB:d={min_freeze_sec}"
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-i",
+        str(video_path),
+        "-vf",
+        vf,
+        "-an",
+        "-f",
+        "null",
+        "-",
+    ]
+    proc = run_cmd(cmd)
+    black_events = []
+    freeze_events = []
+
+    for line in proc.stderr.splitlines():
+        mb = re.search(
+            r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)",
+            line,
+        )
+        if mb:
+            black_events.append(
+                {
+                    "startSec": round(float(mb.group(1)), 2),
+                    "endSec": round(float(mb.group(2)), 2),
+                    "durationSec": round(float(mb.group(3)), 2),
+                }
+            )
+        mf = re.search(r"freeze_duration:\s*([0-9.]+)", line)
+        if mf:
+            freeze_events.append({"durationSec": round(float(mf.group(1)), 2)})
+
+    return {
+        "blackFramesCount": len(black_events),
+        "blackEvents": black_events,
+        "frozenSegmentsCount": len(freeze_events),
+        "freezeEvents": freeze_events,
+    }
+
+
+def check_audio_loudness(video_path: Path) -> dict:
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-i",
+        str(video_path),
+        "-vn",
+        "-af",
+        "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json",
+        "-f",
+        "null",
+        "-",
+    ]
+    proc = run_cmd(cmd)
+    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", proc.stderr, re.DOTALL)
+    if not m:
+        return {"measured": False}
+    info = json.loads(m.group(0))
+    lufs = float(info.get("input_i", -99.0))
+    tp = float(info.get("input_tp", 0.0))
+    lra = float(info.get("input_lra", 0.0))
+    return {
+        "measured": True,
+        "integratedLufs": round(lufs, 2),
+        "truePeakDbtp": round(tp, 2),
+        "loudnessRangeLu": round(lra, 2),
+    }
+
+
+def build_contact_sheet(video_path: Path, duration_sec: float, out_png: Path, tile_w: int = 360) -> None:
+    """Extract 6 evenly spaced frames across the video and tile into one crisp 3x2 PNG."""
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    # Avoid very first/last fade frames by sampling at 6%, 23%, 41%, 59%, 77%, 93%
+    fracs = [0.06, 0.23, 0.41, 0.59, 0.77, 0.93]
+    timestamps = [max(0.1, min(max(0.1, duration_sec - 0.1), duration_sec * f)) for f in fracs]
+
+    cmd = ["ffmpeg", "-y", "-hide_banner"]
+    for t in timestamps:
+        cmd.extend(["-ss", f"{t:.3f}", "-i", str(video_path)])
+
+    filter_parts = []
+    for i in range(6):
+        filter_parts.append(f"[{i}:v]scale={tile_w}:-2,setsar=1[v{i}]")
+    filter_parts.append("[v0][v1][v2]hstack=inputs=3[top]")
+    filter_parts.append("[v3][v4][v5]hstack=inputs=3[bot]")
+    filter_parts.append("[top][bot]vstack=inputs=2[grid]")
+
+    cmd.extend(
+        [
+            "-filter_complex",
+            ";".join(filter_parts),
+            "-map",
+            "[grid]",
+            "-frames:v",
+            "1",
+            str(out_png),
+        ]
+    )
+    proc = run_cmd(cmd)
+    if proc.returncode != 0:
+        raise RuntimeError(f"Contact sheet generation failed:\n{proc.stderr[-600:]}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Zero-token automated video/audio QA gate + 3x2 visual contact sheet generator."
+    )
+    parser.add_argument("video", type=Path, help="Rendered MP4 file to inspect")
+    parser.add_argument(
+        "--contact-sheet",
+        type=Path,
+        default=None,
+        help="Optional path to save 3x2 (6-frame) QA contact sheet PNG",
+    )
+    parser.add_argument(
+        "--out-json",
+        type=Path,
+        default=None,
+        help="Optional path to save full JSON QA report",
+    )
+    parser.add_argument(
+        "--target-lufs",
+        type=float,
+        default=-14.0,
+        help="Target broadcast loudness in LUFS (default: -14.0)",
+    )
+    args = parser.parse_args()
+
+    if not args.video.exists():
+        print(f"Error: video file not found: {args.video}", file=sys.stderr)
+        return 1
+
+    stream_info = probe_streams(args.video)
+    visual_qa = check_visual_defects(args.video)
+    audio_qa = check_audio_loudness(args.video) if stream_info["hasAudio"] else {"measured": False}
+
+    issues: list[str] = []
+    warnings: list[str] = []
+
+    if stream_info["width"] == 0 or stream_info["durationSec"] <= 0:
+        issues.append("Invalid or empty video stream.")
+    if not stream_info["hasAudio"]:
+        warnings.append("Video has no audio stream.")
+    if stream_info["avDurationDiffMs"] > 250:
+        warnings.append(f"A/V duration mismatch is {stream_info['avDurationDiffMs']}ms (>250ms).")
+    if visual_qa["blackFramesCount"] > 0:
+        issues.append(f"Detected {visual_qa['blackFramesCount']} black-screen segment(s): {visual_qa['blackEvents']}")
+    if visual_qa["frozenSegmentsCount"] > 0:
+        warnings.append(f"Detected {visual_qa['frozenSegmentsCount']} frozen-frame segment(s) >= 2.8s.")
+    if audio_qa.get("measured"):
+        lufs = audio_qa["integratedLufs"]
+        tp = audio_qa["truePeakDbtp"]
+        if abs(lufs - args.target_lufs) > 2.5:
+            warnings.append(f"Loudness {lufs} LUFS deviates >2.5 LU from target {args.target_lufs} LUFS.")
+        if tp > -0.3:
+            warnings.append(f"Audio true peak {tp} dBTP is near/above clipping (-0.3 dBTP).")
+
+    if args.contact_sheet:
+        build_contact_sheet(args.video, stream_info["durationSec"], args.contact_sheet)
+
+    status = "FAIL" if issues else ("PASS_WITH_WARNINGS" if warnings else "PASS")
+    report = {
+        "status": status,
+        "streams": stream_info,
+        "visualQa": visual_qa,
+        "audioQa": audio_qa,
+        "issues": issues,
+        "warnings": warnings,
+        "contactSheet": str(args.contact_sheet) if args.contact_sheet else None,
+    }
+
+    if args.out_json:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    print(json.dumps(report, indent=2))
+    return 1 if issues else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

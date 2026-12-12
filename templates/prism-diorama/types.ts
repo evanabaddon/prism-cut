@@ -24,7 +24,10 @@ export type CameraRigId =
   | "medium-hero"
   | "two-shot"
   | "over-shoulder"
-  | "slow-orbit-rise";
+  | "slow-orbit-rise"
+  | "closeup-emotion"
+  | "dolly-push-in"
+  | "crane-reveal";
 
 export type FigurePoseId =
   | "quiet-stand"
@@ -68,6 +71,8 @@ export interface DioramaScenePlan {
   lighting: LightingPresetId;
   camera: CameraRigId;
   weather?: "none" | "rain" | "dust" | "embers";
+  /** Optional per-scene optical depth-of-field bokeh override (inherits plan.cinematicDof when omitted). */
+  cinematicDof?: boolean;
   characters: DioramaCharacterSpec[];
 }
 
@@ -84,6 +89,10 @@ export interface DioramaVideoPlan {
   brandHandle?: string;
   accentColor?: string;
   highlightKeywords?: string[];
+  /** Automatically split beats longer than 8s (240 frames) into 2 complementary camera angles (default: true). */
+  autoSplitLongBeats?: boolean;
+  /** Optional zero-dependency optical lens bokeh + peripheral depth-of-field on intimate shots (default: false). */
+  cinematicDof?: boolean;
   scenes: DioramaScenePlan[];
   captions: StoryWord[];
 }

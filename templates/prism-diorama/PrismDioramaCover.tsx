@@ -7,6 +7,7 @@ import {
   AtmosphericWeather,
   DriftingClouds3D,
   LIGHTING_PRESETS,
+  OpticalBokehOrbs,
 } from "./DioramaAtmosphere";
 import { DioramaFigure } from "./DioramaFigures";
 import { DioramaStage } from "./DioramaStages";
@@ -19,6 +20,8 @@ export interface DioramaCoverProps {
   stage: StageId;
   lighting: LightingPresetId;
   weather?: "none" | "rain" | "dust" | "embers";
+  /** Optional zero-dependency optical bokeh & peripheral lens blur for portrait covers (default: false). */
+  cinematicDof?: boolean;
   characters: DioramaCharacterSpec[];
 }
 
@@ -29,6 +32,7 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
   stage,
   lighting,
   weather = "dust",
+  cinematicDof = false,
   characters,
 }) => {
   const { width, height } = useVideoConfig();
@@ -95,8 +99,25 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
             <DioramaFigure key={ch.id} spec={ch} palette={palette} frame={24} />
           ))}
           <AtmosphericWeather mode={weather} frame={24} color={palette.shaftColor} />
+          {cinematicDof ? (
+            <OpticalBokehOrbs palette={palette} frame={24} intensity={0.95} />
+          ) : null}
         </group>
       </ThreeCanvas>
+
+      {cinematicDof ? (
+        <AbsoluteFill
+          style={{
+            backdropFilter: `blur(${(4.5 * s).toFixed(1)}px)`,
+            WebkitBackdropFilter: `blur(${(4.5 * s).toFixed(1)}px)`,
+            maskImage:
+              "radial-gradient(ellipse 40% 36% at 50% 38%, transparent 45%, rgba(0,0,0,0.42) 74%, black 100%)",
+            WebkitMaskImage:
+              "radial-gradient(ellipse 40% 36% at 50% 38%, transparent 45%, rgba(0,0,0,0.42) 74%, black 100%)",
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
 
       <AbsoluteFill
         style={{

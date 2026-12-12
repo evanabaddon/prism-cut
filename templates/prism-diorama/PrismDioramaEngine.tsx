@@ -16,6 +16,7 @@ import {
   AtmosphericWeather,
   DriftingClouds3D,
   LIGHTING_PRESETS,
+  OpticalBokehOrbs,
 } from "./DioramaAtmosphere";
 import { DioramaFigure } from "./DioramaFigures";
 import { DioramaStage } from "./DioramaStages";
@@ -79,24 +80,143 @@ function getCameraTransform(
           interpolate(ease, [0, 1], [-0.012, 0.012]),
         ],
       };
+    case "closeup-emotion":
+      return {
+        pos: [
+          interpolate(ease, [0, 1], [0.12, -0.12]),
+          interpolate(ease, [0, 1], [1.46, 1.54]),
+          interpolate(ease, [0, 1], [3.95, 3.55]),
+        ],
+        rot: [
+          interpolate(ease, [0, 1], [0.015, 0.005]),
+          interpolate(ease, [0, 1], [0.025, -0.025]),
+          interpolate(ease, [0, 1], [0.006, -0.006]),
+        ],
+      };
+    case "dolly-push-in":
+      return {
+        pos: [
+          interpolate(ease, [0, 1], [-0.08, 0.06]),
+          interpolate(ease, [0, 1], [1.2, 1.38]),
+          interpolate(ease, [0, 1], [6.1, 4.25]),
+        ],
+        rot: [
+          interpolate(ease, [0, 1], [0.035, 0.012]),
+          interpolate(ease, [0, 1], [-0.018, 0.018]),
+          0,
+        ],
+      };
+    case "crane-reveal":
+      return {
+        pos: [
+          interpolate(ease, [0, 1], [-0.42, 0.16]),
+          interpolate(ease, [0, 1], [2.25, 1.24]),
+          interpolate(ease, [0, 1], [6.55, 5.25]),
+        ],
+        rot: [
+          interpolate(ease, [0, 1], [-0.08, 0.025]),
+          interpolate(ease, [0, 1], [-0.05, 0.02]),
+          interpolate(ease, [0, 1], [-0.01, 0.005]),
+        ],
+      };
   }
 }
 
-const DioramaSceneShot: React.FC<{ scene: DioramaScenePlan }> = ({ scene }) => {
+interface ResolvedShot extends DioramaScenePlan {
+  isSplitStart?: boolean;
+  isSplitContinuation?: boolean;
+}
+
+const COMPLEMENTARY_RIG: Record<CameraRigId, CameraRigId> = {
+  "wide-diorama": "dolly-push-in",
+  "medium-hero": "closeup-emotion",
+  "two-shot": "over-shoulder",
+  "over-shoulder": "closeup-emotion",
+  "slow-orbit-rise": "medium-hero",
+  "closeup-emotion": "medium-hero",
+  "dolly-push-in": "closeup-emotion",
+  "crane-reveal": "medium-hero",
+};
+
+/**
+ * Automatically splits beats longer than 8s (>240 frames) into 2 complementary camera shots
+ * while preserving the exact startFrame and durationInFrames sum (zero A/V drift).
+ */
+function resolveScenesWithAutoSplit(
+  scenes: DioramaScenePlan[],
+  autoSplitLongBeats: boolean
+): ResolvedShot[] {
+  if (!autoSplitLongBeats) return scenes;
+  const out: ResolvedShot[] = [];
+  for (const sc of scenes) {
+    if (sc.durationInFrames > 240) {
+      const firstDur = Math.round(sc.durationInFrames * 0.52);
+      const secondDur = sc.durationInFrames - firstDur;
+      out.push({
+        ...sc,
+        durationInFrames: firstDur,
+        isSplitStart: true,
+      });
+      out.push({
+        ...sc,
+        startFrame: sc.startFrame + firstDur,
+        durationInFrames: secondDur,
+        camera: COMPLEMENTARY_RIG[sc.camera] ?? "closeup-emotion",
+        isSplitContinuation: true,
+      });
+    } else {
+      out.push(sc);
+    }
+  }
+  return out;
+}
+
+function getDofProfile(rig: CameraRigId): {
+  blurPx: number;
+  focusY: string;
+  orbIntensity: number;
+} {
+  switch (rig) {
+    case "closeup-emotion":
+      return { blurPx: 6.5, focusY: "38%", orbIntensity: 1.15 };
+    case "medium-hero":
+    case "over-shoulder":
+      return { blurPx: 4.5, focusY: "42%", orbIntensity: 0.9 };
+    case "dolly-push-in":
+    case "two-shot":
+      return { blurPx: 3.5, focusY: "43%", orbIntensity: 0.75 };
+    case "wide-diorama":
+    case "crane-reveal":
+    case "slow-orbit-rise":
+      // Wide lenses naturally keep architecture sharp — subtle distant bokeh glow only
+      return { blurPx: 0, focusY: "44%", orbIntensity: 0.42 };
+  }
+}
+
+const DioramaSceneShot: React.FC<{
+  scene: ResolvedShot;
+  planCinematicDof: boolean;
+}> = ({ scene, planCinematicDof }) => {
   const localFrame = useCurrentFrame();
   const { width, height } = useVideoConfig();
+  const s = width / 720;
 
   const progress = Math.min(1, localFrame / Math.max(1, scene.durationInFrames));
   const palette = LIGHTING_PRESETS[scene.lighting];
   const cam = getCameraTransform(scene.camera, progress);
+  const useDof = scene.cinematicDof ?? planCinematicDof;
+  const dof = getDofProfile(scene.camera);
 
-  const fadeIn = interpolate(localFrame, [0, 10], [0, 1], {
+  // Instant clean cinema cut between auto-split angles; gentle fade between distinct story beats
+  const fadeInFrames = scene.isSplitContinuation ? 3 : 10;
+  const fadeOutFrames = scene.isSplitStart ? 3 : 10;
+  const fadeIn = interpolate(localFrame, [0, fadeInFrames], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
   const fadeOut = interpolate(
     localFrame,
-    [Math.max(0, scene.durationInFrames - 10), scene.durationInFrames],
+    [Math.max(0, scene.durationInFrames - fadeOutFrames), scene.durationInFrames],
     [1, 0],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
   );
@@ -173,8 +293,28 @@ const DioramaSceneShot: React.FC<{ scene: DioramaScenePlan }> = ({ scene }) => {
             frame={localFrame}
             color={palette.shaftColor}
           />
+          {useDof ? (
+            <OpticalBokehOrbs
+              palette={palette}
+              frame={localFrame}
+              intensity={dof.orbIntensity}
+            />
+          ) : null}
         </group>
       </ThreeCanvas>
+
+      {/* Optional Zero-Dependency Optical Shallow Depth-of-Field (hero face stays 100% tack-sharp, outer edges melt into lens blur) */}
+      {useDof && dof.blurPx > 0 ? (
+        <AbsoluteFill
+          style={{
+            backdropFilter: `blur(${(dof.blurPx * s).toFixed(1)}px)`,
+            WebkitBackdropFilter: `blur(${(dof.blurPx * s).toFixed(1)}px)`,
+            maskImage: `radial-gradient(ellipse 38% 36% at 50% ${dof.focusY}, transparent 42%, rgba(0,0,0,0.45) 72%, black 100%)`,
+            WebkitMaskImage: `radial-gradient(ellipse 38% 36% at 50% ${dof.focusY}, transparent 42%, rgba(0,0,0,0.45) 72%, black 100%)`,
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
 
       {/* Atmospheric Color Grade Tint + Optical Vignette + Clean Lower Scrim */}
       <AbsoluteFill
@@ -345,6 +485,8 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
   brandHandle,
   accentColor = "#F59E0B",
   highlightKeywords = [],
+  autoSplitLongBeats = true,
+  cinematicDof = false,
   scenes,
   captions,
 }) => {
@@ -353,6 +495,10 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
   const keywordSet = useMemo(
     () => new Set(highlightKeywords.map((k) => k.toLowerCase())),
     [highlightKeywords]
+  );
+  const resolvedScenes = useMemo(
+    () => resolveScenesWithAutoSplit(scenes, autoSplitLongBeats),
+    [scenes, autoSplitLongBeats]
   );
 
   const progressPct = interpolate(frame, [0, durationInFrames], [0, 100], {
@@ -365,13 +511,13 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#070B18" }}>
-      {scenes.map((scene, idx) => (
+      {resolvedScenes.map((scene, idx) => (
         <Sequence
           key={`${scene.beatTag}-${idx}`}
           from={scene.startFrame}
           durationInFrames={scene.durationInFrames}
         >
-          <DioramaSceneShot scene={scene} />
+          <DioramaSceneShot scene={scene} planCinematicDof={cinematicDof} />
         </Sequence>
       ))}
 
@@ -422,7 +568,7 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
         accent={accentColor}
       />
 
-      <Audio src={staticFile(narrationFile)} volume={1.0} />
+      {narrationFile ? <Audio src={staticFile(narrationFile)} volume={1.0} /> : null}
       {ambientBgmFile ? (
         <Audio src={staticFile(ambientBgmFile)} volume={0.18} />
       ) : null}

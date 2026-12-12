@@ -13,7 +13,7 @@
 Three end-to-end workflows in one lightweight skill:
 1. **Direct Short-Form Editor**: Turn raw talking-head footage into polished **9:16, 4:5, 1:1, or 16:9** edits with **`-14 LUFS` voice cleanup**, **adaptive silence & filler-word cutting**, **dynamic/bilingual captions**, **Text Behind Subject**, **3D `Hybrid3DStage` inserts**, **split-screen B-roll**, and **offline SFX**.
 2. **Long-Form / Podcast Viral Clipper** *(OpusClip-style, zero Redis/servers/extra API keys)*: Paste a **YouTube/podcast URL** or 16:9 long video -> fast subtitle fetch -> **AI Viral Highlight Scoring (`0–100`)** -> section-only HD download -> **smart `16:9 → 9:16` face-track crop or 2-speaker podcast split** -> Remotion 4 polish -> **auto cover thumbnail + publish kit**.
-3. **Faceless Script-to-Video Studio *(Original `Prism Diorama 2.0` 3D Engine — 70–110+ Props, 0 AI Images, ~90% Token Savings!)***: Paste a plain or emotionally tagged script (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — or bring your own recorded voiceover (`--vo-file`) — -> **free neural voiceover (`edge-tts`, `-14 LUFS`) + word-level storyboard + copyright-free ambient chord pad (`generate_tts.py`)** -> **reusable `Prism Diorama 2.0` 3D engine (`scaffold_diorama.py`)** with procedural hand-painted textures (`DioramaTextures.ts`), **70–110+ layered props per stage**, real **`PCFSoftShadowMap` shadows + `ACESFilmicToneMapping` + 3D drifting clouds**, volumetric god-ray light shafts, and original painterly editorial cutout characters driven by a tiny ~45-line declarative scene plan!
+3. **Faceless Script-to-Video Studio *(Original `Prism Diorama 3.1` 3D Engine — 10 Stages, 8 Camera Rigs, Auto-Split, Optional `cinematicDof` Bokeh, 0 AI Images, ~90% Token Savings!)***: Paste a plain or emotionally tagged script (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — or bring your own recorded voiceover (`--vo-file`) — -> **free neural voiceover (`edge-tts`, `-14 LUFS`) + word-level storyboard + 4-mood procedural BGM with FFmpeg `sidechaincompress` auto-ducking (`generate_tts.py`)** -> **reusable `Prism Diorama 3.1` 3D engine (`scaffold_diorama.py`)** with 10 architectural miniature stages, procedural hand-painted textures (`DioramaTextures.ts`), real **`PCFSoftShadowMap` shadows + `ACESFilmicToneMapping` + 3D drifting clouds**, **8 cinema camera rigs**, **`autoSplitLongBeats` (>8s)**, optional zero-dependency **`cinematicDof`** optical bokeh, and original painterly editorial cutout characters driven by a tiny ~45-line declarative scene plan -> **0-token automated QA + 3×2 contact sheet (`verify_render.py`)**!
 
 ---
 
@@ -173,15 +173,22 @@ python scripts/sync_timeline.py src/data/captions-enriched.json --cuts src/data/
 # 7. Synthesize 5 offline royalty-free WAV SFX cues
 python scripts/generate_sfx.py --out-dir public/sfx
 
-# 8. Faceless Script-to-Video: tagged script -> neural TTS (-14 LUFS) + storyboard + ambient pad BGM
+# 8. Faceless Script-to-Video: tagged script -> neural TTS (-14 LUFS) + storyboard + auto-ducked 4-mood BGM
 #    (Add --vo-file path/to/my-vo.mp3 to use your own pre-recorded voiceover instead!)
-python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --out-dir public/audio
+#    (--bgm-mood: warm-piano | tense-pulse | hopeful-dawn | documentary-minimal)
+python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --bgm-mood warm-piano --duck-bgm --out-dir public/audio
+
+# 8b. Standalone BGM generator & FFmpeg sidechaincompress auto-ducker for Workflow A/B podcasts & talking-head clips
+python scripts/mix_bgm.py --voice public/raw-clean.mp4 --mood documentary-minimal --out public/audio/bgm-ducked.wav
 
 # 9. Link project to the shared single-install Remotion + Three.js runtime (0 npm install, 0 MB duplicate disk!)
 python scripts/setup_runtime.py --link prism-clips/my-video/remotion-project
 
-# 10. Scaffold the reusable Prism Diorama 3D Engine (0 tokens to reuse across every new Short!)
+# 10. Scaffold the reusable Prism Diorama 3.1 3D Engine (0 tokens to reuse across every new Short!)
 python scripts/scaffold_diorama.py prism-clips/my-video/remotion-project/src
+
+# 11. Zero-token Automated Render QA Gate (black/frozen frames, A/V sync, -14 LUFS) + 3x2 Contact Sheet PNG
+python scripts/verify_render.py out/video.mp4 --contact-sheet out/qa-contact-sheet.png
 ```
 
 ---
@@ -223,7 +230,9 @@ prism-cut/
     ├── process_captions.py                   # ID/EN filler-word filter, keyword highlighter & SRT exporter
     ├── generate_hook_tts.py                  # Optional 2-4s -14 LUFS TTS Hook Cold-Open generator for podcast/talking-head intros
     ├── sync_timeline.py                      # Exact cut-remapped subtitle, SRT, optional cold-open offset & word-anchored 3D sync engine
-    ├── generate_tts.py                       # Tagged script -> Edge Neural TTS + word timestamps + ambient pad WAV
+    ├── generate_tts.py                       # Tagged script -> Edge Neural TTS + word timestamps + 4-mood auto-ducked BGM
+    ├── mix_bgm.py                            # Standalone 4-mood procedural BGM + FFmpeg sidechaincompress auto-ducker
+    ├── verify_render.py                      # Zero-token render QA gate (black/frozen frames, A/V sync, -14 LUFS) + 3x2 contact sheet
     └── generate_sfx.py                       # Zero-dependency offline WAV SFX synthesizer
 ```
 

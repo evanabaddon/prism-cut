@@ -498,3 +498,109 @@ export const AtmosphericWeather: React.FC<{
     </group>
   );
 };
+
+/**
+ * Zero-dependency Optical Bokeh Orbs (soft circular aperture discs in deep background & far-edge foreground).
+ * Only mounted when optional `cinematicDof` is enabled — adds lush anamorphic/85mm depth without EffectComposer overhead.
+ */
+export const OpticalBokehOrbs: React.FC<{
+  palette: LightingPalette;
+  frame: number;
+  intensity?: number;
+}> = ({ palette, frame, intensity = 1.0 }) => {
+  const bokehMatWarm = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uColor: { value: new THREE.Color(palette.keyColor) },
+        uIntensity: { value: intensity },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uIntensity;
+        varying vec2 vUv;
+        void main() {
+          float d = length(vUv - 0.5) * 2.0;
+          // Creamy optical lens disc with subtle brighter aperture ring
+          float disc = smoothstep(1.0, 0.72, d) * 0.42;
+          float ring = smoothstep(0.95, 0.78, d) * smoothstep(0.55, 0.78, d) * 0.28;
+          float alpha = clamp((disc + ring) * 0.52 * uIntensity, 0.0, 0.65);
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+    });
+  }, [palette.keyColor, intensity]);
+
+  const bokehMatRim = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uColor: { value: new THREE.Color(palette.rimColor) },
+        uIntensity: { value: intensity },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uIntensity;
+        varying vec2 vUv;
+        void main() {
+          float d = length(vUv - 0.5) * 2.0;
+          float disc = smoothstep(1.0, 0.70, d) * 0.40;
+          float ring = smoothstep(0.96, 0.80, d) * smoothstep(0.56, 0.78, d) * 0.26;
+          float alpha = clamp((disc + ring) * 0.44 * uIntensity, 0.0, 0.55);
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+    });
+  }, [palette.rimColor, intensity]);
+
+  // Background deep bokeh orbs + 2 soft peripheral foreground bokeh orbs (keeping hero center 100% clear)
+  const orbs = [
+    { x: -2.2, y: 2.8, z: -4.8, s: 0.72, warm: true, ph: 0.4 },
+    { x: 1.9, y: 3.1, z: -5.2, s: 0.88, warm: false, ph: 1.2 },
+    { x: -1.1, y: 1.9, z: -4.3, s: 0.56, warm: true, ph: 2.1 },
+    { x: 2.5, y: 1.6, z: -4.6, s: 0.64, warm: true, ph: 3.0 },
+    { x: 0.3, y: 3.6, z: -5.6, s: 0.92, warm: false, ph: 3.8 },
+    { x: -2.6, y: 0.9, z: -4.1, s: 0.52, warm: false, ph: 4.5 },
+    { x: 1.2, y: 0.7, z: -4.4, s: 0.48, warm: true, ph: 5.1 },
+    // Far-edge foreground bokeh discs (never cross center hero)
+    { x: -2.15, y: 0.45, z: 2.05, s: 0.95, warm: true, ph: 0.9 },
+    { x: 2.2, y: 2.45, z: 1.95, s: 0.85, warm: false, ph: 2.7 },
+  ];
+
+  return (
+    <group>
+      {orbs.map((o, idx) => {
+        const dy = Math.sin(frame * 0.018 + o.ph) * 0.09;
+        const dx = Math.cos(frame * 0.013 + o.ph) * 0.06;
+        return (
+          <mesh
+            key={idx}
+            position={[o.x + dx, o.y + dy, o.z]}
+            scale={[o.s, o.s, 1]}
+            material={o.warm ? bokehMatWarm : bokehMatRim}
+          >
+            <planeGeometry args={[1, 1]} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+};

@@ -33,15 +33,16 @@ End-to-end agentic video production skill supporting **three seamless workflows*
 
 Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md) in full:
 
-1. **Generate Neural Voiceover (or Bring Your Own VO), Storyboard & Ambient Pad** *(free `edge-tts`, zero API keys)*:
+1. **Generate Neural Voiceover (or Bring Your Own VO), Storyboard & Auto-Ducked Multi-Mood BGM** *(free `edge-tts`, zero API keys)*:
    ```bash
-   python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --voice id-ID-ArdiNeural --rate -6 --fps 30 --generate-ambient-bgm --out-dir "public/audio"
-   # Or bring your own pre-recorded voiceover:
-   python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --vo-file "my-vo.wav" --fps 30 --generate-ambient-bgm --out-dir "public/audio"
+   python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --voice id-ID-ArdiNeural --rate -6 --fps 30 --generate-ambient-bgm --bgm-mood warm-piano --duck-bgm --out-dir "public/audio"
+   # Or bring your own pre-recorded voiceover (4 moods: warm-piano | tense-pulse | hopeful-dawn | documentary-minimal):
+   python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --vo-file "my-vo.wav" --fps 30 --generate-ambient-bgm --bgm-mood tense-pulse --duck-bgm --out-dir "public/audio"
    ```
    - Automatically strips `[tag]` markers from speech & captions (never display `[intrigue]`/`[twist]` on screen!) while using them for dramatic pause timing & scene choreography.
+   - `--duck-bgm` runs FFmpeg `sidechaincompress` keying off `narration.wav` so BGM dips cleanly under voice and swells in pauses. *(For Workflow A/B talking-head or podcast clips, use `scripts/mix_bgm.py --voice raw-clean.mp4 --mood documentary-minimal --out public/audio/bgm-ducked.wav`.)*
 2. **Prepare Visuals (Default: Zero-Image `prism-diorama` 3D Engine — Ultra Token-Efficient & Anti-Repetitive!)**:
-   - Run `python "<SKILL_DIR>/scripts/scaffold_diorama.py" "remotion-project/src"` to copy the reusable **Prism Diorama 3.0 Engine** (see [Prism Diorama 3D Guide](./references/prism-diorama-3d.md)) — **10 architectural miniature stages** (`rainy-window`, `warm-cafe`, `glass-office`, `quiet-balcony`, `dawn-horizon`, `starting-track`, `suburban-street`, `night-station`, `river-bridge`, `rooftop-stars`), **7 cinema lighting presets**, and **declarative character variety** (`outfit`, `hairStyle`, `accessory`).
+   - Run `python "<SKILL_DIR>/scripts/scaffold_diorama.py" "remotion-project/src"` to copy the reusable **Prism Diorama 3.1 Engine** (see [Prism Diorama 3D Guide](./references/prism-diorama-3d.md)) — **10 architectural miniature stages** (`rainy-window`, `warm-cafe`, `glass-office`, `quiet-balcony`, `dawn-horizon`, `starting-track`, `suburban-street`, `night-station`, `river-bridge`, `rooftop-stars`), **7 cinema lighting presets**, **8 camera rigs** (`wide-diorama`, `medium-hero`, `two-shot`, `over-shoulder`, `slow-orbit-rise`, `closeup-emotion`, `dolly-push-in`, `crane-reveal`), **`autoSplitLongBeats`** (auto-cuts beats >8s into 2 angles), optional **`cinematicDof`** (zero-dependency optical lens bokeh on intimate shots, `default: false`), and **declarative character variety** (`outfit`, `hairStyle`, `accessory`).
    - **Token Discipline**: NEVER rewrite the Three.js engine per video! Only write a compact declarative `dioramaPlan.ts` mapping each beat to `{ stage, lighting, camera, weather, characters }` (~90% token savings, 0 AI images, 0 image quota).
    - **Anti-Clone Episode Visual Diversity Rule (CRITICAL!)**: NEVER copy-paste the previous episode's stage sequence, cover stage, or character outfit! Before authoring `dioramaPlan.ts`, check the latest episode in `prism-clips/*/` and intentionally pick **story-specific stages, a different cover stage + lighting preset, and fresh character `outfit` / `hairStyle` / `accessory`** so every Short in the channel feels visually distinct and avoids YouTube/TikTok repetitive-content flags.
    - Alternative modes when explicitly requested: `threejs-atmospheric` (abstract geometric 3D), `cinematic-stills` (Ken Burns photos), or `kinetic-editorial`.
@@ -169,7 +170,13 @@ Load `remotion-markup` and `remotion-interactivity`:
 1. Run `npx tsc --noEmit`.
 2. Open `npx remotion studio` (`remotion-studio`) so the user can live-switch themes, templates, custom hex colors, and preview cuts.
 3. Only run `npx remotion render` (`remotion-render`) or `npx remotion still PrismCover out/cover.png` when the user explicitly requests export.
-4. **Multi-Content Folder Convention (Drive/Publish Ready)**: Organize every video project cleanly under `prism-clips/<content-slug>/` (e.g. `prism-clips/tirta-x-aloy/`) sharing ONE single `prism-clips/_runtime/` (0 MB duplicate `node_modules`!) so multiple contents never mix and `ready-to-upload/` can be uploaded straight to Google Drive:
+4. **Zero-Token Post-Render QA & 3×2 Contact Sheet (`scripts/verify_render.py`)**:
+   - After rendering any MP4 (Workflow A, B, or C), run:
+     ```bash
+     python "<SKILL_DIR>/scripts/verify_render.py" "out/video.mp4" --contact-sheet "out/qa-contact-sheet.png"
+     ```
+   - Automatically verifies black frames, frozen frames, A/V duration parity, and `-14 LUFS` loudness/true-peak at **0 LLM tokens**, and tiles 6 evenly-spaced frames into ONE **3×2 contact sheet PNG** (6× fewer vision tokens than inspecting 6 separate PNGs!). Inspect `qa-contact-sheet.png` once, then delete it before handing over `ready-to-upload/`.
+5. **Multi-Content Folder Convention (Drive/Publish Ready)**: Organize every video project cleanly under `prism-clips/<content-slug>/` (e.g. `prism-clips/tirta-x-aloy/`) sharing ONE single `prism-clips/_runtime/` (0 MB duplicate `node_modules`!) so multiple contents never mix and `ready-to-upload/` can be uploaded straight to Google Drive:
    ```text
    prism-clips/
    ├── _runtime/                   # Shared single-install Remotion + Three.js node_modules (linked via setup_runtime.py)

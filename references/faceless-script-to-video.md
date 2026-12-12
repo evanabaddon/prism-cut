@@ -46,21 +46,28 @@ Requires `pip install -U edge-tts` (free, zero API keys, natural neural voices):
 
 Run:
 ```bash
-# Option A: Generate neural voiceover via Edge TTS
+# Option A: Generate neural voiceover via Edge TTS + Auto-Ducked Multi-Mood BGM
 python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" \
   --voice id-ID-ArdiNeural --rate -6 --fps 30 \
-  --generate-ambient-bgm --out-dir "public/audio"
+  --generate-ambient-bgm --bgm-mood warm-piano --duck-bgm --out-dir "public/audio"
 
 # Option B: Bring Your Own VO (e.g. pre-recorded mic / ElevenLabs inside your idea folder!)
 python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" \
   --vo-file "ide-01/vo.mp3" --fps 30 \
-  --generate-ambient-bgm --out-dir "public/audio"
+  --generate-ambient-bgm --bgm-mood tense-pulse --duck-bgm --out-dir "public/audio"
 ```
 *(In Option B, for millisecond-exact sync on custom VO, also transcribe `narration.wav` with Whisper via `remotion-captions`.)*
 
+**4 Copyright-Free Procedural BGM Moods (`--bgm-mood`) + FFmpeg Sidechain Auto-Ducking (`--duck-bgm`)**:
+- `warm-piano` *(default)*: Warm felt electric piano & lush pad (`Am7 → Fmaj7 → Cmaj7 → G6`) — reflective/motivation stories.
+- `tense-pulse`: Dark cinematic drone + 80 BPM low heartbeat pulse (`Dm → Bb → Gm → A7`) — suspense, plot twists, politics/news.
+- `hopeful-dawn`: Uplifting shimmer pad + gentle pentatonic bell sparkles (`Cmaj9 → Gmaj7 → Am9 → Fmaj7`) — growth & breakthrough arcs.
+- `documentary-minimal`: Crisp 96 BPM plucked marimba/kalimba pulse over a neutral bed — clean under fast narration or explainers.
+- Adding `--duck-bgm` runs FFmpeg `sidechaincompress` keying off `narration.wav`, so BGM automatically dips beneath speech and swells naturally during dramatic pauses.
+
 Outputs:
 - `public/audio/narration.wav` (`-14 LUFS`, gentle warm vocal compression)
-- `public/audio/ambient-pad.wav` (soft copyright-free Am→F→C→G atmospheric pad)
+- `public/audio/ambient-pad.wav` (copyright-free procedural BGM in chosen mood, optionally auto-ducked)
 - `public/audio/storyboard.json` (scene frame boundaries + exact word-level `Caption[]`)
 - `public/audio/subtitles.srt` (clean ready-to-upload `.srt`)
 

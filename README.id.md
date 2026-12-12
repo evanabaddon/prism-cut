@@ -13,7 +13,7 @@
 Tiga alur kerja lengkap dalam satu skill ringan:
 1. **Direct Short-Form Editor**: Ubah rekaman *talking-head* mentah jadi video **9:16, 4:5, 1:1, atau 16:9** dengan **cleanup suara `-14 LUFS`**, **potong jeda diam & *filler words* otomatis**, **caption dinamis & bilingual**, ***Text Behind Subject***, **efek 3D `Hybrid3DStage`**, **B-roll *split-screen***, dan **SFX offline**.
 2. **Long-Form / Podcast Viral Clipper** *(ala OpusClip/AutoClip, tanpa Redis/server/API key tambahan)*: Tempel **link YouTube/podcast** atau video 16:9 panjang → tarik subtitle cepat → **AI Viral Highlight Scoring (`0–100`)** → download HD khusus segmen terbaik → **smart `16:9 → 9:16` face-track crop / 2-speaker podcast split** → poles Remotion 4 → **auto cover thumbnail + publish kit**.
-3. **Faceless Script-to-Video Studio *(Engine 3D Orisinal `Prism Diorama 2.0` — 70–110+ Properti, 0 Gambar AI, Hemat Token ~90%!)***: Tempel skrip polos atau bertag emosi (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — atau pakai rekaman VO kamu sendiri (`--vo-file`) — → **voiceover AI neural gratis (`edge-tts`, `-14 LUFS`) + storyboard sinkron per kata + musik *ambient pad* bebas hak cipta (`generate_tts.py`)** → **engine 3D reusable `Prism Diorama 2.0` (`scaffold_diorama.py`)** dengan tekstur lukisan prosedural (`DioramaTextures.ts`), **70–110+ properti 3D berlapis per panggung**, bayangan nyata **`PCFSoftShadowMap` + `ACESFilmicToneMapping` + awan 3D bergerak**, *volumetric god rays*, dan karakter ilustrasi *painterly* orisinal — cukup tulis ~45 baris *scene plan* per video!
+3. **Faceless Script-to-Video Studio *(Engine 3D Orisinal `Prism Diorama 3.1` — 10 Panggung, 8 Camera Rig, Auto-Split, Opsi `cinematicDof` Bokeh, 0 Gambar AI, Hemat Token ~90%!)***: Tempel skrip polos atau bertag emosi (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — atau pakai rekaman VO kamu sendiri (`--vo-file`) — → **voiceover AI neural gratis (`edge-tts`, `-14 LUFS`) + storyboard sinkron per kata + 4 mood BGM prosedural dengan FFmpeg `sidechaincompress` auto-ducking (`generate_tts.py`)** → **engine 3D reusable `Prism Diorama 3.1` (`scaffold_diorama.py`)** dengan 10 panggung miniatur arsitektur, tekstur lukisan prosedural (`DioramaTextures.ts`), bayangan nyata **`PCFSoftShadowMap` + `ACESFilmicToneMapping` + awan 3D bergerak**, **8 camera rig sinematik**, **`autoSplitLongBeats` (>8 dtk)**, opsi **`cinematicDof`** optical bokeh ringan, dan karakter ilustrasi *painterly* orisinal — cukup tulis ~45 baris *scene plan* per video → **QA otomatis 0-token + contact sheet 3×2 (`verify_render.py`)**!
 
 ---
 
@@ -172,15 +172,22 @@ python scripts/sync_timeline.py src/data/captions-enriched.json --cuts src/data/
 # 7. Generate 5 file SFX WAV offline bebas royalti
 python scripts/generate_sfx.py --out-dir public/sfx
 
-# 8. Faceless Script-to-Video: skrip bertag -> TTS neural (-14 LUFS) + storyboard + ambient pad BGM
+# 8. Faceless Script-to-Video: skrip bertag -> TTS neural (-14 LUFS) + storyboard + 4 mood BGM auto-ducking
 #    (Tambahkan --vo-file path/ke/vo-saya.mp3 jika sudah punya rekaman VO sendiri!)
-python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --out-dir public/audio
+#    (--bgm-mood: warm-piano | tense-pulse | hopeful-dawn | documentary-minimal)
+python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --bgm-mood warm-piano --duck-bgm --out-dir public/audio
+
+# 8b. Generator BGM 4 mood & auto-ducking FFmpeg sidechaincompress untuk podcast/talking-head (Workflow A/B)
+python scripts/mix_bgm.py --voice public/raw-clean.mp4 --mood documentary-minimal --out public/audio/bgm-ducked.wav
 
 # 9. Link project ke shared runtime Remotion + Three.js sekali install (0 npm install, hemat disk!)
 python scripts/setup_runtime.py --link prism-clips/video-saya/remotion-project
 
-# 10. Scaffold engine reusable Prism Diorama 3D (0 token untuk dipakai ulang di setiap Short baru!)
+# 10. Scaffold engine reusable Prism Diorama 3.1 3D (0 token untuk dipakai ulang di setiap Short baru!)
 python scripts/scaffold_diorama.py prism-clips/video-saya/remotion-project/src
+
+# 11. QA otomatis pasca-render 0-token (black/frozen frame, sinkron A/V, -14 LUFS) + Contact Sheet 3x2 PNG
+python scripts/verify_render.py out/video.mp4 --contact-sheet out/qa-contact-sheet.png
 ```
 
 ---
@@ -222,7 +229,9 @@ prism-cut/
     ├── process_captions.py                   # Filter filler words ID/EN, highlighter keyword & export SRT
     ├── generate_hook_tts.py                  # Opsional: generator suara TTS Hook Cold-Open 2-4 dtk (-14 LUFS) untuk pembuka podcast
     ├── sync_timeline.py                      # Sinkronisasi presisi subtitle, SRT, offset cold-open opsional & cue visual/3D berbasis kata
-    ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + ambient pad WAV
+    ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + 4 mood BGM auto-ducking
+    ├── mix_bgm.py                            # Generator BGM 4 mood & auto-ducker FFmpeg sidechaincompress lintas workflow
+    ├── verify_render.py                      # QA otomatis pasca-render 0-token (black/frozen frame, A/V sync, -14 LUFS) + contact sheet 3x2
     └── generate_sfx.py                       # Synthesizer SFX WAV offline tanpa dependensi eksternal
 ```
 
