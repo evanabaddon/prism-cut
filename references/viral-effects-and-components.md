@@ -180,9 +180,15 @@ export const CounterStat: React.FC<{
 
 ---
 
-## 3. `ChapterProgressBar` (Segmented Retention Bar)
+## 3. `ChapterProgressBar` (Optional — Only for Multi-Step Tutorials)
 
-Shows viewers where they are in a multi-tip video (`Hook` -> `Step 1` -> `Step 2` -> `CTA`), boosting watch-through completion:
+> **Editorial Guardrail:** For 90% of podcast clips and talking-head reels,
+> prefer a **clean 6–8px progress line with NO text** (`ProgressBar`) so the top
+> stays uncluttered and never collides with TikTok/Reels status bars. Only use
+> `ChapterProgressBar` when explicitly requested for structured tutorials—and
+> use real viewer-facing step titles (`1. Masalah`, `2. Cara`, `3. Hasil`),
+> **NEVER** internal editor/script labels like `HOOK`, `CERITA`, `3D DATA`,
+> `CTA`, or `BRANDING`.
 
 ```tsx
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";

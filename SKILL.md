@@ -117,6 +117,11 @@ Load `remotion-markup` and `remotion-interactivity`:
 - Brand overlays (`BrandWatermark`, `SourceCreditBadge`, `BrandedCtaEndCard`): [Brand Kit Guide](./references/brand-kit.md).
 - Viral components (`TextBehindSubjectShot`, `CounterStat`, `ChapterProgressBar`, `CtaEndCard`): [Viral Effects & Components](./references/viral-effects-and-components.md).
 - Optional 3D Motion Pack (`3d-lite` CSS 3D tilted glass cards & `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D` for 3–5s climax inserts — **always wrap talking-head video in `Hybrid3DStage` so the video shrinks & docks into a 3D rounded container below instead of covering the speaker's face!**): [3D Motion Pack](./references/threejs-3d-pack.md).
+- **Human-Craft Editorial Guardrails (No "AI-Slop" Clutter)**:
+  - **Progress Bar Default**: Use a sleek 6–8px accent line with **NO text labels**. Only use `ChapterProgressBar` with text when explicitly requested for multi-step tutorials—and use viewer-facing topic words (never script jargon).
+  - **Ban Internal/Tech Meta-Labels on Real Videos**: Never print words like `HOOK`, `CERITA`, `3D DATA`, `3D DATA BREAKDOWN`, `THREE.JS`, `B-ROLL CUTAWAY`, `SPEAKER CAM`, `CTA`, `INTRO`, `OUTRO`, or `BRANDING` on real user edits. Every visible badge must describe the *story content* (e.g., `HASIL LAB`, `POLA DIET`) or be omitted entirely.
+  - **One Brand Mark at a Time**: Show `@handle` / logo once in a subtle corner (plus optional closing CTA); never repeat the brand name in multiple bars simultaneously.
+  - **Visual Restraint**: Never cover a speaker's face, and keep at most 1–2 overlay elements on screen alongside captions so the edit feels crafted by a human editor.
 - Optional Cover Still (`PrismCover`): [Long-Form Clipper Guide](./references/longform-clipper.md).
 
 ### Step 7: Preview, Validate, Organize & Export

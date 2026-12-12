@@ -140,6 +140,9 @@ export const Hybrid3DStage: React.FC<{
 > `style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 18%" }}`
 > so when the container shrinks into a wide rounded 3D card (`89.6% x 34.5%`),
 > the speaker's face & upper shoulders stay dead-center inside the frame!
+> Keep the docked container **clean**—do **NOT** add technical meta-labels like
+> `"SPEAKER CAM"`, `"3D DATA BREAKDOWN"`, or `"THREE.JS STAGE"` on real user
+> videos; only label actual content (e.g., the topic/metric being discussed).
 
 ---
 
