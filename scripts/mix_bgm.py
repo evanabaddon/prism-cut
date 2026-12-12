@@ -13,6 +13,7 @@ Examples:
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -169,7 +170,7 @@ def main() -> int:
                 print(f"Error mixing voice and ducked BGM: {proc_mix.stderr}", file=sys.stderr)
                 return 1
         else:
-            ducked_bgm.replace(args.out)
+            shutil.copy2(ducked_bgm, args.out)
 
     out_dur = round(probe_duration_sec(args.out), 3)
     print(

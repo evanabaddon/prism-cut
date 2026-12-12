@@ -12,6 +12,7 @@ import {
 import type {
   EvidenceBoardSceneData,
   EvidenceIconId,
+  PhotoDossierSceneData,
   RadarMapSceneData,
   RedactedDocSceneData,
   TimelineLogSceneData,
@@ -427,7 +428,6 @@ export const EvidenceBoardScene: React.FC<{
     </AbsoluteFill>
   );
 };
-
 /**
  * SCENE 2: 2.5D Redacted Document Reveal (Un-Redact Black Censor Bars + Highlighter Sweep + Ink Stamp)
  */
@@ -637,7 +637,6 @@ export const RedactedDocScene: React.FC<{
     </AbsoluteFill>
   );
 };
-
 /**
  * SCENE 3: Dark Tactical Radar & Coordinate Map (Concentric Sweep + Pulsing Crimson Pins + Dashed Route)
  */
@@ -1059,6 +1058,195 @@ export const TimelineLogScene: React.FC<{
               </div>
             );
           })}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * SCENE 5: 2.5D Archival Photo / News Clipping Dossier (Polaroid frame + Ken Burns inner zoom + spotlight + optional stamp)
+ */
+export const PhotoDossierScene: React.FC<{
+  data: PhotoDossierSceneData;
+  accent: string;
+  secondary: string;
+  durationInFrames: number;
+}> = ({ data, accent, secondary, durationInFrames }) => {
+  const frame = useCurrentFrame();
+  const { width, fps } = useVideoConfig();
+  const s = width / 720;
+  const progress = Math.min(1, frame / Math.max(1, durationInFrames));
+  const ease = Easing.bezier(0.37, 0, 0.63, 1)(progress);
+
+  const cardPop = spring({
+    frame,
+    fps,
+    config: { damping: 16, stiffness: 120 },
+  });
+  const cardScale = interpolate(ease, [0, 1], [0.98, 1.04]);
+  const cardRotY = interpolate(ease, [0, 1], [-4, 3.5]);
+  const cardRotX = interpolate(ease, [0, 1], [4.5, 1.5]);
+  const cardRotZ = interpolate(ease, [0, 1], [-2.2, -0.5]);
+  const imgScale = interpolate(ease, [0, 1], [1.02, 1.13]);
+
+  const stampStart = Math.round(durationInFrames * 0.56);
+  const stampProg = spring({
+    frame: Math.max(0, frame - stampStart),
+    fps,
+    config: { damping: 12, stiffness: 220 },
+  });
+
+  return (
+    <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
+      <NoirBackdrop frame={frame} accent={accent} secondary={secondary} />
+
+      <div
+        style={{
+          marginTop: Math.round(160 * s),
+          width: Math.round(590 * s),
+          perspective: `${Math.round(1400 * s)}px`,
+        }}
+      >
+        <div
+          style={{
+            position: "relative",
+            padding: `${Math.round(20 * s)}px ${Math.round(20 * s)}px ${Math.round(30 * s)}px`,
+            borderRadius: Math.round(8 * s),
+            background: "linear-gradient(165deg, #F6EFE0 0%, #E9DEC7 72%, #DDD0B4 100%)",
+            border: "1px solid rgba(110, 90, 62, 0.38)",
+            boxShadow: `0 ${Math.round(32 * s)}px ${Math.round(70 * s)}px rgba(0,0,0,0.85)`,
+            transform: `scale(${(0.9 + cardPop * 0.1) * cardScale}) rotateX(${cardRotX}deg) rotateY(${cardRotY}deg) rotateZ(${cardRotZ}deg)`,
+          }}
+        >
+          {/* Masking Tape Strips at Top Corners */}
+          <div
+            style={{
+              position: "absolute",
+              top: -Math.round(14 * s),
+              left: Math.round(42 * s),
+              width: Math.round(86 * s),
+              height: Math.round(24 * s),
+              background: "rgba(229, 213, 174, 0.65)",
+              transform: "rotate(-12deg)",
+              borderRadius: 2,
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              top: -Math.round(14 * s),
+              right: Math.round(42 * s),
+              width: Math.round(86 * s),
+              height: Math.round(24 * s),
+              background: "rgba(229, 213, 174, 0.65)",
+              transform: "rotate(10deg)",
+              borderRadius: 2,
+            }}
+          />
+
+          {/* Archival Photo Viewport with Smooth Inner Ken Burns */}
+          <div
+            style={{
+              position: "relative",
+              width: "100%",
+              height: Math.round(410 * s),
+              borderRadius: Math.round(4 * s),
+              overflow: "hidden",
+              background: "#0C0E14",
+            }}
+          >
+            <Img
+              src={staticFile(data.imageSrc)}
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                transform: `scale(${imgScale})`,
+                filter: "contrast(1.08) saturate(0.86)",
+              }}
+            />
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                background:
+                  "radial-gradient(circle at 50% 42%, transparent 38%, rgba(8,10,15,0.58) 100%)",
+              }}
+            />
+            {data.archiveLabel ? (
+              <div
+                style={{
+                  position: "absolute",
+                  top: Math.round(14 * s),
+                  left: Math.round(14 * s),
+                  padding: `${Math.round(5 * s)}px ${Math.round(12 * s)}px`,
+                  borderRadius: Math.round(4 * s),
+                  background: "rgba(9, 11, 16, 0.86)",
+                  borderLeft: `${Math.max(3, Math.round(3 * s))}px solid ${accent}`,
+                  color: "#F3EAD8",
+                  fontFamily: "'Consolas', monospace",
+                  fontSize: Math.round(13 * s),
+                  fontWeight: 700,
+                  letterSpacing: "0.08em",
+                }}
+              >
+                {data.archiveLabel}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Polaroid Bottom Archival Caption */}
+          <div style={{ marginTop: Math.round(20 * s), padding: `0 ${Math.round(6 * s)}px` }}>
+            <div
+              style={{
+                color: "#1B1611",
+                fontFamily: "'Georgia', serif",
+                fontSize: Math.round(26 * s),
+                fontWeight: 800,
+                lineHeight: 1.2,
+              }}
+            >
+              {data.headline}
+            </div>
+            {data.note ? (
+              <div
+                style={{
+                  marginTop: Math.round(8 * s),
+                  color: "#4B4136",
+                  fontFamily: "'Segoe UI', sans-serif",
+                  fontSize: Math.round(16 * s),
+                  fontWeight: 500,
+                  lineHeight: 1.38,
+                }}
+              >
+                {data.note}
+              </div>
+            ) : null}
+          </div>
+
+          {data.stamp && frame >= stampStart ? (
+            <div
+              style={{
+                position: "absolute",
+                right: Math.round(24 * s),
+                bottom: Math.round(18 * s),
+                padding: `${Math.round(6 * s)}px ${Math.round(16 * s)}px`,
+                border: `${Math.max(3, Math.round(3 * s))}px solid ${accent}`,
+                borderRadius: Math.round(6 * s),
+                color: accent,
+                fontFamily: "'Impact', 'Segoe UI', sans-serif",
+                fontSize: Math.round(22 * s),
+                fontWeight: 900,
+                letterSpacing: "0.14em",
+                textTransform: "uppercase",
+                opacity: stampProg * 0.86,
+                transform: `rotate(-9deg) scale(${interpolate(stampProg, [0, 1], [1.7, 1])})`,
+              }}
+            >
+              {data.stamp}
+            </div>
+          ) : null}
         </div>
       </div>
     </AbsoluteFill>

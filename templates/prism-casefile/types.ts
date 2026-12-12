@@ -89,11 +89,26 @@ export interface TimelineLogSceneData {
   entries: TimelineEntrySpec[];
 }
 
+export interface PhotoDossierSceneData {
+  kind: "photo-dossier";
+  /** Archival photograph or news clipping in public/ (e.g. "evidence/kampung.jpg") */
+  imageSrc: string;
+  /** Story-specific archive tab label (e.g. "CERITA RAKYAT JAWA") */
+  archiveLabel?: string;
+  /** Bold editorial headline printed on the Polaroid/clipping bottom border */
+  headline: string;
+  /** Optional supporting documentary note */
+  note?: string;
+  /** Optional translucent stamp (e.g. "MITOS JAWA") */
+  stamp?: string;
+}
+
 export type CasefileSceneData =
   | EvidenceBoardSceneData
   | RedactedDocSceneData
   | RadarMapSceneData
-  | TimelineLogSceneData;
+  | TimelineLogSceneData
+  | PhotoDossierSceneData;
 
 export interface CasefileScenePlan {
   beatTag: string;

@@ -12,6 +12,7 @@ import {
 import {
   EvidenceBoardScene,
   NoirBackdrop,
+  PhotoDossierScene,
   RadarMapScene,
   RedactedDocScene,
   TimelineLogScene,
@@ -77,6 +78,16 @@ const CasefileSceneWrapper: React.FC<{
     case "timeline-log":
       content = (
         <TimelineLogScene
+          data={scene.data}
+          accent={accent}
+          secondary={secondary}
+          durationInFrames={scene.durationInFrames}
+        />
+      );
+      break;
+    case "photo-dossier":
+      content = (
+        <PhotoDossierScene
           data={scene.data}
           accent={accent}
           secondary={secondary}

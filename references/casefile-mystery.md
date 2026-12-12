@@ -6,10 +6,11 @@
 
 ---
 
-## 4 Built-In 2.5D Documentary Scene Types (`templates/prism-casefile/`)
+## 5 Built-In 2.5D Documentary Scene Types (`templates/prism-casefile/`)
 
 | Scene `kind` | Visual Composition | Best Narrative Beat |
 | :--- | :--- | :--- |
+| `photo-dossier` | Large tilted 2.5D archival Polaroid / news clipping frame with masking tape, smooth inner Ken Burns zoom, documentary label tab, bold editorial caption, and optional translucent ink stamp slam. | `[hook]`, `[intrigue]`, real archival photos or folklore illustrations |
 | `evidence-board` | Dark cork/slate pinboard, tilted archival cards (supports local `imageSrc` OR 8 crisp forensic SVG glyphs: `fingerprint`, `document`, `person`, `building`, `signal`, `location`, `clock`, `vault`), masking tape, pushpins, and **animated SVG red yarn strings** with natural gravity droop + 2.5D camera glide. | `[intrigue]`, `[hook]`, connecting suspects/clues |
 | `redacted-doc` | Aged cream archival dossier sheet with folder tab, typewriter typography, black censor ink bars (`██████`) that **slide open (`mode: "unredact"`)** or swipe with glowing amber highlighter (`mode: "highlight"`), plus an optional crimson ink **stamp slam** (`"TERTUTUP"`, `"HILANG"`, etc.) with micro-shake. | `[twist]`, leaked files, hidden facts, declassified records |
 | `radar-map` | Nocturnal tactical topographic grid with rotating radar sweep beam, pulsing crimson/amber target pins, coordinate HUD readout, animated dashed route line, and distance/time badge. | `[relate]`, `[reality]`, last-seen locations, flight/route mysteries |
