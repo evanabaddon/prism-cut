@@ -48,6 +48,64 @@ VALID_WATERMARK_MODES = {"handle", "logo", "both", "none"}
 VALID_WATERMARK_POSITIONS = {"top-left", "top-right", "bottom-left"}
 HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 
+ARCHETYPES = {
+    "podcast-hype": {
+        "defaultTheme": "citrus-pulse",
+        "defaultTemplate": "clean-modern",
+        "fontDisplay": "Plus Jakarta Sans",
+        "fontBody": "Inter",
+        "captionStyle": "pill-bounce",
+        "motionFeel": "snappy-spring",
+        "sfxProfile": "tactile-pop",
+        "coverLayout": "split-reaction-center",
+        "lowerThirdStyle": "frosted-card",
+    },
+    "news-authority": {
+        "defaultTheme": "crimson-noir",
+        "defaultTemplate": "editorial-frame",
+        "fontDisplay": "Oswald",
+        "fontBody": "Inter",
+        "captionStyle": "news-lower-third",
+        "motionFeel": "crisp-damped",
+        "sfxProfile": "subtle-editorial",
+        "coverLayout": "breaking-headline-bar",
+        "lowerThirdStyle": "news-chyron",
+    },
+    "cinematic-story": {
+        "defaultTheme": "monochrome-clean",
+        "defaultTemplate": "editorial-frame",
+        "fontDisplay": "Georgia",
+        "fontBody": "Inter",
+        "captionStyle": "cinematic-glow",
+        "motionFeel": "slow-crossfade",
+        "sfxProfile": "ambient-minimal",
+        "coverLayout": "poetic-lower-serif",
+        "lowerThirdStyle": "minimal-hairline",
+    },
+    "tech-modern": {
+        "defaultTheme": "cobalt-spark",
+        "defaultTemplate": "split-broll",
+        "fontDisplay": "Space Grotesk",
+        "fontBody": "JetBrains Mono",
+        "captionStyle": "clean-pill",
+        "motionFeel": "sharp-tech",
+        "sfxProfile": "ui-click-whoosh",
+        "coverLayout": "glass-data-hero",
+        "lowerThirdStyle": "glass-3d-dock",
+    },
+    "minimal-editorial": {
+        "defaultTheme": "monochrome-clean",
+        "defaultTemplate": "clean-modern",
+        "fontDisplay": "Inter",
+        "fontBody": "Inter",
+        "captionStyle": "clean-sentence",
+        "motionFeel": "smooth-restrained",
+        "sfxProfile": "ultra-minimal",
+        "coverLayout": "apple-clean-frame",
+        "lowerThirdStyle": "subtle-pill",
+    },
+}
+
 
 def slugify(value: str) -> str:
     slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", value.strip().lower()).strip("-")
@@ -162,16 +220,22 @@ def main() -> int:
     parser.add_argument("--logo", type=str, default="", help="Optional logo filename or path (PNG/SVG)")
     parser.add_argument("--tagline", type=str, default="", help="Short channel tagline for covers/outros")
     parser.add_argument(
+        "--archetype",
+        choices=sorted(ARCHETYPES.keys()),
+        default="podcast-hype",
+        help="Distinct visual DNA archetype so multiple channels never look identical (default: podcast-hype)",
+    )
+    parser.add_argument(
         "--theme",
         choices=sorted(VALID_THEMES),
-        default="citrus-pulse",
-        help="Default color theme preset (default: citrus-pulse)",
+        default="",
+        help="Default color theme preset (auto-picked from archetype if omitted)",
     )
     parser.add_argument(
         "--template",
         choices=sorted(VALID_TEMPLATES),
-        default="clean-modern",
-        help="Default layout template (default: clean-modern)",
+        default="",
+        help="Default layout template (auto-picked from archetype if omitted)",
     )
     parser.add_argument("--primary", type=str, default="", help="Optional custom primary hex color")
     parser.add_argument("--secondary", type=str, default="", help="Optional custom secondary hex color")
@@ -265,9 +329,14 @@ def main() -> int:
         if h.strip()
     ]
 
+    arch = ARCHETYPES[args.archetype]
+    chosen_theme = args.theme or arch["defaultTheme"]
+    chosen_template = args.template or arch["defaultTemplate"]
+
     profile = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "slug": slug,
+        "archetype": args.archetype,
         "identity": {
             "channelName": channel_name,
             "handle": handle,
@@ -276,9 +345,18 @@ def main() -> int:
             "tagline": args.tagline.strip(),
             "bioLink": args.bio_link.strip(),
         },
+        "visualDna": {
+            "fontDisplay": arch["fontDisplay"],
+            "fontBody": arch["fontBody"],
+            "captionStyle": arch["captionStyle"],
+            "motionFeel": arch["motionFeel"],
+            "sfxProfile": arch["sfxProfile"],
+            "coverLayout": arch["coverLayout"],
+            "lowerThirdStyle": arch["lowerThirdStyle"],
+        },
         "style": {
-            "defaultTheme": args.theme,
-            "defaultTemplate": args.template,
+            "defaultTheme": chosen_theme,
+            "defaultTemplate": chosen_template,
             "customPrimaryColor": args.primary.strip(),
             "customSecondaryColor": args.secondary.strip(),
             "customTextColor": args.text_color.strip(),

@@ -8,7 +8,29 @@ carries the creator's own channel identity.
 
 ---
 
-## 1. Multi-Channel / Multi-Client Storage Layout
+## 1. Multi-Brand Anti-Clone System (`--archetype` / `visualDna`)
+
+When running multiple channels under one roof (e.g., **Channel 1: Podcast/Comedy**
+and **Channel 2: Politics/News Commentary**), swapping only hex colors and
+`@handle` makes both channels look like clones from the same template.
+
+Always assign a distinct **`archetype`** to each brand so every channel has its
+own **typography, caption grammar, motion physics, SFX personality, lower-third
+design, and cover layout**:
+
+| Archetype | Best For | Display / Body Font | Caption Style | Motion Feel | SFX Profile | Cover & Lower-Third |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `podcast-hype` | Podcast clips, comedy, banter | `Plus Jakarta Sans` / `Inter` | `pill-bounce` (active pill pop) | `snappy-spring` | `tactile-pop` (`pop`, `whoosh`) | Split-screen reactions + frosted cards |
+| `news-authority` | **Politics, news, public policy, debate** | `Oswald` / `Inter` | `news-lower-third` (sharp dark chyron + accent bar) | `crisp-damped` (zero cartoon bounce!) | `subtle-editorial` (`click`, `shutter`) | Breaking-headline bar + authoritative lower-third chyron |
+| `cinematic-story` | Motivation, psychology, storytelling | `Georgia` / `Inter` | `cinematic-glow` (borderless soft glow) | `slow-crossfade` | `ambient-minimal` (warm pad + soft swell) | Full-bleed film still + poetic lower serif |
+| `tech-modern` | AI, SaaS, finance, creator explainers | `Space Grotesk` / `JetBrains Mono` | `clean-pill` | `sharp-tech` | `ui-click-whoosh` | Glass hero + `Hybrid3DStage` 3D charts |
+| `minimal-editorial` | Lifestyle, essays, founder talks | `Inter` / `Inter` | `clean-sentence` | `smooth-restrained` | `ultra-minimal` | Clean minimalist Apple-style frame |
+
+> **Anti-Clone Rule:** Whenever two brands exist in `prism-clips/_brands/`,
+> verify that their `visualDna` (`fontDisplay`, `captionStyle`, `coverLayout`,
+> `sfxProfile`) differ—not just their colors and `@handle`!
+
+### Multi-Channel / Multi-Client Storage Layout
 
 Store personal or client brand profiles outside the skill repo (so updating
 `prism-cut` never overwrites your brand settings or commits private logos):
@@ -16,30 +38,30 @@ Store personal or client brand profiles outside the skill repo (so updating
 ```text
 prism-clips/
 ├── _brands/
-│   ├── main-channel.json        # Your primary YouTube/TikTok channel
-│   ├── podcast-clipper.json     # Your podcast clipping channel
-│   ├── client-acme.json         # Agency client brand kit
+│   ├── spektashorts.json        # Archetype: podcast-hype (violet/orange, bouncy pills)
+│   ├── ruang-politik.json       # Archetype: news-authority (crimson/navy, Oswald chyron, zero bounce)
+│   ├── renungan-malam.json      # Archetype: cinematic-story (warm amber serif, ambient pad)
 │   └── logos/
-│       └── main-channel.png     # Transparent PNG/SVG logos
+│       ├── spektashorts.png
+│       └── ruang-politik.png
 └── <content-slug>/
     └── ...
 ```
 
-Create or list profiles anytime with `scripts/init_brand.py`:
+Create two completely non-identical channels in seconds:
 
 ```bash
+# Channel 1: Podcast Clips
 python "<SKILL_DIR>/scripts/init_brand.py" \
-  --slug podcast-clipper \
-  --channel-name "Klip Podcast ID" \
-  --handle "@klippodcastid" \
-  --platform youtube \
-  --theme citrus-pulse \
-  --template clean-modern \
-  --watermark-mode handle \
-  --watermark-pos top-right \
-  --source-credit \
-  --cta-text "Subscribe @klippodcastid untuk klip podcast terbaik!" \
-  --default-hashtags "#podcastindonesia,#shorts,#reels"
+  --slug spektashorts --archetype podcast-hype \
+  --channel-name "SpektaShorts" --handle "@spektashorts" \
+  --platform youtube --theme violet-neon --source-credit
+
+# Channel 2: Politics & Current Affairs (totally different font, caption, motion & cover!)
+python "<SKILL_DIR>/scripts/init_brand.py" \
+  --slug ruang-politik --archetype news-authority \
+  --channel-name "Ruang Politik" --handle "@ruangpolitikid" \
+  --platform youtube --theme crimson-noir --source-credit
 ```
 
 ---

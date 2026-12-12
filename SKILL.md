@@ -73,8 +73,9 @@ Follow [Long-Form Clipper Guide](./references/longform-clipper.md) in full:
 ### Step 1: Intake, Brand Kit, Format, Theme & Template Selection
 
 Confirm (or state smart defaults):
-1. **Brand Kit / Creator Identity (100% White-Label)** — see [Brand Kit Guide](./references/brand-kit.md):
-   - Check `prism-clips/_brands/` (`python "<SKILL_DIR>/scripts/init_brand.py" --list`) for an existing channel/client brand profile, or create one once via `scripts/init_brand.py`.
+1. **Brand Kit / Creator Identity (100% White-Label + Multi-Brand Anti-Clone)** — see [Brand Kit Guide](./references/brand-kit.md):
+   - Check `prism-clips/_brands/` (`python "<SKILL_DIR>/scripts/init_brand.py" --list`) for an existing channel/client brand profile, or create one once via `scripts/init_brand.py --archetype <podcast-hype|news-authority|cinematic-story|tech-modern|minimal-editorial>`.
+   - **Multi-Brand Anti-Clone Rule**: When running multiple channels (e.g., 1 podcast channel + 1 politics/news channel), assign distinct `archetype` / `visualDna` values (`fontDisplay`, `captionStyle`, `motionFeel`, `sfxProfile`, `coverLayout`, `lowerThirdStyle`) so each channel looks like its own independent media brand—not a color-swapped clone.
    - Applies the user's own `channelName`, `@handle`, optional logo watermark, default theme/custom hex colors, CTA copy, default hashtags, and (for Workflow B podcast clips) automatic `SourceCreditBadge` from `episode.meta.json`.
    - Never add a forced "Made with Prism Cut" watermark.
 2. **Source Media & Formats**: Default `1080x1920` (`9:16` @ 30fps); supports multi-platform repurposing (`4:5` `1080x1350`, `1:1` `1080x1080`, `16:9` `1920x1080`). See [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
