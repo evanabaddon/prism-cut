@@ -51,7 +51,7 @@ When a 3D Data Breakdown enters, the speaker's video smoothly **shrinks and dock
 | Smart `16:9 → 9:16` reframe | Manual crop | Face-tracking crop | **`smart_crop.py`** (OpenCV EMA face tracking + automatic **2-speaker podcast split** + FFmpeg fallback) |
 | Studio voice cleanup (`-14 LUFS`) & auto-cut | Manual FFmpeg | Basic cut only | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (ID/EN fillers) |
 | Visual polish & motion graphics | Build from scratch every video | Flat burned FFmpeg subtitles | **6 themes + 4 templates + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, offline SFX |
-| 3D Podcast & Explainer Depth | Manual `@remotion/three` wiring | Not supported | **2-tier 3D Motion Pack** (`Hybrid3DStage` dock-and-expand + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
+| 3D Podcast & Explainer Depth | Manual `@remotion/three` wiring | Not supported | **10-Variant Reusable Three.js 3D Pack (`scaffold_3d_pack.py`)** + `Hybrid3DStage` dock-and-expand (`donut-gauge`, `globe-pins`, `comparison-scale`, `timeline-path`, `anatomy-capsule`, `money-stack`, `social-feed`, `brain-nodes`, `bar-chart`, `phone-mockup`) |
 | Faceless Script-to-Video (No Camera) | Manual TTS + sync | Not supported | **Workflow C (`Prism Diorama` 3D Engine)** — free neural VO (`edge-tts`) or **BYO-VO (`--vo-file`)**, **reusable volumetric 3D miniature stages (`scaffold_diorama.py`)**, ~45-line scene plan (~90% fewer tokens, 0 AI images!) |
 | Channel / client branding | Hardcode per video | Paid watermark removal | **100% White-Label Multi-Brand DNA (`init_brand.py --archetype`)** — distinct typography, pacing & layouts per channel (podcast vs politics vs storytelling), logo, `@handle`, auto `Source:` credit |
 | Cover thumbnail & posting assets | Manual | Basic frame capture | **Auto `PrismCover` `<Still>` PNG** + branded `publish-kit.md` (titles, caption, bio link, hashtags) |
@@ -203,10 +203,12 @@ prism-cut/
 │   ├── faceless-script-to-video.md           # Workflow C: zero-image Three.js 3D default, tagged script, TTS/BYO-VO & ambient BGM
 │   └── prism-diorama-3d.md                   # Original Prism Diorama 3D Engine (volumetric lighting, stages, ~90% token savings)
 ├── templates/
+│   ├── prism-3d-pack/                        # Reusable 10-variant Three.js 3D motion visuals (scaffold_3d_pack.py)
 │   └── prism-diorama/                        # Reusable Three.js volumetric diorama engine (copied via scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # White-label multi-channel/client Brand Kit manager
     ├── setup_runtime.py                      # Single-install shared Remotion + Three.js runtime linker (zero npm reinstall!)
+    ├── scaffold_3d_pack.py                   # 1-command installer for 10-variant Three.js 3D podcast/explainer visuals
     ├── scaffold_diorama.py                   # 1-command installer for the reusable Prism Diorama 3D engine
     ├── fetch_media.py                        # Bandwidth-smart yt-dlp subtitle & section-only downloader
     ├── smart_crop.py                         # 16:9 -> 9:16 OpenCV EMA face tracker & 2-speaker podcast split

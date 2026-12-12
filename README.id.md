@@ -51,7 +51,7 @@ Saat kartu 3D Data muncul, video pembicara otomatis **mengecil mulus masuk ke ko
 | Smart `16:9 → 9:16` reframe | Crop manual | Face-tracking crop | **`smart_crop.py`** (OpenCV EMA face tracking + **2-speaker podcast split** otomatis + fallback FFmpeg) |
 | Cleanup suara `-14 LUFS` & auto-cut | Perintah FFmpeg manual | Potong dasar saja | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (filter filler ID/EN) |
 | Visual & motion graphics | Bangun dari nol tiap video | Subtitle statis FFmpeg | **6 tema + 4 template + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, SFX offline |
-| Efek 3D Podcast & Explainer | Susun `@remotion/three` manual | Tidak tersedia | **3D Motion Pack 2-tier** (`Hybrid3DStage` dock-and-expand + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
+| Efek 3D Podcast & Explainer | Susun `@remotion/three` manual | Tidak tersedia | **10 Varian 3D Three.js Reusable (`scaffold_3d_pack.py`)** + `Hybrid3DStage` dock-and-expand (`donut-gauge`, `globe-pins`, `comparison-scale`, `timeline-path`, `anatomy-capsule`, `money-stack`, `social-feed`, `brain-nodes`, `bar-chart`, `phone-mockup`) |
 | Faceless Script-to-Video (Tanpa Kamera) | TTS & sinkronisasi manual | Tidak tersedia | **Workflow C (`Prism Diorama` 3D Engine)** — VO neural gratis (`edge-tts`) atau **BYO-VO (`--vo-file`)**, **panggung miniatur 3D volumetrik reusable (`scaffold_diorama.py`)**, cukup ~45 baris *scene plan* (hemat ~90% token, 0 gambar AI!) |
 | Branding channel / klien | Hardcode ulang tiap video | Hapus watermark harus bayar | **100% White-Label Multi-Brand DNA (`init_brand.py --archetype`)** — gaya visual, font & ritme beda tiap channel (podcast vs politik vs cerita), logo, `@handle`, badge `Source:` |
 | Cover thumbnail & materi upload | Buat manual | Ambil frame mentah | **Auto `PrismCover` `<Still>` PNG** + `publish-kit.md` bermerek (judul, caption, link bio, hashtag) |
@@ -202,10 +202,12 @@ prism-cut/
 │   ├── faceless-script-to-video.md           # Workflow C: default Three.js 3D tanpa gambar, parser skrip bertag, TTS/BYO-VO & ambient BGM
 │   └── prism-diorama-3d.md                   # Engine 3D Orisinal Prism Diorama (cahaya volumetrik, panggung miniatur, hemat ~90% token)
 ├── templates/
+│   ├── prism-3d-pack/                        # 10 varian visual 3D Three.js reusable untuk podcast/explainer (scaffold_3d_pack.py)
 │   └── prism-diorama/                        # Engine diorama 3D Three.js reusable (dipasang lewat scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # Manajer Brand Kit white-label multi-channel / klien
     ├── setup_runtime.py                      # Shared runtime linker sekali install (tanpa npm install ulang tiap project!)
+    ├── scaffold_3d_pack.py                   # Installer 1 perintah untuk 10 varian visual 3D Three.js
     ├── scaffold_diorama.py                   # Installer 1 perintah untuk engine 3D reusable Prism Diorama
     ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
     ├── smart_crop.py                         # Reframe 16:9 -> 9:16 OpenCV face-track & 2-speaker podcast split

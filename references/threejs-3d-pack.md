@@ -33,6 +33,38 @@ faces.
 
 ---
 
+## 10 Dynamic Topic-Matched Three.js 3D Visual Variants (`scripts/scaffold_3d_pack.py`)
+
+> **Anti-Repetition Podcast Rule:** Don't put a `bar-chart` on every podcast clip! Run `python "<SKILL_DIR>/scripts/scaffold_3d_pack.py" "remotion-project/src"` once, then render `<Prism3DVisual kind="..." />` matching each clip's actual topic (never repeat the same `kind` twice across consecutive clips in a batch!):
+
+| `kind` | Best Podcast / Explainer Topic | Visual Description |
+| :--- | :--- | :--- |
+| `bar-chart` | Growth stats, comparisons | Rising beveled metallic 3D columns with glowing top caps |
+| `donut-gauge` | Percentages & ratios (`>80%`, `90%`) | Sweeping 3D metallic ring arc + pulsing faceted crystal core + ticks |
+| `globe-pins` | Global news, travel, geopolitics, countries | Rotating obsidian+wireframe Earth + orbital rings + pulsing beacon pins |
+| `comparison-scale` | Debates, myths vs facts, pros/cons, politics | Animated 3D metallic balance scale tipping toward the winning side |
+| `timeline-path` | Journeys, 4-month progress, step frameworks | Sweeping glowing milestone rail lighting up 3D crystal pillars sequentially |
+| `anatomy-capsule` | Health, supplements (Vit D3), habits, biology | Glossy dual-tone 3D capsule + orbiting glowing molecular ring & spheres |
+| `money-stack` | Finance, budgets (`Rp 200 Jt`), investing | Ascending metallic gold coin towers + spinning hero coin |
+| `social-feed` | Netizen debates, viral comments, social media | Orbiting curved 3D glass notification/chat cards with glowing badges |
+| `brain-nodes` | Psychology, mindset, AI, focus, mental health | Glowing 3D neural constellation network with pulsing synaptic nodes |
+| `phone-mockup` | Apps, SaaS, UI demos, screen proof | Sleek metallic 3D smartphone frame with floating glass UI layers |
+
+```tsx
+import { Prism3DVisual } from "./prism3d/Prism3DVisuals";
+
+// Example: Health / Vitamin D3 clip (>80% deficiency) — 3 lines, 0 Three.js boilerplate!
+<Prism3DVisual
+  kind="anatomy-capsule" // or "donut-gauge" with value={0.82}
+  primaryColor={theme.primary}
+  secondaryColor={theme.secondary}
+  width={540}
+  height={360}
+/>
+```
+
+---
+
 ## 5 Signature 3D Podcast & Creator Patterns
 
 ### Pattern 0 (Recommended Default): `Hybrid3DStage` (3D Video Shrink-to-Dock + Top 3D Stage)
