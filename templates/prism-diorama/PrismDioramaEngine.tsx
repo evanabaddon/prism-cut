@@ -33,50 +33,50 @@ function getCameraTransform(
     case "wide-diorama":
       return {
         pos: [
-          interpolate(ease, [0, 1], [-0.55, 0.55]),
-          interpolate(ease, [0, 1], [1.28, 1.48]),
-          interpolate(ease, [0, 1], [6.65, 5.9]),
+          interpolate(ease, [0, 1], [-0.5, 0.5]),
+          interpolate(ease, [0, 1], [1.18, 1.32]),
+          interpolate(ease, [0, 1], [6.2, 5.55]),
         ],
-        rot: [-0.04, interpolate(ease, [0, 1], [-0.06, 0.06]), interpolate(ease, [0, 1], [-0.014, 0.014])],
+        rot: [0.03, interpolate(ease, [0, 1], [-0.06, 0.06]), interpolate(ease, [0, 1], [-0.012, 0.012])],
       };
     case "medium-hero":
       return {
         pos: [
-          interpolate(ease, [0, 1], [0.28, -0.28]),
-          interpolate(ease, [0, 1], [1.2, 1.32]),
-          interpolate(ease, [0, 1], [4.95, 4.35]),
+          interpolate(ease, [0, 1], [0.24, -0.24]),
+          interpolate(ease, [0, 1], [1.14, 1.24]),
+          interpolate(ease, [0, 1], [5.25, 4.75]),
         ],
-        rot: [-0.02, interpolate(ease, [0, 1], [0.04, -0.04]), interpolate(ease, [0, 1], [0.012, -0.012])],
+        rot: [0.035, interpolate(ease, [0, 1], [0.04, -0.04]), interpolate(ease, [0, 1], [0.01, -0.01])],
       };
     case "two-shot":
       return {
         pos: [
-          interpolate(ease, [0, 1], [-0.42, 0.42]),
-          interpolate(ease, [0, 1], [1.26, 1.38]),
-          interpolate(ease, [0, 1], [5.85, 5.25]),
+          interpolate(ease, [0, 1], [-0.38, 0.38]),
+          interpolate(ease, [0, 1], [1.16, 1.28]),
+          interpolate(ease, [0, 1], [5.7, 5.15]),
         ],
-        rot: [-0.03, interpolate(ease, [0, 1], [-0.05, 0.05]), interpolate(ease, [0, 1], [-0.012, 0.012])],
+        rot: [0.03, interpolate(ease, [0, 1], [-0.05, 0.05]), interpolate(ease, [0, 1], [-0.01, 0.01])],
       };
     case "over-shoulder":
       return {
         pos: [
-          interpolate(ease, [0, 1], [-0.62, -0.18]),
-          interpolate(ease, [0, 1], [1.28, 1.42]),
-          interpolate(ease, [0, 1], [5.25, 4.65]),
+          interpolate(ease, [0, 1], [-0.55, -0.18]),
+          interpolate(ease, [0, 1], [1.18, 1.3]),
+          interpolate(ease, [0, 1], [5.3, 4.75]),
         ],
-        rot: [-0.03, interpolate(ease, [0, 1], [-0.08, -0.02]), 0.015],
+        rot: [0.03, interpolate(ease, [0, 1], [-0.08, -0.02]), 0.012],
       };
     case "slow-orbit-rise":
       return {
         pos: [
-          interpolate(ease, [0, 1], [-0.58, 0.58]),
-          interpolate(ease, [0, 1], [1.18, 1.56]),
-          interpolate(ease, [0, 1], [6.15, 5.35]),
+          interpolate(ease, [0, 1], [-0.52, 0.52]),
+          interpolate(ease, [0, 1], [1.12, 1.36]),
+          interpolate(ease, [0, 1], [5.85, 5.2]),
         ],
         rot: [
-          interpolate(ease, [0, 1], [-0.01, -0.06]),
-          interpolate(ease, [0, 1], [-0.08, 0.08]),
-          interpolate(ease, [0, 1], [-0.015, 0.015]),
+          interpolate(ease, [0, 1], [0.04, 0.01]),
+          interpolate(ease, [0, 1], [-0.07, 0.07]),
+          interpolate(ease, [0, 1], [-0.012, 0.012]),
         ],
       };
   }
@@ -119,7 +119,7 @@ const DioramaSceneShot: React.FC<{ scene: DioramaScenePlan }> = ({ scene }) => {
           toneMappingExposure: 1.08,
           logarithmicDepthBuffer: true,
         }}
-        camera={{ position: cam.pos, fov: 42 }}
+        camera={{ position: cam.pos, fov: 44 }}
         style={{ position: "absolute", inset: 0 }}
       >
         <fog attach="fog" args={[palette.fogColor, palette.fogNear, palette.fogFar]} />
@@ -153,8 +153,8 @@ const DioramaSceneShot: React.FC<{ scene: DioramaScenePlan }> = ({ scene }) => {
           distance={16}
         />
 
-        {/* World Stage + Painterly Cutout Characters + Atmospheric Weather */}
-        <group position={[0, 0.14, 0]} rotation={cam.rot}>
+        {/* World Stage + Painterly Cutout Characters — R3F looks at (0,0,0), so y=-0.98 puts character chest at 50% center, head ~26% down, feet ~75% down! */}
+        <group position={[0, -0.98, 0]} rotation={cam.rot}>
           <DioramaStage stage={scene.stage} palette={palette} />
           {scene.characters.map((ch) => (
             <DioramaFigure
@@ -214,7 +214,7 @@ const OpeningTitle: React.FC<{ title: string; accent: string }> = ({
     <div
       style={{
         position: "absolute",
-        top: 675,
+        top: 86,
         left: 48,
         right: 48,
         textAlign: "center",
@@ -277,7 +277,7 @@ const EditorialCaptions: React.FC<{
         position: "absolute",
         left: 42,
         right: 42,
-        bottom: 215,
+        bottom: 145,
         display: "flex",
         flexWrap: "wrap",
         justifyContent: "center",

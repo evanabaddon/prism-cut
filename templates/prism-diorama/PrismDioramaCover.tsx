@@ -49,7 +49,7 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
           toneMappingExposure: 1.08,
           logarithmicDepthBuffer: true,
         }}
-        camera={{ position: [0.05, 1.38, 6.15], fov: 44 }}
+        camera={{ position: [0.05, 1.24, 5.9], fov: 44 }}
         style={{ position: "absolute", inset: 0 }}
       >
         <fog attach="fog" args={[palette.fogColor, palette.fogNear, palette.fogFar]} />
@@ -81,8 +81,8 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
           distance={16}
         />
 
-        {/* Balanced framing: full painterly figures + lantern + mountains above lower-third title */}
-        <group position={[0, 0.34, 0]} rotation={[-0.03, -0.05, 0]}>
+        {/* Balanced framing: R3F aims at (0,0,0), so y=-0.68 places full travelers & horizon cleanly right above lower-third title */}
+        <group position={[0, -0.68, 0]} rotation={[0.02, -0.05, 0]}>
           <DioramaStage stage={stage} palette={palette} />
           {characters.map((ch) => (
             <DioramaFigure key={ch.id} spec={ch} palette={palette} frame={24} />
