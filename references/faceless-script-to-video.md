@@ -68,13 +68,15 @@ Outputs:
 
 ## 3. Choose a Visual Mode
 
-1. **`cinematic-stills` *(Recommended for Motivation & Storytelling)***:
-   - Generate 1 cohesive 9:16 moody still per beat (`public/scenes/scene-01.jpg` ... `scene-0N.jpg`) with consistent color palette & film look (no text inside generated images!).
-   - Animate every scene with slow Ken Burns motion (`scale 1.0 -> 1.09` or smooth horizontal drift), `0.5s` crossfade overlap, subtle dark cinematic vignette, and gentle floating light dust particles.
-2. **`kinetic-editorial` *(Fastest — Zero Image Generation)***:
-   - Deep dark studio gradient (`theme.surface` + radial `theme.glow`) + drifting ambient light bokeh + bold editorial sentence-case kinetic typography centered in the middle third.
-3. **`local-broll`**:
-   - Drop user-owned vertical/horizontal B-roll MP4 clips into `public/scenes/` and sync each clip to a storyboard beat.
+1. **`threejs-atmospheric` *(Recommended Default — Zero Image Gen, Zero Quota, Ultra Token-Efficient!)***:
+   - Procedural **Three.js 3D Emotional World** (`@remotion/three`, rendered fast with `--gl=angle`) that dynamically reacts to beat tags (`[intrigue]`, `[relate]`, `[twist]`, `[reality]`, `[punchline]`) using 3D floating crystal monoliths, orbital light rings, architectural pillars, converging luminous orbs, and 70+ deterministic 3D dust particles.
+   - **Zero AI image calls, zero 429 quota limits, infinitely reusable across batch idea/VO folders** — ideal for scaling 10–100 faceless motivational, psychology, finance, or philosophy Shorts!
+2. **`cinematic-stills` *(Optional — Photo-Real Film Look)***:
+   - Generate 1 cohesive 9:16 moody still per beat (`public/scenes/scene-01.jpg`..`scene-0N.jpg`) and animate with Ken Burns motion + `0.6s` crossfades. *(Uses image generation quota — best reserved for flagship hero posts.)*
+3. **`kinetic-editorial` *(Fastest 2D Fallback)***:
+   - Deep dark studio gradient + CSS drifting light motes + refined editorial typography (zero WebGL, zero images).
+4. **`local-broll`**:
+   - Drop user-owned B-roll MP4 clips into `public/scenes/` and sync each clip to a storyboard beat.
 
 ---
 

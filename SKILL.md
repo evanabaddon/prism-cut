@@ -38,7 +38,7 @@ Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md
    python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --voice id-ID-ArdiNeural --rate -6 --pitch -2 --fps 30 --generate-ambient-bgm --out-dir "public/audio"
    ```
    - Automatically strips `[tag]` markers from speech & captions (never display `[intrigue]`/`[twist]` on screen!) while using them for dramatic pause timing & Ken Burns motion direction.
-2. **Prepare Visuals**: Generate 1 cohesive moody 9:16 still per beat (`public/scenes/scene-01.jpg`..`scene-0N.jpg`), use local B-roll, or use pure atmospheric kinetic editorial typography.
+2. **Prepare Visuals (Default: Zero-Image Three.js 3D!)**: Default to **`threejs-atmospheric`** (procedural Three.js 3D emotional world driven by beat tags — **0 AI images, 0 image quota, ultra token-efficient**, ideal for batch folders of ideas + VOs!). Optionally use `cinematic-stills`, `kinetic-editorial`, or local B-roll when explicitly requested.
 3. **Compose in Remotion 4**: Animate each scene with smooth Ken Burns zoom/pan + `0.5s` crossfade + subtle atmospheric dust motes + clean editorial captions synced to `storyboard.json` + soft ambient BGM (`volume={0.14}`–`0.18`) + minimal tasteful SFX only on key turns (`[twist]`/`[punchline]`).
 4. **Export & Organize**: Render MP4 + clean `PrismCover` thumbnail + `.srt` + `publish-kit.md` into `prism-clips/<content-slug>/ready-to-upload/` following the Human-Craft Editorial Guardrails below.
 

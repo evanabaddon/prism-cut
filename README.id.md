@@ -13,7 +13,7 @@
 Tiga alur kerja lengkap dalam satu skill ringan:
 1. **Direct Short-Form Editor**: Ubah rekaman *talking-head* mentah jadi video **9:16, 4:5, 1:1, atau 16:9** dengan **cleanup suara `-14 LUFS`**, **potong jeda diam & *filler words* otomatis**, **caption dinamis & bilingual**, ***Text Behind Subject***, **efek 3D `Hybrid3DStage`**, **B-roll *split-screen***, dan **SFX offline**.
 2. **Long-Form / Podcast Viral Clipper** *(ala OpusClip/AutoClip, tanpa Redis/server/API key tambahan)*: Tempel **link YouTube/podcast** atau video 16:9 panjang → tarik subtitle cepat → **AI Viral Highlight Scoring (`0–100`)** → download HD khusus segmen terbaik → **smart `16:9 → 9:16` face-track crop / 2-speaker podcast split** → poles Remotion 4 → **auto cover thumbnail + publish kit**.
-3. **Faceless Script-to-Video Studio (Tanpa Kamera!)**: Tempel skrip polos atau bertag emosi (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) → **voiceover AI neural gratis (`edge-tts`, `-14 LUFS`) + storyboard sinkron per kata + musik *ambient pad* bebas hak cipta (`generate_tts.py`)** → adegan sinematik 9:16 dengan gerak kamera *Ken Burns* & caption editorial!
+3. **Faceless Script-to-Video Studio *(Default Three.js 3D Tanpa Gambar AI!)***: Tempel skrip polos atau bertag emosi (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) — atau pakai rekaman VO kamu sendiri (`--vo-file`) — → **voiceover AI neural gratis (`edge-tts`, `-14 LUFS`) + storyboard sinkron per kata + musik *ambient pad* bebas hak cipta (`generate_tts.py`)** → **dunia 3D prosedural Three.js secara default (0 token gambar, 0 kuota gambar!)** atau opsi *cinematic stills* Ken Burns!
 
 ---
 
@@ -52,8 +52,8 @@ Saat kartu 3D Data muncul, video pembicara otomatis **mengecil mulus masuk ke ko
 | Cleanup suara `-14 LUFS` & auto-cut | Perintah FFmpeg manual | Potong dasar saja | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (filter filler ID/EN) |
 | Visual & motion graphics | Bangun dari nol tiap video | Subtitle statis FFmpeg | **6 tema + 4 template + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, SFX offline |
 | Efek 3D Podcast & Explainer | Susun `@remotion/three` manual | Tidak tersedia | **3D Motion Pack 2-tier** (`Hybrid3DStage` dock-and-expand + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
-| Faceless Script-to-Video (Tanpa Kamera) | TTS & sinkronisasi manual | Tidak tersedia | **Workflow C (`generate_tts.py`)** — voiceover neural gratis (`edge-tts`), storyboard per kata, *ambient pad* BGM & adegan Ken Burns |
-| Branding channel / klien | Hardcode ulang tiap video | Hapus watermark harus bayar | **100% White-Label Brand Kit (`init_brand.py`)** — logo, watermark `@handle`, badge `Source:` otomatis, multi-channel/agensi |
+| Faceless Script-to-Video (Tanpa Kamera) | TTS & sinkronisasi manual | Tidak tersedia | **Workflow C (`generate_tts.py`)** — VO neural gratis (`edge-tts`) atau **Bring-Your-Own-VO (`--vo-file`)**, **dunia 3D Three.js tanpa gambar AI (default)**, caption per kata & *ambient pad* BGM |
+| Branding channel / klien | Hardcode ulang tiap video | Hapus watermark harus bayar | **100% White-Label Multi-Brand DNA (`init_brand.py --archetype`)** — gaya visual, font & ritme beda tiap channel (podcast vs politik vs cerita), logo, `@handle`, badge `Source:` |
 | Cover thumbnail & materi upload | Buat manual | Ambil frame mentah | **Auto `PrismCover` `<Still>` PNG** + `publish-kit.md` bermerek (judul, caption, link bio, hashtag) |
 
 ---
@@ -130,6 +130,7 @@ curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.
 
 Cukup beri perintah natural ke agen AI kamu:
 
+- **Faceless Script-to-Video (Default Three.js 3D Hemat Token):** *"Pakai `prism-cut` Workflow C ubah skrip motivasi ini jadi video 9:16 3D Three.js atmosferik dengan suara `id-ID-ArdiNeural` (atau file `vo.wav` saya), ambient pad BGM, dan caption editorial."*
 - **Mode Clipper Podcast Viral:** *"Pakai `prism-cut` untuk `https://youtube.com/watch?v=...` — cari 3 momen paling viral, download klip #1 saja, ubah jadi 2-speaker podcast split, edit dengan tema `citrus-pulse`, dan buatkan cover PNG + publish kit."*
 - **Edit Klip Talking-Head Langsung:** *"Pakai `prism-cut` untuk bersihkan `raw.mp4` ke -14 LUFS, potong jeda diam & filler words, terapkan `cobalt-spark` + `split-broll`, dan generate SFX offline."*
 - **Multi-Platform + Bilingual:** *"Edit klip ini pakai `prism-cut` (`pop-kinetic`, warna custom `#FF2E93` & `#FFE600`, caption Indonesia + Inggris, hook Text Behind Subject) untuk `9:16` Shorts dan `16:9` YouTube sekaligus."*
@@ -163,6 +164,7 @@ python scripts/process_captions.py src/data/captions.json --lang both --keywords
 python scripts/generate_sfx.py --out-dir public/sfx
 
 # 8. Faceless Script-to-Video: skrip bertag -> TTS neural (-14 LUFS) + storyboard + ambient pad BGM
+#    (Tambahkan --vo-file path/ke/vo-saya.mp3 jika sudah punya rekaman VO sendiri!)
 python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --out-dir public/audio
 ```
 
@@ -172,7 +174,7 @@ python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --g
 
 ```text
 prism-cut/
-├── SKILL.md                                  # Alur kerja utama skill (Workflow A + Workflow B)
+├── SKILL.md                                  # Alur kerja utama skill (Workflow A + B + C)
 ├── README.md                                 # Dokumentasi Bahasa Inggris
 ├── README.id.md                              # Dokumentasi Bahasa Indonesia
 ├── LICENSE                                   # Lisensi MIT
@@ -188,7 +190,7 @@ prism-cut/
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
 │   ├── multiplatform-and-bilingual.md        # Safe zone 9:16 / 4:5 / 1:1 / 16:9 & caption 2 bahasa
 │   ├── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
-│   └── faceless-script-to-video.md           # Workflow C: parser skrip bertag, TTS neural, Ken Burns & ambient BGM
+│   └── faceless-script-to-video.md           # Workflow C: default Three.js 3D tanpa gambar, parser skrip bertag, TTS/BYO-VO & ambient BGM
 └── scripts/
     ├── init_brand.py                         # Manajer Brand Kit white-label multi-channel / klien
     ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
