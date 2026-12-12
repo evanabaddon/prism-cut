@@ -46,10 +46,17 @@ Requires `pip install -U edge-tts` (free, zero API keys, natural neural voices):
 
 Run:
 ```bash
+# Option A: Generate neural voiceover via Edge TTS
 python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" \
-  --voice id-ID-ArdiNeural --rate -6 --pitch -2 --fps 30 \
+  --voice id-ID-ArdiNeural --rate -6 --fps 30 \
+  --generate-ambient-bgm --out-dir "public/audio"
+
+# Option B: Bring Your Own VO (e.g. pre-recorded mic / ElevenLabs inside your idea folder!)
+python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" \
+  --vo-file "ide-01/vo.mp3" --fps 30 \
   --generate-ambient-bgm --out-dir "public/audio"
 ```
+*(In Option B, for millisecond-exact sync on custom VO, also transcribe `narration.wav` with Whisper via `remotion-captions`.)*
 
 Outputs:
 - `public/audio/narration.wav` (`-14 LUFS`, gentle warm vocal compression)

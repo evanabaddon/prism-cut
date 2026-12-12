@@ -126,28 +126,38 @@ async def synth_scene_edge_tts(
 ) -> list[dict]:
     import edge_tts  # type: ignore
 
-    rate_str = f"{rate_pct:+d}%"
-    pitch_str = f"{pitch_hz:+d}Hz"
-    communicate = edge_tts.Communicate(
-        text, voice=voice, rate=rate_str, pitch=pitch_str, boundary="WordBoundary"
-    )
-    words: list[dict] = []
-    with out_mp3.open("wb") as f:
-        async for chunk in communicate.stream():
-            ctype = chunk.get("type")
-            if ctype == "audio":
-                f.write(chunk["data"])
-            elif ctype == "WordBoundary":
-                start_ms = int(round(chunk["offset"] / 10_000))
-                dur_ms = int(round(chunk["duration"] / 10_000))
-                words.append(
-                    {
-                        "text": chunk["text"],
-                        "startMs": start_ms,
-                        "endMs": start_ms + max(80, dur_ms),
-                    }
-                )
-    return words
+    kwargs: dict = {"voice": voice, "boundary": "WordBoundary"}
+    if rate_pct != 0:
+        kwargs["rate"] = f"{rate_pct:+d}%"
+    if pitch_hz != 0:
+        kwargs["pitch"] = f"{pitch_hz:+d}Hz"
+
+    last_err: Exception | None = None
+    for attempt in range(3):
+        try:
+            communicate = edge_tts.Communicate(text, **kwargs)
+            words: list[dict] = []
+            with out_mp3.open("wb") as f:
+                async for chunk in communicate.stream():
+                    ctype = chunk.get("type")
+                    if ctype == "audio":
+                        f.write(chunk["data"])
+                    elif ctype == "WordBoundary":
+                        start_ms = int(round(chunk["offset"] / 10_000))
+                        dur_ms = int(round(chunk["duration"] / 10_000))
+                        words.append(
+                            {
+                                "text": chunk["text"],
+                                "startMs": start_ms,
+                                "endMs": start_ms + max(80, dur_ms),
+                            }
+                        )
+            return words
+        except Exception as exc:
+            last_err = exc
+            if attempt < 2:
+                await asyncio.sleep(1.5 * (attempt + 1))
+    raise RuntimeError(f"edge-tts failed after 3 attempts: {last_err}")
 
 
 def fallback_word_timings(text: str, duration_ms: int) -> list[dict]:
@@ -259,15 +269,6 @@ def write_srt(words: list[dict], out_path: Path, words_per_cue: int = 4) -> None
 
 
 async def build_all(args: argparse.Namespace) -> int:
-    try:
-        import edge_tts  # noqa: F401
-    except ImportError:
-        print(
-            "Error: 'edge-tts' is not installed.\nInstall it with: pip install -U edge-tts",
-            file=sys.stderr,
-        )
-        return 1
-
     raw_text = args.script.read_text(encoding="utf-8")
     scenes = parse_tagged_script(raw_text)
     if not scenes:
@@ -277,150 +278,14 @@ async def build_all(args: argparse.Namespace) -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     all_words: list[dict] = []
     storyboard_scenes: list[dict] = []
+    narration_out = args.out_dir / "narration.wav"
 
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_dir = Path(tmp)
-        concat_inputs: list[Path] = []
-        cursor_ms = int(round(args.lead_in_sec * 1000))
-
-        if args.lead_in_sec > 0:
-            lead_wav = tmp_dir / "lead_silence.wav"
-            run_cmd(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-hide_banner",
-                    "-loglevel",
-                    "error",
-                    "-f",
-                    "lavfi",
-                    "-i",
-                    f"anullsrc=r=48000:cl=mono:d={args.lead_in_sec:.3f}",
-                    "-c:a",
-                    "pcm_s16le",
-                    str(lead_wav),
-                ]
-            )
-            concat_inputs.append(lead_wav)
-
-        for sc in scenes:
-            mp3_path = tmp_dir / f"scene_{sc['index']:02d}.mp3"
-            wav_path = tmp_dir / f"scene_{sc['index']:02d}.wav"
-            eff_rate = args.rate + sc["rateDelta"]
-            raw_words = await synth_scene_edge_tts(
-                sc["text"], args.voice, eff_rate, args.pitch, mp3_path
-            )
-            run_cmd(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-hide_banner",
-                    "-loglevel",
-                    "error",
-                    "-i",
-                    str(mp3_path),
-                    "-ar",
-                    "48000",
-                    "-ac",
-                    "1",
-                    "-c:a",
-                    "pcm_s16le",
-                    str(wav_path),
-                ]
-            )
-            dur_sec = probe_duration_sec(wav_path)
-            dur_ms = int(round(dur_sec * 1000))
-            if not raw_words:
-                raw_words = fallback_word_timings(sc["text"], dur_ms)
-
-            scene_words: list[dict] = []
-            for w in raw_words:
-                entry = {
-                    "text": (" " if all_words else "") + w["text"].strip(),
-                    "startMs": cursor_ms + w["startMs"],
-                    "endMs": cursor_ms + w["endMs"],
-                    "timestampMs": cursor_ms + (w["startMs"] + w["endMs"]) // 2,
-                    "confidence": 1.0,
-                }
-                scene_words.append(entry)
-                all_words.append(entry)
-
-            concat_inputs.append(wav_path)
-            pause_sec = sc["pauseAfterSec"]
-            pause_ms = int(round(pause_sec * 1000))
-            if pause_sec > 0:
-                sil_wav = tmp_dir / f"pause_{sc['index']:02d}.wav"
-                run_cmd(
-                    [
-                        "ffmpeg",
-                        "-y",
-                        "-hide_banner",
-                        "-loglevel",
-                        "error",
-                        "-f",
-                        "lavfi",
-                        "-i",
-                        f"anullsrc=r=48000:cl=mono:d={pause_sec:.3f}",
-                        "-c:a",
-                        "pcm_s16le",
-                        str(sil_wav),
-                    ]
-                )
-                concat_inputs.append(sil_wav)
-
-            scene_start_ms = cursor_ms if sc["index"] > 0 else 0
-            scene_end_ms = cursor_ms + dur_ms + pause_ms
-            start_frame = int(round((scene_start_ms / 1000.0) * args.fps))
-            end_frame = int(round((scene_end_ms / 1000.0) * args.fps))
-
-            storyboard_scenes.append(
-                {
-                    "index": sc["index"],
-                    "beatTag": sc["beatTag"],
-                    "text": sc["text"],
-                    "kenBurns": sc["kenBurns"],
-                    "mood": sc["mood"],
-                    "startMs": scene_start_ms,
-                    "endMs": scene_end_ms,
-                    "startFrame": start_frame,
-                    "endFrame": end_frame,
-                    "durationInFrames": max(1, end_frame - start_frame),
-                    "imageFile": f"scenes/scene-{sc['index'] + 1:02d}.jpg",
-                    "words": scene_words,
-                }
-            )
-            cursor_ms = scene_end_ms
-
-        list_file = tmp_dir / "concat.txt"
-        list_file.write_text(
-            "\n".join(f"file '{p.as_posix()}'" for p in concat_inputs) + "\n",
-            encoding="utf-8",
-        )
-        raw_joined = tmp_dir / "joined.wav"
-        proc = run_cmd(
-            [
-                "ffmpeg",
-                "-y",
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                str(list_file),
-                "-c",
-                "copy",
-                str(raw_joined),
-            ]
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(f"FFmpeg concat failed: {proc.stderr}")
-
-        # Normalize narration to -14 LUFS with gentle warm vocal polish
-        narration_out = args.out_dir / "narration.wav"
-        proc2 = run_cmd(
+    # Bring-Your-Own-VO mode: skip Edge TTS, normalize user's audio & align scenes
+    if args.vo_file:
+        if not args.vo_file.exists():
+            print(f"Error: VO file not found: {args.vo_file}", file=sys.stderr)
+            return 1
+        proc_vo = run_cmd(
             [
                 "ffmpeg",
                 "-y",
@@ -428,7 +293,7 @@ async def build_all(args: argparse.Namespace) -> int:
                 "-loglevel",
                 "error",
                 "-i",
-                str(raw_joined),
+                str(args.vo_file),
                 "-af",
                 "highpass=f=75,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=140:makeup=1.5,loudnorm=I=-14:TP=-1.5:LRA=11",
                 "-ar",
@@ -440,10 +305,221 @@ async def build_all(args: argparse.Namespace) -> int:
                 str(narration_out),
             ]
         )
-        if proc2.returncode != 0:
-            raise RuntimeError(f"FFmpeg loudnorm failed: {proc2.stderr}")
+        if proc_vo.returncode != 0:
+            raise RuntimeError(f"FFmpeg VO normalize failed: {proc_vo.stderr}")
+        total_sec = round(probe_duration_sec(narration_out), 3)
+        total_ms = int(round(total_sec * 1000))
+        weights = [max(4, len(sc["text"])) for sc in scenes]
+        total_w = sum(weights)
+        cursor_ms = 0
+        for sc, w in zip(scenes, weights):
+            seg_ms = int(round(total_ms * (w / total_w)))
+            raw_w = fallback_word_timings(sc["text"], seg_ms)
+            sc_words = []
+            for item in raw_w:
+                entry = {
+                    "text": (" " if all_words else "") + item["text"].strip(),
+                    "startMs": cursor_ms + item["startMs"],
+                    "endMs": cursor_ms + item["endMs"],
+                    "timestampMs": cursor_ms + (item["startMs"] + item["endMs"]) // 2,
+                    "confidence": 0.9,
+                }
+                sc_words.append(entry)
+                all_words.append(entry)
+            sf = int(round((cursor_ms / 1000.0) * args.fps))
+            ef = int(round(((cursor_ms + seg_ms) / 1000.0) * args.fps))
+            storyboard_scenes.append(
+                {
+                    "index": sc["index"],
+                    "beatTag": sc["beatTag"],
+                    "text": sc["text"],
+                    "kenBurns": sc["kenBurns"],
+                    "mood": sc["mood"],
+                    "startMs": cursor_ms,
+                    "endMs": cursor_ms + seg_ms,
+                    "startFrame": sf,
+                    "endFrame": ef,
+                    "durationInFrames": max(1, ef - sf),
+                    "imageFile": f"scenes/scene-{sc['index'] + 1:02d}.jpg",
+                    "words": sc_words,
+                }
+            )
+            cursor_ms += seg_ms
+    else:
+        try:
+            import edge_tts  # noqa: F401
+        except ImportError:
+            print(
+                "Error: 'edge-tts' is not installed.\nInstall it with: pip install -U edge-tts",
+                file=sys.stderr,
+            )
+            return 1
 
-    total_sec = round(probe_duration_sec(narration_out), 3)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            concat_inputs: list[Path] = []
+            cursor_ms = int(round(args.lead_in_sec * 1000))
+
+            if args.lead_in_sec > 0:
+                lead_wav = tmp_dir / "lead_silence.wav"
+                run_cmd(
+                    [
+                        "ffmpeg",
+                        "-y",
+                        "-hide_banner",
+                        "-loglevel",
+                        "error",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        f"anullsrc=r=48000:cl=mono:d={args.lead_in_sec:.3f}",
+                        "-c:a",
+                        "pcm_s16le",
+                        str(lead_wav),
+                    ]
+                )
+                concat_inputs.append(lead_wav)
+
+            for sc in scenes:
+                mp3_path = tmp_dir / f"scene_{sc['index']:02d}.mp3"
+                wav_path = tmp_dir / f"scene_{sc['index']:02d}.wav"
+                eff_rate = args.rate + sc["rateDelta"]
+                raw_words = await synth_scene_edge_tts(
+                    sc["text"], args.voice, eff_rate, args.pitch, mp3_path
+                )
+                run_cmd(
+                    [
+                        "ffmpeg",
+                        "-y",
+                        "-hide_banner",
+                        "-loglevel",
+                        "error",
+                        "-i",
+                        str(mp3_path),
+                        "-ar",
+                        "48000",
+                        "-ac",
+                        "1",
+                        "-c:a",
+                        "pcm_s16le",
+                        str(wav_path),
+                    ]
+                )
+                dur_sec = probe_duration_sec(wav_path)
+                dur_ms = int(round(dur_sec * 1000))
+                if not raw_words:
+                    raw_words = fallback_word_timings(sc["text"], dur_ms)
+
+                scene_words: list[dict] = []
+                for w in raw_words:
+                    entry = {
+                        "text": (" " if all_words else "") + w["text"].strip(),
+                        "startMs": cursor_ms + w["startMs"],
+                        "endMs": cursor_ms + w["endMs"],
+                        "timestampMs": cursor_ms + (w["startMs"] + w["endMs"]) // 2,
+                        "confidence": 1.0,
+                    }
+                    scene_words.append(entry)
+                    all_words.append(entry)
+
+                concat_inputs.append(wav_path)
+                pause_sec = sc["pauseAfterSec"]
+                pause_ms = int(round(pause_sec * 1000))
+                if pause_sec > 0:
+                    sil_wav = tmp_dir / f"pause_{sc['index']:02d}.wav"
+                    run_cmd(
+                        [
+                            "ffmpeg",
+                            "-y",
+                            "-hide_banner",
+                            "-loglevel",
+                            "error",
+                            "-f",
+                            "lavfi",
+                            "-i",
+                            f"anullsrc=r=48000:cl=mono:d={pause_sec:.3f}",
+                            "-c:a",
+                            "pcm_s16le",
+                            str(sil_wav),
+                        ]
+                    )
+                    concat_inputs.append(sil_wav)
+
+                scene_start_ms = cursor_ms if sc["index"] > 0 else 0
+                scene_end_ms = cursor_ms + dur_ms + pause_ms
+                start_frame = int(round((scene_start_ms / 1000.0) * args.fps))
+                end_frame = int(round((scene_end_ms / 1000.0) * args.fps))
+
+                storyboard_scenes.append(
+                    {
+                        "index": sc["index"],
+                        "beatTag": sc["beatTag"],
+                        "text": sc["text"],
+                        "kenBurns": sc["kenBurns"],
+                        "mood": sc["mood"],
+                        "startMs": scene_start_ms,
+                        "endMs": scene_end_ms,
+                        "startFrame": start_frame,
+                        "endFrame": end_frame,
+                        "durationInFrames": max(1, end_frame - start_frame),
+                        "imageFile": f"scenes/scene-{sc['index'] + 1:02d}.jpg",
+                        "words": scene_words,
+                    }
+                )
+                cursor_ms = scene_end_ms
+
+            list_file = tmp_dir / "concat.txt"
+            list_file.write_text(
+                "\n".join(f"file '{p.as_posix()}'" for p in concat_inputs) + "\n",
+                encoding="utf-8",
+            )
+            raw_joined = tmp_dir / "joined.wav"
+            proc = run_cmd(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    str(list_file),
+                    "-c",
+                    "copy",
+                    str(raw_joined),
+                ]
+            )
+            if proc.returncode != 0:
+                raise RuntimeError(f"FFmpeg concat failed: {proc.stderr}")
+
+            # Normalize narration to -14 LUFS with gentle warm vocal polish
+            proc2 = run_cmd(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    str(raw_joined),
+                    "-af",
+                    "highpass=f=75,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=140:makeup=1.5,loudnorm=I=-14:TP=-1.5:LRA=11",
+                    "-ar",
+                    "48000",
+                    "-ac",
+                    "1",
+                    "-c:a",
+                    "pcm_s16le",
+                    str(narration_out),
+                ]
+            )
+            if proc2.returncode != 0:
+                raise RuntimeError(f"FFmpeg loudnorm failed: {proc2.stderr}")
+
+        total_sec = round(probe_duration_sec(narration_out), 3)
     total_frames = int(math.ceil(total_sec * args.fps))
 
     ambient_path = None
@@ -515,8 +591,14 @@ def main() -> int:
     parser.add_argument(
         "--pitch",
         type=int,
-        default=-2,
-        help="Voice pitch delta in Hz (default: -2 for warm deep tone)",
+        default=0,
+        help="Optional voice pitch delta in Hz (default: 0 for maximum Edge TTS stability)",
+    )
+    parser.add_argument(
+        "--vo-file",
+        type=Path,
+        default=None,
+        help="Bring Your Own VO (.mp3/.wav): skips Edge TTS, normalizes your VO to -14 LUFS & aligns scenes",
     )
     parser.add_argument(
         "--lead-in-sec",
