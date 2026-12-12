@@ -40,6 +40,12 @@ Saat kartu 3D Data muncul, video pembicara otomatis **mengecil mulus masuk ke ko
 | ![Preview 3D Podcast Motion](assets/previews/3d-podcast-motion.gif) |
 | [Tonton MP4 3D + SFX](assets/samples/3d-podcast-motion.mp4) |
 
+#### 10 Varian 3D Three.js Reusable Sesuai Topik (`scaffold_3d_pack.py`)
+
+Tidak melulu *bar chart* — pilih metafora 3D yang pas dengan isi obrolan (`donut-gauge`, `globe-pins`, `comparison-scale`, `anatomy-capsule`, `money-stack`, `brain-nodes`, `timeline-path`, `social-feed`, `bar-chart`, `phone-mockup`):
+
+![Galeri 10 Varian 3D Three.js](assets/previews/3d-variants-gallery.png)
+
 ---
 
 ## Kenapa Prism Cut? (Dibanding Remotion Saja & Auto-Clipper Biasa)

@@ -40,6 +40,12 @@ When a 3D Data Breakdown enters, the speaker's video smoothly **shrinks and dock
 | ![3D Podcast Motion Preview](assets/previews/3d-podcast-motion.gif) |
 | [Watch 3D MP4 w/ SFX](assets/samples/3d-podcast-motion.mp4) |
 
+#### 10 Topic-Matched Reusable Three.js 3D Variants (`scaffold_3d_pack.py`)
+
+Never repeat a bar chart on every podcast clip—pick the exact 3D metaphor matching the topic (`donut-gauge`, `globe-pins`, `comparison-scale`, `anatomy-capsule`, `money-stack`, `brain-nodes`, `timeline-path`, `social-feed`, `bar-chart`, `phone-mockup`):
+
+![10-Variant Three.js 3D Gallery](assets/previews/3d-variants-gallery.png)
+
 ---
 
 ## Why Prism Cut? (vs Remotion Only & Standalone Auto-Clippers)
