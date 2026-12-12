@@ -47,4 +47,4 @@
 
 - Every `docRef`, `caseDateline`, `tag`, and `stamp` MUST come from the **actual story** (e.g., `"14 NOV 1998"`, `"02:14 WIB"`, `"BERKAS #47"`, `"TERTUTUP"`).
 - **NEVER** print internal labels like `HOOK`, `TWIST`, `CASEFILE ENGINE`, `2.5D TEMPLATE`, or `AI GENERATED` on videos or covers.
-- If the user provides real archival photos/news clippings in `public/evidence/`, pass `imageSrc: "evidence/photo-1.jpg"` on any `evidence-board` card — it automatically renders with vintage high-contrast documentary grading inside the Polaroid frame.
+- If the user provides real archival photos/news clippings anywhere inside the topic folder (either **flat in the same folder** alongside `.md` and `vo.wav`, or inside a `media/` subfolder — **never ask the user to reorganize their input folder!**), automatically copy all `.jpg`/`.png`/`.webp` assets into `prism-clips/<slug>/remotion-project/public/evidence/` and wire them via `imageSrc: "evidence/<filename>"` into `photo-dossier`, `evidence-board`, and `PrismCasefileCover` with vintage high-contrast documentary grading.
