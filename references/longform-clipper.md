@@ -64,10 +64,14 @@ Run `smart_crop.py` on the downloaded 16:9 highlight clip:
 python "<SKILL_DIR>/scripts/smart_crop.py" "public/raw.mp4" --mode auto --out-track "src/data/cropTrack.json" --out-video "public/raw-vertical.mp4"
 ```
 
-- **Single Speaker (`face-track`)**: When `opencv-python` is installed, `smart_crop.py` tracks the speaker's face with dead-zone + EMA smoothing and outputs `cropTrack.json`. You can also animate `objectPosition` smoothly directly inside Remotion using `cropTrack.json`:
+- **Active-Speaker Tripod-Locked Tracking (`face-track` — v2.0)**: When `opencv-python` is installed, `smart_crop.py` performs:
+  1. **Shot-Boundary Detection** — instantly snaps crop on hard camera angle cuts (never slowly glides across podcast cuts).
+  2. **Multi-Angle Face Detection (Frontal + Left/Right Profile)** — tracks 3/4 profile podcast speakers looking at their co-host, not just faces staring straight into the lens.
+  3. **Static Wall-Poster Rejection** — filters out zero-motion background posters/product portraits.
+  4. **Active-Speaker Motion Energy Scoring** — scores lower-face (mouth/jaw) + upper-torso gesture energy per speaker slot so the camera locks onto **who is actually speaking**, not the biggest silent listener.
+  5. **Tripod-Locked Framing + Hysteresis (`--min-hold 2.4`, `--switch-confirm 0.85`, `--switch-style ease|cut`)** — holds rock-steady at the active speaker's median X (`0px` jitter!) and transitions cleanly with a crisp 0.35s S-curve glide (or instant cut) only when another speaker genuinely takes over.
   ```tsx
-  // Inside a leaf component wrapping <Video src={staticFile("raw.mp4")} />
-  // Interpolate centerXNorm from cropTrack.keyframes using current frame:
+  // Inside Remotion: sample centerXNorm from cropTrack.keyframes using current frame/timeSec
   style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: `${cxPct}% 50%` }}
   ```
 - **Two Speakers (`podcast-split`)**: Automatically detects 2 simultaneous speakers (or force with `--mode podcast-split`) and renders a crisp `1080x1920` top/bottom split-screen with an 8px dark divider—keeping both host and guest visible while captions sit cleanly across the lower third!
