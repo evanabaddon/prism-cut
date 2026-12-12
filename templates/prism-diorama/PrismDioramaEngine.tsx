@@ -105,7 +105,11 @@ const DioramaSceneShot: React.FC<{ scene: DioramaScenePlan }> = ({ scene }) => {
   const showOutdoorClouds =
     scene.stage === "dawn-horizon" ||
     scene.stage === "quiet-balcony" ||
-    scene.stage === "glass-office";
+    scene.stage === "glass-office" ||
+    scene.stage === "starting-track" ||
+    scene.stage === "suburban-street" ||
+    scene.stage === "river-bridge" ||
+    scene.stage === "rooftop-stars";
 
   return (
     <AbsoluteFill style={{ opacity }}>
@@ -196,7 +200,8 @@ const OpeningTitle: React.FC<{ title: string; accent: string }> = ({
   accent,
 }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const { durationInFrames, width } = useVideoConfig();
+  const s = width / 720;
 
   const op = interpolate(
     frame,
@@ -204,7 +209,7 @@ const OpeningTitle: React.FC<{ title: string; accent: string }> = ({
     [0, 1, 1, 0],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
   );
-  const ty = interpolate(frame, [0, 18], [16, 0], {
+  const ty = interpolate(frame, [0, 18], [16 * s, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.bezier(0.22, 1, 0.36, 1),
@@ -214,9 +219,9 @@ const OpeningTitle: React.FC<{ title: string; accent: string }> = ({
     <div
       style={{
         position: "absolute",
-        top: 86,
-        left: 48,
-        right: 48,
+        top: Math.round(92 * s),
+        left: Math.round(48 * s),
+        right: Math.round(48 * s),
         textAlign: "center",
         opacity: op,
         translate: `0px ${ty}px`,
@@ -226,16 +231,16 @@ const OpeningTitle: React.FC<{ title: string; accent: string }> = ({
       <div
         style={{
           display: "inline-block",
-          width: 48,
-          height: 2,
+          width: Math.round(48 * s),
+          height: Math.max(2, Math.round(2 * s)),
           background: `linear-gradient(90deg, transparent, ${accent}, transparent)`,
-          marginBottom: 14,
+          marginBottom: Math.round(14 * s),
         }}
       />
       <div
         style={{
           color: "rgba(255, 250, 242, 0.97)",
-          fontSize: 34,
+          fontSize: Math.round(32 * s),
           fontWeight: 700,
           lineHeight: 1.26,
           textShadow: "0 6px 28px rgba(0,0,0,0.95)",
@@ -253,7 +258,8 @@ const EditorialCaptions: React.FC<{
   accent: string;
 }> = ({ captions, keywords, accent }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width } = useVideoConfig();
+  const s = width / 720;
   const nowMs = (frame / fps) * 1000;
 
   const pages: StoryWord[][] = [];
@@ -275,14 +281,14 @@ const EditorialCaptions: React.FC<{
     <div
       style={{
         position: "absolute",
-        left: 42,
-        right: 42,
-        bottom: 145,
+        left: Math.round(42 * s),
+        right: Math.round(42 * s),
+        bottom: Math.round(165 * s),
         display: "flex",
         flexWrap: "wrap",
         justifyContent: "center",
         alignItems: "center",
-        gap: "10px 16px",
+        gap: `${Math.round(10 * s)}px ${Math.round(16 * s)}px`,
         opacity: pageFade,
         fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
       }}
@@ -307,9 +313,9 @@ const EditorialCaptions: React.FC<{
           <span
             key={`${clean}-${idx}`}
             style={{
-              fontSize: 40,
+              fontSize: Math.round(38 * s),
               fontWeight: isActive || isKeyword ? 800 : 600,
-              padding: "0 2px",
+              padding: `0 ${Math.round(2 * s)}px`,
               color: isActive
                 ? "#FDE68A"
                 : isKeyword && isPast
@@ -343,7 +349,7 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
   captions,
 }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const { durationInFrames, width } = useVideoConfig();
   const keywordSet = useMemo(
     () => new Set(highlightKeywords.map((k) => k.toLowerCase())),
     [highlightKeywords]
@@ -398,11 +404,11 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
         <div
           style={{
             position: "absolute",
-            top: 32,
-            right: 30,
+            top: Math.round(32 * (width / 720)),
+            right: Math.round(30 * (width / 720)),
             color: "rgba(255,255,255,0.55)",
             fontFamily: "'Segoe UI', system-ui, sans-serif",
-            fontSize: 16,
+            fontSize: Math.round(16 * (width / 720)),
             fontWeight: 600,
           }}
         >

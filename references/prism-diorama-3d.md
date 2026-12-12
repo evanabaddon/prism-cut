@@ -16,19 +16,22 @@
 
 ---
 
-## Original Aesthetic Pillars — Prism Diorama 2.0 (Zero Imitation)
+## Original Aesthetic Pillars — Prism Diorama 3.0 (10 Stages, Multi-Outfit, Anti-Repetitive)
 
-1. **Painterly Editorial Cutout Characters (`DioramaFigure`)** — Inspired by narrative indie games (*Florence / Gris*) and handcrafted lit paper-theater illustrations (**zero bean-head, zero stick-figure, zero thick cartoon black ink!**). High-DPI `CanvasTexture` illustrations with tailored layered trench coats, woven scarf folds, hair strands, subtle tinted contours, **directional crescent face/coat shading synced to the active 3D sun**, head-to-collar cast shadow, rim light, ground bounce glow, **strictly grounded feet locked at `y=0`**, hierarchical breathing/head-tilt/blink/arm articulation, plus an **invisible 3D shadow proxy (`castShadow`)** casting real soft shadows onto the floor!
-2. **Procedural Hand-Painted Canvas2D Textures (`DioramaTextures.ts`)** — Zero external texture files! Deterministic procedural wood planks, gouache plaster walls, mortar brick, mottled stone gravel, and patterned café tiles.
-3. **70–110+ Layered 3D Props Per Stage (`DioramaStages.tsx`)** — Anti empty-space design across Foreground, Midground, and Background:
-   - `rainy-window` (~85 props) — Hardwood planks, woven rug, rainy window + distant city bokeh, draped curtains, bookshelf packed with 27 colorful books, framed art, desk + banker's lamp + notebook + mug, potted plants, diagonal volumetric light shaft.
-   - `warm-cafe` (~90 props) — Patterned tiles, brick accent wall, timber ceiling rafters, espresso bar + machine + menu board, 11 catenary Edison string bulbs, round wood table + cups + chairs, 3 pendant lamps with volumetric cones, corner plants.
-   - `glass-office` (~65 props) — Curtain-wall mullions, distant lit skyscraper skyline, executive wood desk + glowing monitor + stacked binders + mug, lush plants.
-   - `quiet-balcony` (~100 props) — Tiled balcony, iron railing with 17 balusters, planters, warm lantern post, 16-building layered city skyline with 64 lit warm/cool apartment windows + rooftop antennas.
-   - `dawn-horizon` (~110 props) — Painted earthy overlook terrace, 34 tactile 3D pebbles, 24 grass tufts, 18 layered silhouette pines, multi-tiered violet-plum mountain ridges, timber bench, warm trail lantern post, drifting 3D clouds & twin golden-hour god rays!
-4. **Physically Motivated Cinema Lighting (`DioramaAtmosphere.tsx`)** — Locked sun/key `directionalLight` with real **`PCFSoftShadowMap`** (`shadow-bias = -0.0008`), **`HemisphereLight`** natural sky-to-ground bounce, **3D drifting sculpted clouds**, **`ACESFilmicToneMapping`**, and **`logarithmicDepthBuffer: true`** across 5 presets (`midnight-rain`, `amber-cafe`, `storm-indigo`, `golden-dawn`, `studio-paper`).
-5. **5 Smooth Low-Angle Cinematic Glide Rigs (`camera`)**:
-   - `wide-diorama`, `medium-hero`, `two-shot`, `over-shoulder`, `slow-orbit-rise` with continuous glide + subtle Dutch tilt.
+1. **Painterly Editorial Cutout Characters (`DioramaFigure`)** — Inspired by narrative indie games (*Florence / Gris*) and handcrafted lit paper-theater illustrations (**zero bean-head, zero stick-figure, zero thick cartoon black ink!**). High-DPI `CanvasTexture` illustrations with **5 distinct outfits** (`trench-coat`, `hoodie`, `cardigan`, `blazer`, `sweater`), **5 hair styles** (`parted`, `bob`, `wavy`, `short-crop`, `ponytail`), and **4 accessories** (`scarf`, `glasses`, `backpack`, `none`) so characters vary naturally across episodes! Includes directional crescent shading, rim light, ground bounce glow, locked grounded feet (`y=0`), hierarchical breathing/blink, and an invisible 3D shadow proxy (`castShadow`).
+2. **Procedural Hand-Painted Canvas2D Textures (`DioramaTextures.ts`)** — Zero external texture files! Deterministic wood planks, gouache plaster walls, mortar brick, mottled stone gravel, and patterned tiles.
+3. **10 Reusable Architectural Miniature Stages (70–110+ Props Each — `DioramaStages.tsx`)**:
+   - `rainy-window` · `warm-cafe` · `glass-office` · `quiet-balcony` · `dawn-horizon`
+   - `starting-track` *(staggered white START lines, 4 lanes, starting blocks, stadium floodlight beams)*
+   - `suburban-street` *(4 illuminated houses with chimneys/windows, parked car silhouette, streetlamps, sidewalk)*
+   - `night-station` *(concrete train platform, yellow safety stripe, vintage glowing clock, steel rails & canopy)*
+   - `river-bridge` *(stone pedestrian bridge, arched suspension struts, warm lamps, shimmering river reflections)*
+   - `rooftop-stars` *(concrete rooftop terrace, overhead Edison string lights, camping lantern, 42 stars)*
+4. **7 Physically Motivated Cinema Lighting Presets (`DioramaAtmosphere.tsx`)**:
+   - `midnight-rain` · `amber-cafe` · `storm-indigo` · `golden-dawn` · `studio-paper` · `twilight-rose` · `moonlit-teal`
+   - Locked sun/key `directionalLight` with real **`PCFSoftShadowMap`**, **`HemisphereLight`** bounce, **3D drifting clouds**, and **`ACESFilmicToneMapping`**.
+5. **Anti-Clone Episode Visual Diversity Rule**:
+   - **Never copy the previous video's stage sequence or cover stage!** Match each beat's metaphor directly to one of the 10 stages, vary `outfit`/`hairStyle`/`accessory` per episode, and ensure consecutive episodes use **different cover stages & lighting presets**.
 
 ---
 

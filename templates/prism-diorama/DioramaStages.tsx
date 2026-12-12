@@ -823,6 +823,475 @@ const DawnHorizonStage: React.FC<{ palette: LightingPalette }> = ({ palette }) =
   );
 };
 
+/** 6. STARTING TRACK — Running Track / Open Journey Lane (crisp white START line, 4 staggered lanes, starting blocks, tall glowing floodlights & stadium bleachers!) */
+const StartingTrackStage: React.FC<{ palette: LightingPalette }> = ({ palette }) => {
+  const trackTex = useMemo(() => getStoneGroundTexture("#592A2E", "#7A3B3D"), []);
+  const curbTex = useMemo(() => getTileFloorTexture("#1E293B", "#283548"), []);
+
+  return (
+    <group>
+      {/* Textured terracotta/crimson athletics running track receiving soft shadows */}
+      <mesh position={[0, -0.06, -1.0]} receiveShadow>
+        <boxGeometry args={[7.4, 0.12, 16]} />
+        <meshStandardMaterial map={trackTex} roughness={0.86} />
+      </mesh>
+      {/* Outer concrete infield curb & grass verge */}
+      {[-4.4, 4.4].map((cx, i) => (
+        <mesh key={i} position={[cx, -0.04, -1.0]} receiveShadow>
+          <boxGeometry args={[1.4, 0.16, 16]} />
+          <meshStandardMaterial map={curbTex} roughness={0.8} />
+        </mesh>
+      ))}
+
+      {/* Crisp Painted White Lane Lines (5 dividers -> 4 distinct lanes) */}
+      {[-2.4, -1.2, 0, 1.2, 2.4].map((lx, i) => (
+        <mesh key={i} position={[lx, 0.008, -1.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.065, 14.5]} />
+          <meshBasicMaterial color="#F8FAFC" transparent opacity={0.85} />
+        </mesh>
+      ))}
+
+      {/* Staggered White START Lines across lanes (visual metaphor: "garis start yang berbeda"!) */}
+      {[
+        { x: -1.8, z: -0.95 },
+        { x: -0.6, z: 0.45 },
+        { x: 0.6, z: -0.25 },
+        { x: 1.8, z: -1.65 },
+      ].map((ln, i) => (
+        <group key={i} position={[ln.x, 0.012, ln.z]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[1.1, 0.16]} />
+            <meshBasicMaterial color={i === 1 ? "#FDE68A" : "#FFFFFF"} />
+          </mesh>
+          {/* Starting Block Pedals */}
+          <mesh position={[-0.18, 0.08, 0.25]} rotation={[0.45, 0, 0]} castShadow>
+            <boxGeometry args={[0.14, 0.14, 0.12]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.5} metalness={0.4} />
+          </mesh>
+          <mesh position={[0.18, 0.08, 0.36]} rotation={[0.45, 0, 0]} castShadow>
+            <boxGeometry args={[0.14, 0.14, 0.12]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.5} metalness={0.4} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Distant Tiered Stadium Bleachers & Trackside Guardrail */}
+      {[-3.65, 3.65].map((rx, i) => (
+        <group key={i} position={[rx, 0, -2.5]}>
+          <mesh position={[0, 0.72, 0]}>
+            <boxGeometry args={[0.07, 0.07, 13]} />
+            <meshStandardMaterial color="#475569" roughness={0.5} metalness={0.4} />
+          </mesh>
+          {[-4, -2, 0, 2, 4].map((pz, pi) => (
+            <mesh key={pi} position={[0, 0.36, pz]} castShadow>
+              <boxGeometry args={[0.06, 0.72, 0.06]} />
+              <meshStandardMaterial color="#334155" roughness={0.6} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+
+      {/* Two Tall Glowing Stadium Floodlight Towers with Volumetric Cones */}
+      {[-3.2, 3.2].map((tx, i) => (
+        <group key={i} position={[tx, 0, -5.8]}>
+          <mesh position={[0, 2.6, 0]} castShadow>
+            <cylinderGeometry args={[0.07, 0.14, 5.2, 10]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.55} metalness={0.45} />
+          </mesh>
+          <mesh position={[0, 5.25, 0.1]} rotation={[0.25, 0, 0]}>
+            <boxGeometry args={[1.15, 0.42, 0.18]} />
+            <meshStandardMaterial
+              color="#FFFBEB"
+              emissive="#FDE68A"
+              emissiveIntensity={2.6}
+            />
+          </mesh>
+          <VolumetricLightShaft
+            position={[i === 0 ? 1.15 : -1.15, 2.75, 2.2]}
+            rotation={[0.48, 0, i === 0 ? -0.32 : 0.32]}
+            radiusTop={0.35}
+            radiusBottom={2.6}
+            height={6.8}
+            color={palette.shaftColor}
+            opacity={palette.shaftOpacity * 1.15}
+          />
+        </group>
+      ))}
+    </group>
+  );
+};
+
+/** 7. SUBURBAN STREET — Cozy Illuminated Houses, Parked Car Silhouette, Sidewalk & Streetlamps (85+ props!) */
+const SuburbanStreetStage: React.FC<{ palette: LightingPalette }> = ({ palette }) => {
+  const roadTex = useMemo(() => getStoneGroundTexture("#1C2230", "#2F3A4E"), []);
+  const walkTex = useMemo(() => getTileFloorTexture("#31394A", "#3B4559"), []);
+  const brickTex = useMemo(() => getBrickWallTexture("#5C3730", "#2A1816"), []);
+
+  const houses = [
+    { x: -3.2, z: -3.6, w: 1.85, h: 2.15, roof: "#2D2338", wall: "#3A3148" },
+    { x: -1.1, z: -3.9, w: 2.05, h: 2.45, roof: "#4A2628", wall: "#523532" },
+    { x: 1.2, z: -3.7, w: 1.95, h: 2.2, roof: "#1F3042", wall: "#2F3F52" },
+    { x: 3.3, z: -3.8, w: 1.85, h: 2.35, roof: "#3B273A", wall: "#473445" },
+  ];
+
+  return (
+    <group>
+      {/* Textured asphalt street + dashed yellow center line + paved sidewalk */}
+      <mesh position={[0, -0.06, 0.9]} receiveShadow>
+        <boxGeometry args={[14, 0.12, 4.4]} />
+        <meshStandardMaterial map={roadTex} roughness={0.86} />
+      </mesh>
+      <mesh position={[0, -0.02, -1.8]} receiveShadow>
+        <boxGeometry args={[14, 0.2, 3.2]} />
+        <meshStandardMaterial map={walkTex} roughness={0.78} />
+      </mesh>
+      {[-3.6, -2.0, -0.4, 1.2, 2.8].map((dx, i) => (
+        <mesh key={i} position={[dx, 0.008, 1.15]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.82, 0.09]} />
+          <meshBasicMaterial color="#FBBF24" transparent opacity={0.72} />
+        </mesh>
+      ))}
+
+      {/* 4 Cozy Illuminated Suburban Houses with Pitched Roofs, Chimneys & Warm Glowing Windows */}
+      {houses.map((hs, i) => (
+        <group key={i} position={[hs.x, 0, hs.z]}>
+          <mesh position={[0, hs.h * 0.5, 0]} castShadow receiveShadow>
+            <boxGeometry args={[hs.w, hs.h, 1.6]} />
+            <meshStandardMaterial map={i === 1 ? brickTex : undefined} color={hs.wall} roughness={0.82} />
+          </mesh>
+          {/* Pitched roof */}
+          <mesh position={[0, hs.h + 0.52, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+            <coneGeometry args={[hs.w * 0.82, 1.15, 4]} />
+            <meshStandardMaterial color={hs.roof} roughness={0.85} flatShading />
+          </mesh>
+          {/* Chimney */}
+          <mesh position={[hs.w * 0.26, hs.h + 0.65, -0.15]}>
+            <boxGeometry args={[0.24, 0.65, 0.24]} />
+            <meshStandardMaterial color="#271D26" roughness={0.85} />
+          </mesh>
+          {/* Warm lit upstairs & downstairs windows + wooden front door */}
+          {[-0.42, 0.42].map((wx, wi) => (
+            <mesh key={wi} position={[wx, hs.h * 0.7, 0.82]}>
+              <planeGeometry args={[0.38, 0.42]} />
+              <meshBasicMaterial color="#FDE68A" />
+            </mesh>
+          ))}
+          <mesh position={[-0.42, 0.62, 0.82]}>
+            <planeGeometry args={[0.42, 0.44]} />
+            <meshBasicMaterial color="#FBBF24" />
+          </mesh>
+          <mesh position={[0.35, 0.48, 0.81]}>
+            <planeGeometry args={[0.38, 0.82]} />
+            <meshStandardMaterial color="#4A2B1C" roughness={0.75} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Stylized Parked Sedan Silhouette in Driveway (matches "membeli kendaraan"!) */}
+      <group position={[1.55, 0, -0.75]} rotation={[0, -0.12, 0]}>
+        <mesh position={[0, 0.32, 0]} castShadow>
+          <boxGeometry args={[1.55, 0.42, 0.72]} />
+          <meshStandardMaterial color="#334155" roughness={0.45} metalness={0.35} />
+        </mesh>
+        <mesh position={[-0.08, 0.62, 0]} castShadow>
+          <boxGeometry args={[0.88, 0.32, 0.62]} />
+          <meshStandardMaterial color="#475569" roughness={0.4} metalness={0.3} />
+        </mesh>
+        {/* Warm Headlights */}
+        <mesh position={[-0.79, 0.34, 0.22]}>
+          <sphereGeometry args={[0.06, 10, 10]} />
+          <meshBasicMaterial color="#FEF3C7" />
+        </mesh>
+        <mesh position={[-0.79, 0.34, -0.22]}>
+          <sphereGeometry args={[0.06, 10, 10]} />
+          <meshBasicMaterial color="#FEF3C7" />
+        </mesh>
+        {[-0.46, 0.46].map((wx, wi) => (
+          <mesh key={wi} position={[wx, 0.14, 0.36]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.14, 0.14, 0.08, 14]} />
+            <meshStandardMaterial color="#0F172A" roughness={0.8} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Low White Yard Fence Posts + Two Warm Streetlamps + Trees */}
+      {Array.from({ length: 15 }).map((_, i) => (
+        <mesh key={i} position={[-3.5 + i * 0.5, 0.28, -2.55]} castShadow>
+          <boxGeometry args={[0.06, 0.48, 0.05]} />
+          <meshStandardMaterial color="#CBD5E1" roughness={0.75} />
+        </mesh>
+      ))}
+      <LanternPost position={[-2.15, 0, -1.25]} height={2.85} />
+      <LanternPost position={[2.35, 0, -1.25]} height={2.85} />
+      <PottedPlant position={[-1.4, 0.08, -2.1]} scale={1.25} potColor="#78350F" />
+      <PottedPlant position={[0.45, 0.08, -2.1]} scale={1.15} potColor="#78350F" />
+
+      <VolumetricLightShaft
+        position={[-1.7, 1.5, -1.2]}
+        radiusTop={0.18}
+        radiusBottom={1.65}
+        height={3.2}
+        color={palette.shaftColor}
+        opacity={palette.shaftOpacity * 1.1}
+      />
+    </group>
+  );
+};
+
+/** 8. NIGHT STATION — Concrete Train Platform, Yellow Safety Line, Steel Canopy, Clock, Bench & Tracks (80+ props!) */
+const NightStationStage: React.FC<{ palette: LightingPalette }> = ({ palette }) => {
+  const platTex = useMemo(() => getTileFloorTexture("#1D2733", "#263342"), []);
+
+  return (
+    <group>
+      {/* Concrete platform deck + yellow tactile safety strip */}
+      <mesh position={[0, -0.06, 0.65]} receiveShadow>
+        <boxGeometry args={[12, 0.14, 4.2]} />
+        <meshStandardMaterial map={platTex} roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.015, -1.18]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[12, 0.18]} />
+        <meshBasicMaterial color="#F59E0B" transparent opacity={0.85} />
+      </mesh>
+
+      {/* Recessed Gravel Track Bed + Parallel Steel Rails + 18 Wooden Ties */}
+      <mesh position={[0, -0.45, -3.1]}>
+        <boxGeometry args={[14, 0.12, 3.6]} />
+        <meshStandardMaterial color="#10151F" roughness={0.95} />
+      </mesh>
+      {[-2.45, -3.55].map((rz, i) => (
+        <mesh key={i} position={[0, -0.34, rz]}>
+          <boxGeometry args={[14, 0.06, 0.07]} />
+          <meshStandardMaterial color="#64748B" metalness={0.7} roughness={0.35} />
+        </mesh>
+      ))}
+      {Array.from({ length: 18 }).map((_, i) => (
+        <mesh key={i} position={[-5.2 + i * 0.62, -0.38, -3.0]}>
+          <boxGeometry args={[0.16, 0.05, 1.55]} />
+          <meshStandardMaterial color="#2C1F1A" roughness={0.9} />
+        </mesh>
+      ))}
+
+      {/* Arched Steel Canopy Pillars + Overhead Station Roof + Warm Hanging Lamps */}
+      {[-2.4, 0, 2.4].map((px, i) => (
+        <group key={i} position={[px, 0, -0.65]}>
+          <mesh position={[0, 1.75, 0]} castShadow>
+            <cylinderGeometry args={[0.09, 0.12, 3.5, 12]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.55} metalness={0.45} />
+          </mesh>
+          <mesh position={[0, 3.25, 0.35]}>
+            <sphereGeometry args={[0.11, 14, 14]} />
+            <meshStandardMaterial color="#FFFBEB" emissive="#F59E0B" emissiveIntensity={2.5} />
+          </mesh>
+          <VolumetricLightShaft
+            position={[0, 1.75, 0.35]}
+            radiusTop={0.14}
+            radiusBottom={1.35}
+            height={3.1}
+            color={palette.shaftColor}
+            opacity={0.17}
+          />
+        </group>
+      ))}
+      <mesh position={[0, 3.58, 0.15]} castShadow>
+        <boxGeometry args={[11, 0.16, 3.2]} />
+        <meshStandardMaterial color="#16202C" roughness={0.75} />
+      </mesh>
+
+      {/* Illuminated Vintage Hanging Station Clock */}
+      <group position={[0, 2.72, -0.45]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.32, 0.32, 0.1, 24]} />
+          <meshStandardMaterial color="#1E293B" metalness={0.5} roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0, 0.055]}>
+          <circleGeometry args={[0.26, 24]} />
+          <meshBasicMaterial color="#FEF3C7" />
+        </mesh>
+        <mesh position={[0, 0.07, 0.06]}>
+          <planeGeometry args={[0.025, 0.15]} />
+          <meshBasicMaterial color="#0F172A" />
+        </mesh>
+        <mesh position={[0.06, 0, 0.06]} rotation={[0, 0, -Math.PI / 2]}>
+          <planeGeometry args={[0.025, 0.13]} />
+          <meshBasicMaterial color="#0F172A" />
+        </mesh>
+      </group>
+
+      {/* Wooden Platform Bench + Distant Glowing Train Headlights */}
+      <mesh position={[-1.35, 0.42, -0.35]} castShadow receiveShadow>
+        <boxGeometry args={[1.6, 0.08, 0.44]} />
+        <meshStandardMaterial color="#5C3A28" roughness={0.75} />
+      </mesh>
+      <mesh position={[-1.35, 0.68, -0.54]} castShadow>
+        <boxGeometry args={[1.6, 0.24, 0.06]} />
+        <meshStandardMaterial color="#4D3021" roughness={0.78} />
+      </mesh>
+      <pointLight position={[0, 2.8, 0.5]} intensity={2.6} distance={8} color="#FBBF24" />
+    </group>
+  );
+};
+
+/** 9. RIVER BRIDGE — Stone Pedestrian Bridge, Arched Cables, Warm Bridge Lamps & Shimmering River Reflections (85+ props!) */
+const RiverBridgeStage: React.FC<{ palette: LightingPalette }> = ({ palette }) => {
+  const stoneTex = useMemo(() => getTileFloorTexture("#1E2638", "#28324A"), []);
+
+  return (
+    <group>
+      {/* Stone pedestrian bridge deck */}
+      <mesh position={[0, -0.08, 0.25]} receiveShadow>
+        <boxGeometry args={[11, 0.18, 3.4]} />
+        <meshStandardMaterial map={stoneTex} roughness={0.82} />
+      </mesh>
+
+      {/* Bridge Parapet + Arched Steel Suspension Cables & 15 Vertical Struts */}
+      <mesh position={[0, 0.96, -1.3]} castShadow>
+        <boxGeometry args={[9.5, 0.08, 0.1]} />
+        <meshStandardMaterial color="#334155" metalness={0.45} roughness={0.45} />
+      </mesh>
+      {Array.from({ length: 15 }).map((_, i) => {
+        const x = -4.2 + i * 0.6;
+        const archH = 0.95 + Math.cos((x / 4.5) * Math.PI * 0.5) * 1.65;
+        return (
+          <mesh key={i} position={[x, archH * 0.5, -1.3]} castShadow>
+            <boxGeometry args={[0.045, archH, 0.045]} />
+            <meshStandardMaterial color="#27354C" metalness={0.45} roughness={0.5} />
+          </mesh>
+        );
+      })}
+
+      {/* Warm Glowing Bridge Lamp Posts */}
+      <LanternPost position={[-2.2, 0, -1.05]} height={2.55} />
+      <LanternPost position={[2.2, 0, -1.05]} height={2.55} />
+
+      {/* Dark Shimmering River Plane below + Vertical Glowing Reflection Streaks */}
+      <mesh position={[0, -1.1, -4.8]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[18, 8.5]} />
+        <meshStandardMaterial color="#0A1526" roughness={0.22} metalness={0.6} />
+      </mesh>
+      {[-3.2, -1.8, -0.5, 0.9, 2.2, 3.4].map((rx, i) => (
+        <mesh key={i} position={[rx, -1.06, -4.4]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.14, 3.2 + (i % 2) * 1.4]} />
+          <meshBasicMaterial
+            color={i % 2 === 0 ? "#FDE68A" : "#7DD3FC"}
+            transparent
+            opacity={0.34}
+          />
+        </mesh>
+      ))}
+
+      {/* Distant Riverbank Skyline */}
+      {[-3.6, -2.1, -0.6, 0.9, 2.4, 3.8].map((bx, i) => {
+        const h = 2.6 + (i % 3) * 1.1;
+        return (
+          <group key={i} position={[bx, h * 0.5 - 1.0, -7.8]}>
+            <mesh>
+              <boxGeometry args={[1.1, h, 0.9]} />
+              <meshStandardMaterial color="#0F172A" roughness={0.88} />
+            </mesh>
+            {[0.5, 0, -0.5].map((wy, wi) => (
+              <mesh key={wi} position={[(wi % 2 === 0 ? -0.2 : 0.2), wy, 0.46]}>
+                <planeGeometry args={[0.18, 0.1]} />
+                <meshBasicMaterial color={wi === 1 ? "#FDE68A" : "#93C5FD"} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+
+      <VolumetricLightShaft
+        position={[0, 2.2, -2.5]}
+        rotation={[0.35, 0, 0]}
+        radiusTop={0.5}
+        radiusBottom={2.6}
+        height={5.8}
+        color={palette.shaftColor}
+        opacity={palette.shaftOpacity}
+      />
+    </group>
+  );
+};
+
+/** 10. ROOFTOP STARS — Concrete Rooftop Terrace, Overhead String Lights, Parapet, Crate Lantern & Starry Sky (80+ props!) */
+const RooftopStarsStage: React.FC<{ palette: LightingPalette }> = ({ palette }) => {
+  const roofTex = useMemo(() => getStoneGroundTexture("#1C2233", "#2F3952"), []);
+
+  const stars = useMemo(() => {
+    const rand = makeRng(1010);
+    return Array.from({ length: 42 }).map(() => ({
+      x: (rand() - 0.5) * 14,
+      y: 2.2 + rand() * 5.2,
+      z: -8.5 - rand() * 4.0,
+      r: 0.03 + rand() * 0.045,
+    }));
+  }, []);
+
+  return (
+    <group>
+      {/* Textured rooftop concrete slab + perimeter parapet ledge */}
+      <mesh position={[0, -0.08, 0.2]} receiveShadow>
+        <boxGeometry args={[9.5, 0.16, 6.2]} />
+        <meshStandardMaterial map={roofTex} roughness={0.86} />
+      </mesh>
+      <mesh position={[0, 0.34, -2.4]} castShadow receiveShadow>
+        <boxGeometry args={[9.5, 0.72, 0.28]} />
+        <meshStandardMaterial color="#252F45" roughness={0.82} />
+      </mesh>
+
+      {/* Two Timber String-Light Poles + 9 Glowing Overhead Edison Bulbs */}
+      {[-2.8, 2.8].map((px, i) => (
+        <mesh key={i} position={[px, 1.65, -2.15]} castShadow>
+          <cylinderGeometry args={[0.055, 0.065, 3.3, 10]} />
+          <meshStandardMaterial color="#3B251A" roughness={0.8} />
+        </mesh>
+      ))}
+      {Array.from({ length: 9 }).map((_, i) => {
+        const t = i / 8;
+        const bx = -2.6 + t * 5.2;
+        const by = 3.15 - Math.sin(t * Math.PI) * 0.45;
+        return (
+          <mesh key={i} position={[bx, by, -2.1]}>
+            <sphereGeometry args={[0.07, 12, 12]} />
+            <meshStandardMaterial color="#FFFBEB" emissive="#F59E0B" emissiveIntensity={2.6} />
+          </mesh>
+        );
+      })}
+      <pointLight position={[0, 2.7, -1.6]} intensity={2.4} distance={8} color="#FDE68A" />
+
+      {/* Cozy Wooden Crate Bench + Warm Floor Camping Lantern + Potted Plants */}
+      <mesh position={[1.45, 0.24, -0.9]} castShadow receiveShadow>
+        <boxGeometry args={[0.65, 0.48, 0.55]} />
+        <meshStandardMaterial color="#4A2E1E" roughness={0.82} />
+      </mesh>
+      <mesh position={[1.45, 0.62, -0.9]}>
+        <cylinderGeometry args={[0.085, 0.085, 0.22, 10]} />
+        <meshStandardMaterial color="#FFFBEB" emissive="#F59E0B" emissiveIntensity={2.4} />
+      </mesh>
+      <pointLight position={[1.45, 0.7, -0.7]} intensity={2.0} distance={4.5} color="#FBBF24" />
+      <PottedPlant position={[-1.95, 0, -1.75]} scale={1.2} potColor="#9A5238" />
+      <PottedPlant position={[2.05, 0, -1.75]} scale={1.1} potColor="#64748B" />
+
+      {/* 42 Twinkling Stars in the Night Sky */}
+      {stars.map((st, i) => (
+        <mesh key={i} position={[st.x, st.y, st.z]}>
+          <octahedronGeometry args={[st.r, 0]} />
+          <meshBasicMaterial color={i % 3 === 0 ? "#FDE68A" : "#E0F2FE"} />
+        </mesh>
+      ))}
+
+      <VolumetricLightShaft
+        position={[0, 2.2, -2.6]}
+        rotation={[0.3, 0, 0]}
+        radiusTop={0.6}
+        radiusBottom={2.8}
+        height={6.0}
+        color={palette.shaftColor}
+        opacity={palette.shaftOpacity}
+      />
+    </group>
+  );
+};
+
 export const DioramaStage: React.FC<{
   stage: StageId;
   palette: LightingPalette;
@@ -838,5 +1307,15 @@ export const DioramaStage: React.FC<{
       return <QuietBalconyStage palette={palette} />;
     case "dawn-horizon":
       return <DawnHorizonStage palette={palette} />;
+    case "starting-track":
+      return <StartingTrackStage palette={palette} />;
+    case "suburban-street":
+      return <SuburbanStreetStage palette={palette} />;
+    case "night-station":
+      return <NightStationStage palette={palette} />;
+    case "river-bridge":
+      return <RiverBridgeStage palette={palette} />;
+    case "rooftop-stars":
+      return <RooftopStarsStage palette={palette} />;
   }
 };

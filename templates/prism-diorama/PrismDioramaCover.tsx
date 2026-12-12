@@ -32,10 +32,17 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
   characters,
 }) => {
   const { width, height } = useVideoConfig();
+  const s = width / 720;
   const palette = LIGHTING_PRESETS[lighting];
 
   const showOutdoorClouds =
-    stage === "dawn-horizon" || stage === "quiet-balcony" || stage === "glass-office";
+    stage === "dawn-horizon" ||
+    stage === "quiet-balcony" ||
+    stage === "glass-office" ||
+    stage === "starting-track" ||
+    stage === "suburban-street" ||
+    stage === "river-bridge" ||
+    stage === "rooftop-stars";
 
   return (
     <AbsoluteFill style={{ backgroundColor: palette.skyTop }}>
@@ -98,22 +105,22 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
         }}
       />
 
-      {/* Clean Editorial Lower-Third Typography — Zero AI Meta-Labels */}
+      {/* Clean Editorial Lower-Third Typography — Responsive at 720p & 1080p, Zero AI Meta-Labels */}
       <div
         style={{
           position: "absolute",
-          bottom: 132,
-          left: 46,
-          right: 46,
+          bottom: Math.round(128 * s),
+          left: Math.round(46 * s),
+          right: Math.round(46 * s),
           display: "flex",
           flexDirection: "column",
-          gap: 16,
+          gap: Math.round(16 * s),
         }}
       >
         <div
           style={{
-            width: 58,
-            height: 3,
+            width: Math.round(58 * s),
+            height: Math.max(3, Math.round(3 * s)),
             background: "linear-gradient(90deg, #F59E0B, #FDE68A)",
             borderRadius: 999,
           }}
@@ -122,7 +129,7 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
           style={{
             color: "#FFFFFF",
             fontFamily: "'Georgia', 'Times New Roman', serif",
-            fontSize: 54,
+            fontSize: Math.round(52 * s),
             fontWeight: 700,
             lineHeight: 1.14,
             textShadow: "0 8px 32px rgba(0,0,0,0.95)",
@@ -135,7 +142,7 @@ export const PrismDioramaCover: React.FC<DioramaCoverProps> = ({
           style={{
             color: "rgba(255,255,255,0.82)",
             fontFamily: "'Segoe UI', system-ui, sans-serif",
-            fontSize: 22,
+            fontSize: Math.round(22 * s),
             fontWeight: 500,
             lineHeight: 1.4,
           }}

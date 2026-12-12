@@ -3,14 +3,21 @@ export type StageId =
   | "warm-cafe"
   | "glass-office"
   | "quiet-balcony"
-  | "dawn-horizon";
+  | "dawn-horizon"
+  | "starting-track"
+  | "suburban-street"
+  | "night-station"
+  | "river-bridge"
+  | "rooftop-stars";
 
 export type LightingPresetId =
   | "midnight-rain"
   | "amber-cafe"
   | "storm-indigo"
   | "golden-dawn"
-  | "studio-paper";
+  | "studio-paper"
+  | "twilight-rose"
+  | "moonlit-teal";
 
 export type CameraRigId =
   | "wide-diorama"
@@ -29,6 +36,12 @@ export type FigurePoseId =
 
 export type FigureMoodId = "calm" | "masked-smile" | "weary" | "hopeful";
 
+export type HairStyleId = "parted" | "bob" | "wavy" | "short-crop" | "ponytail";
+
+export type OutfitId = "trench-coat" | "hoodie" | "cardigan" | "blazer" | "sweater";
+
+export type AccessoryId = "none" | "scarf" | "glasses" | "backpack";
+
 export interface DioramaCharacterSpec {
   id: string;
   role: "hero" | "companion" | "crowd";
@@ -38,6 +51,10 @@ export interface DioramaCharacterSpec {
   facingY?: number; // radians
   coatColor: string;
   scarfColor?: string;
+  hairColor?: string;
+  hairStyle?: HairStyleId;
+  outfit?: OutfitId;
+  accessory?: AccessoryId;
   pose: FigurePoseId;
   mood: FigureMoodId;
   scale?: number;
