@@ -1,31 +1,46 @@
 ---
 name: prism-cut
 description: >-
-  Hybrid video editing workflow, long-form viral podcast clipper, and
-  multi-theme white-label 2D/3D motion design pack built on Remotion 4,
-  Three.js, and FFmpeg. Use when the user asks to turn a YouTube URL, podcast,
-  or long 16:9 video into viral 9:16 Shorts/Reels/TikTok clips (highlight
-  scoring, yt-dlp section fetch, smart face-track crop or 2-speaker podcast
-  split, cover thumbnail & publish kit), configure reusable channel/client
-  Brand Kits (logo, @handle watermark, source credit badge, custom palette,
-  CTA), add 3D Three.js/CSS 3D podcast inserts (3D tilted glass stat cards,
-  3D bar charts, 3D phone mockups, 3D brand logo stings), OR edit talking-head/
-  short-form videos (9:16, 4:5, 1:1, 16:9) with -14 LUFS voice cleanup,
-  silence & filler-word auto-cut, dynamic/bilingual captions, Text Behind
-  Subject, animated stat counters, chapter bars, CTA end-cards, split-screen
-  B-roll, offline SFX, and custom color themes/templates.
+  Hybrid video editing workflow, long-form viral podcast clipper, faceless
+  script-to-video studio, and multi-theme white-label 2D/3D motion design pack
+  built on Remotion 4, Three.js, Edge Neural TTS, and FFmpeg. Use when the
+  user asks to turn a text/tagged script into a faceless motivational or
+  storytelling Short/Reel (neural TTS voiceover, word-synced captions, AI
+  cinematic stills with Ken Burns motion, ambient pad BGM), turn a YouTube
+  URL/podcast into viral 9:16 clips (highlight scoring, yt-dlp section fetch,
+  smart face-track crop or 2-speaker podcast split, cover thumbnail & publish
+  kit), configure reusable Brand Kits, add 3D Three.js/Hybrid3DStage inserts,
+  OR edit talking-head videos (9:16, 4:5, 1:1, 16:9) with -14 LUFS voice
+  cleanup, silence & filler-word auto-cut, dynamic/bilingual captions, Text
+  Behind Subject, offline SFX, and custom color themes/templates.
 ---
 
-# Prism Cut — Multi-Theme Video Editor & Viral Clipper Skill
+# Prism Cut — Multi-Theme Video Editor, Viral Clipper & Faceless Studio Skill
 
-End-to-end agentic video editing skill supporting **two seamless workflows**:
+End-to-end agentic video production skill supporting **three seamless workflows**:
 
-- **Workflow A — Direct Short-Form Polish**: You already have a raw talking-head clip -> clean audio to `-14 LUFS`, auto-cut silence & fillers, add dynamic/bilingual captions, motion graphics, offline SFX, preview & export.
+- **Workflow A — Direct Short-Form Polish**: You already have a raw talking-head clip -> clean audio to `-14 LUFS`, auto-cut silence & fillers, add dynamic/bilingual captions, 2D/3D motion graphics, offline SFX, preview & export.
 - **Workflow B — Long-Form / Podcast Viral Clipper** *(OpusClip-style, local-first, zero Redis/API keys)*: Paste a YouTube/podcast URL or long 16:9 file -> fetch subtitles fast -> AI Viral Highlight Scoring (`0–100`) -> download ONLY the winning highlight section -> smart `16:9 -> 9:16` face-tracking or 2-speaker split -> polish with Workflow A -> render `PrismCover` thumbnail + `publish-kit.md`.
+- **Workflow C — Faceless Script-to-Video (Motivational / Storytelling / Explainer)**: Paste a plain or emotionally tagged script (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) -> generate natural neural voiceover (`-14 LUFS`) + exact word-level storyboard + optional ambient pad BGM via `scripts/generate_tts.py` -> pair each beat with cohesive 9:16 cinematic stills (Ken Burns + crossfades) or kinetic typography -> render polished MP4, cover still, `.srt`, and `publish-kit.md`.
 
 > Always pair this skill with the installed Remotion skills (`remotion-best-practices`,
 > `remotion-create`, `remotion-captions`, `remotion-markup`, `remotion-interactivity`,
 > `remotion-studio`, `remotion-render`) instead of duplicating Remotion fundamentals.
+
+---
+
+## Workflow C: Faceless Script-to-Video *(Run if input is a text/tagged script with no raw footage)*
+
+Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md) in full:
+
+1. **Generate Neural Voiceover, Storyboard & Ambient Pad** *(free `edge-tts`, zero API keys)*:
+   ```bash
+   python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --voice id-ID-ArdiNeural --rate -6 --pitch -2 --fps 30 --generate-ambient-bgm --out-dir "public/audio"
+   ```
+   - Automatically strips `[tag]` markers from speech & captions (never display `[intrigue]`/`[twist]` on screen!) while using them for dramatic pause timing & Ken Burns motion direction.
+2. **Prepare Visuals**: Generate 1 cohesive moody 9:16 still per beat (`public/scenes/scene-01.jpg`..`scene-0N.jpg`), use local B-roll, or use pure atmospheric kinetic editorial typography.
+3. **Compose in Remotion 4**: Animate each scene with smooth Ken Burns zoom/pan + `0.5s` crossfade + subtle atmospheric dust motes + clean editorial captions synced to `storyboard.json` + soft ambient BGM (`volume={0.14}`–`0.18`) + minimal tasteful SFX only on key turns (`[twist]`/`[punchline]`).
+4. **Export & Organize**: Render MP4 + clean `PrismCover` thumbnail + `.srt` + `publish-kit.md` into `prism-clips/<content-slug>/ready-to-upload/` following the Human-Craft Editorial Guardrails below.
 
 ---
 

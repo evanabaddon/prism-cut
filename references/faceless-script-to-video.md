@@ -1,0 +1,80 @@
+# Prism Cut — Workflow C: Faceless Script-to-Video (Motivational / Storytelling / Explainer)
+
+Turn a written or emotionally tagged script directly into a cinematic **9:16
+TikTok / Reels / YouTube Shorts** video **without a camera or raw talking-head
+footage**—complete with neural voiceover (`-14 LUFS`), exact word-level synced
+captions, moody AI cinematic scenes (or kinetic typography), Ken Burns camera
+motion, soft ambient pad BGM, and subtle SFX.
+
+---
+
+## 1. Tagged Script Format
+
+Write or paste scenes grouped by emotional beat tags (`[intrigue]`, `[relate]`,
+`[illusion]`, `[twist]`, `[reality]`, `[punchline]`, `[cta]`, etc.):
+
+```text
+[intrigue]
+Hati-hati dengan kalimat, "Aku nggak apa-apa."
+
+[relate]
+Karena ada orang yang tetap tertawa saat bersama teman-temannya...
+
+[twist]
+Padahal bisa jadi... mereka hanya tidak tahu harus bercerita kepada siapa.
+
+[punchline]
+Jadi, sesekali tanyakan kabar seseorang dengan sungguh-sungguh.
+```
+
+> **Human-Craft Guardrail:** Beat tags (`[intrigue]`, `[twist]`, `[punchline]`)
+> are **director cues only**—they control pause timing, camera movement, and
+> mood transitions. **NEVER speak them in TTS and NEVER print them on screen!**
+
+---
+
+## 2. Generate Neural Voiceover, Storyboard & Ambient Pad (`scripts/generate_tts.py`)
+
+Requires `pip install -U edge-tts` (free, zero API keys, natural neural voices):
+
+| Language / Vibe | Recommended `edge-tts` Voice | Suggested `--rate` / `--pitch` |
+| :--- | :--- | :--- |
+| Indonesian Male (Warm / Deep Motivation) | `id-ID-ArdiNeural` | `--rate -6 --pitch -2` |
+| Indonesian Female (Soft / Empathetic) | `id-ID-GadisNeural` | `--rate -5 --pitch 0` |
+| English Male (Cinematic Storytelling) | `en-US-AndrewNeural` | `--rate -6 --pitch -2` |
+| English Female (Calm Editorial) | `en-US-AvaNeural` | `--rate -4 --pitch 0` |
+
+Run:
+```bash
+python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" \
+  --voice id-ID-ArdiNeural --rate -6 --pitch -2 --fps 30 \
+  --generate-ambient-bgm --out-dir "public/audio"
+```
+
+Outputs:
+- `public/audio/narration.wav` (`-14 LUFS`, gentle warm vocal compression)
+- `public/audio/ambient-pad.wav` (soft copyright-free Am→F→C→G atmospheric pad)
+- `public/audio/storyboard.json` (scene frame boundaries + exact word-level `Caption[]`)
+- `public/audio/subtitles.srt` (clean ready-to-upload `.srt`)
+
+---
+
+## 3. Choose a Visual Mode
+
+1. **`cinematic-stills` *(Recommended for Motivation & Storytelling)***:
+   - Generate 1 cohesive 9:16 moody still per beat (`public/scenes/scene-01.jpg` ... `scene-0N.jpg`) with consistent color palette & film look (no text inside generated images!).
+   - Animate every scene with slow Ken Burns motion (`scale 1.0 -> 1.09` or smooth horizontal drift), `0.5s` crossfade overlap, subtle dark cinematic vignette, and gentle floating light dust particles.
+2. **`kinetic-editorial` *(Fastest — Zero Image Generation)***:
+   - Deep dark studio gradient (`theme.surface` + radial `theme.glow`) + drifting ambient light bokeh + bold editorial sentence-case kinetic typography centered in the middle third.
+3. **`local-broll`**:
+   - Drop user-owned vertical/horizontal B-roll MP4 clips into `public/scenes/` and sync each clip to a storyboard beat.
+
+---
+
+## 4. Composition & Audio Mix Guidelines
+
+- **Narration (`narration.wav`)**: `volume={1.0}` (already normalized to `-14 LUFS`).
+- **Ambient Pad (`ambient-pad.wav`)**: `volume={0.14}` to `0.18` (gentle emotional bed that never competes with the narrator's voice).
+- **Subtle Beat SFX**: Place soft `whoosh.wav` (`volume={0.14}`) ONLY on the major emotional turn (e.g. `[twist]`) and soft `ding.wav` (`volume={0.12}`) on `[punchline]`—do NOT spam cartoon pops on emotional/reflective stories!
+- **Captions**: Editorial clean style (`fontWeight: 700/800`, crisp high-contrast white with soft warm glow on the active word, placed cleanly in the lower-middle safe zone `bottom: 360px` on 1080×1920 or `bottom: 240px` on 720×1280).
+- **White-Label Branding**: Keep at most ONE subtle `@handle` watermark (if Brand Kit is configured) and clean closing stillness on the final line.

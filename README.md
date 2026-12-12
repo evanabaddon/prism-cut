@@ -8,11 +8,12 @@
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-Auto--Cut%20%26%20--14%20LUFS-007808.svg)](https://ffmpeg.org)
 [![Multi-Agent Skill](https://img.shields.io/badge/Agents-Antigravity%20%7C%20Claude%20Code%20%7C%20Cursor%20%7C%20Codex-7C3AED.svg)](#installation)
 
-**Multi-theme hybrid video editing skill & local-first viral podcast clipper** for AI coding agents built on **Remotion 4** and **FFmpeg**.
+**Multi-theme hybrid video editor, local-first viral podcast clipper, and faceless script-to-video studio** for AI coding agents built on **Remotion 4**, **Three.js**, **Edge Neural TTS**, and **FFmpeg**.
 
-Two end-to-end workflows in one lightweight skill:
-1. **Direct Short-Form Editor**: Turn raw talking-head footage into polished **9:16, 4:5, 1:1, or 16:9** edits with **`-14 LUFS` voice cleanup**, **adaptive silence & filler-word cutting**, **dynamic/bilingual captions**, **Text Behind Subject**, **animated stat counters**, **chapter bars**, **CTA end-cards**, **split-screen B-roll**, and **offline SFX**.
-2. **Long-Form / Podcast Viral Clipper** *(OpusClip-style, zero Redis/servers/extra API keys)*: Paste a **YouTube/podcast URL** or 16:9 long video -> fast subtitle fetch -> **AI Viral Highlight Scoring (`0–100`)** -> bandwidth-saving section-only HD download -> **smart `16:9 → 9:16` face-track crop or 2-speaker podcast split** -> full Remotion 4 motion-graphics polish -> **auto cover thumbnail (`remotion still`) + publish kit**!
+Three end-to-end workflows in one lightweight skill:
+1. **Direct Short-Form Editor**: Turn raw talking-head footage into polished **9:16, 4:5, 1:1, or 16:9** edits with **`-14 LUFS` voice cleanup**, **adaptive silence & filler-word cutting**, **dynamic/bilingual captions**, **Text Behind Subject**, **3D `Hybrid3DStage` inserts**, **split-screen B-roll**, and **offline SFX**.
+2. **Long-Form / Podcast Viral Clipper** *(OpusClip-style, zero Redis/servers/extra API keys)*: Paste a **YouTube/podcast URL** or 16:9 long video -> fast subtitle fetch -> **AI Viral Highlight Scoring (`0–100`)** -> section-only HD download -> **smart `16:9 → 9:16` face-track crop or 2-speaker podcast split** -> Remotion 4 polish -> **auto cover thumbnail + publish kit**.
+3. **Faceless Script-to-Video Studio**: Paste a plain or emotionally tagged script (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) -> **free neural voiceover (`edge-tts`, `-14 LUFS`) + word-level storyboard + copyright-free ambient chord pad (`generate_tts.py`)** -> cohesive 9:16 cinematic scenes with Ken Burns motion & editorial captions!
 
 ---
 
@@ -50,7 +51,8 @@ When a 3D Data Breakdown enters, the speaker's video smoothly **shrinks and dock
 | Smart `16:9 → 9:16` reframe | Manual crop | Face-tracking crop | **`smart_crop.py`** (OpenCV EMA face tracking + automatic **2-speaker podcast split** + FFmpeg fallback) |
 | Studio voice cleanup (`-14 LUFS`) & auto-cut | Manual FFmpeg | Basic cut only | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (ID/EN fillers) |
 | Visual polish & motion graphics | Build from scratch every video | Flat burned FFmpeg subtitles | **6 themes + 4 templates + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, offline SFX |
-| 3D Podcast & Explainer Depth | Manual `@remotion/three` wiring | Not supported | **2-tier 3D Motion Pack** (`3d-lite` fast CSS 3D tilted glass cards + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
+| 3D Podcast & Explainer Depth | Manual `@remotion/three` wiring | Not supported | **2-tier 3D Motion Pack** (`Hybrid3DStage` dock-and-expand + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
+| Faceless Script-to-Video (No Camera) | Manual TTS + sync | Not supported | **Workflow C (`generate_tts.py`)** — free neural voiceover (`edge-tts`), word-level storyboard, soft ambient pad BGM & Ken Burns scenes |
 | Channel / client branding | Hardcode per video | Paid watermark removal | **100% White-Label Brand Kits (`init_brand.py`)** — reusable logo, `@handle` watermark, auto `Source:` credit badge, multi-channel/agency profiles |
 | Cover thumbnail & posting assets | Manual | Basic frame capture | **Auto `PrismCover` `<Still>` PNG** + branded `publish-kit.md` (titles, caption, bio link, hashtags) |
 
@@ -92,6 +94,8 @@ When a 3D Data Breakdown enters, the speaker's video smoothly **shrinks and dock
 - **For Long-Form URL Clipper Mode** *(Optional)*:
   - `yt-dlp` (`pip install -U yt-dlp`) — enables direct YouTube/podcast URL fetching & section-only downloads
   - `opencv-python` (`pip install opencv-python`) — unlocks active EMA face-tracking in `smart_crop.py` *(falls back cleanly to pure FFmpeg center/podcast-split if omitted)*
+- **For Faceless Script-to-Video Mode** *(Optional)*:
+  - `edge-tts` (`pip install -U edge-tts`) — free Microsoft Neural voices (Indonesian, English, etc.) with exact word-level caption timestamps
 
 ---
 
@@ -128,9 +132,9 @@ curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.
 
 Ask your AI agent naturally:
 
-- **Viral Podcast Clipper:** *"Use `prism-cut` on `https://youtube.com/watch?v=...` — score the top 3 viral moments, download the #1 clip, apply 2-speaker podcast split, edit with `citrus-pulse`, and generate a cover PNG + publish kit."*
+- **Faceless Script-to-Video:** *"Use `prism-cut` Workflow C to turn this motivational script into a 9:16 cinematic Short with `id-ID-ArdiNeural` voice, Ken Burns stills, ambient pad BGM, and editorial captions."*
+- **Viral Podcast Clipper:** *"Use `prism-cut` on `https://youtube.com/watch?v=...` — score the top 4 viral moments, download them, apply 2-speaker podcast split + `Hybrid3DStage`, and generate cover PNGs + publish kit."*
 - **Direct Talking-Head Polish:** *"Use `prism-cut` to clean `raw.mp4` to -14 LUFS, auto-cut silence & fillers, add `cobalt-spark` + `split-broll`, and generate offline SFX."*
-- **Multi-Platform + Bilingual:** *"Edit this clip with `prism-cut` (`pop-kinetic`, custom colors `#FF2E93` & `#FFE600`, Indonesian + English captions, Text Behind Subject hook) for both `9:16` Shorts and `16:9` YouTube."*
 
 ### Standalone Helper Scripts
 
@@ -159,6 +163,9 @@ python scripts/process_captions.py src/data/captions.json --lang both --keywords
 
 # 7. Synthesize 5 offline royalty-free WAV SFX cues
 python scripts/generate_sfx.py --out-dir public/sfx
+
+# 8. Faceless Script-to-Video: tagged script -> neural TTS (-14 LUFS) + storyboard + ambient pad BGM
+python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --out-dir public/audio
 ```
 
 ---
@@ -167,22 +174,23 @@ python scripts/generate_sfx.py --out-dir public/sfx
 
 ```text
 prism-cut/
-├── SKILL.md                                  # Main agent skill (Workflow A + Workflow B)
+├── SKILL.md                                  # Main agent skill (Workflow A + B + C)
 ├── README.md                                 # English documentation & live showcase
 ├── README.id.md                              # Indonesian documentation (Bahasa Indonesia)
 ├── LICENSE                                   # MIT License
 ├── install.ps1 / install.sh                  # Multi-agent 1-line installers
 ├── assets/
-│   ├── previews/*.gif                        # 6 lightweight animated previews for README gallery
-│   └── samples/*.mp4                         # 6 rendered 720x1280 9:16 samples with offline SFX
+│   ├── previews/*.gif                        # Lightweight animated previews for README gallery
+│   └── samples/*.mp4                         # Rendered 720x1280 9:16 samples with offline SFX
 ├── references/
 │   ├── brand-kit.md                          # White-label Brand Kit schema, watermark, source credit & agency workflow
-│   ├── threejs-3d-pack.md                    # 2-tier 3D Motion Pack (CSS 3D tilt + Three.js BarChart3D/PhoneMockup3D/LogoMedallion3D)
+│   ├── threejs-3d-pack.md                    # 2-tier 3D Motion Pack (Hybrid3DStage + Three.js BarChart3D/PhoneMockup3D/LogoMedallion3D)
 │   ├── themes-and-templates.md               # 6 color presets, 4 templates, safe zones & Zod schema
 │   ├── components-and-sfx.md                 # Core Remotion 4 component blueprints & SFX mix map
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
 │   ├── multiplatform-and-bilingual.md        # 9:16 / 4:5 / 1:1 / 16:9 safe zones & dual-language captions
-│   └── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
+│   ├── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
+│   └── faceless-script-to-video.md           # Workflow C: tagged script parser, neural TTS, Ken Burns & ambient BGM
 └── scripts/
     ├── init_brand.py                         # White-label multi-channel/client Brand Kit manager
     ├── fetch_media.py                        # Bandwidth-smart yt-dlp subtitle & section-only downloader
@@ -190,6 +198,7 @@ prism-cut/
     ├── enhance_audio.py                      # Two-pass -14 LUFS voice cleaner & normalizer
     ├── detect_cuts.py                        # Adaptive FFmpeg silence detector & cut-list generator
     ├── process_captions.py                   # ID/EN filler-word filter, keyword highlighter & SRT exporter
+    ├── generate_tts.py                       # Tagged script -> Edge Neural TTS + word timestamps + ambient pad WAV
     └── generate_sfx.py                       # Zero-dependency offline WAV SFX synthesizer
 ```
 

@@ -10,9 +10,10 @@
 
 **Skill editing video hybrid multi-tema & clipper podcast viral lokal** untuk AI coding agent yang dibangun di atas **Remotion 4** dan **FFmpeg**.
 
-Dua alur kerja lengkap dalam satu skill ringan:
-1. **Direct Short-Form Editor**: Ubah rekaman *talking-head* mentah jadi video **9:16, 4:5, 1:1, atau 16:9** dengan **cleanup suara `-14 LUFS`**, **potong jeda diam & *filler words* otomatis**, **caption dinamis & bilingual**, ***Text Behind Subject***, **animated stat counter**, **chapter bar**, **CTA end-card**, **B-roll *split-screen***, dan **SFX offline**.
-2. **Long-Form / Podcast Viral Clipper** *(ala OpusClip/AutoClip, tanpa Redis/server/API key tambahan)*: Tempel **link YouTube/podcast** atau video 16:9 panjang → tarik subtitle cepat → **AI Viral Highlight Scoring (`0–100`)** → download HD **khusus segmen terbaik saja** → **smart `16:9 → 9:16` face-track crop atau 2-speaker podcast split** → poles motion graphics Remotion 4 → **auto cover thumbnail (`remotion still`) + publish kit**!
+Tiga alur kerja lengkap dalam satu skill ringan:
+1. **Direct Short-Form Editor**: Ubah rekaman *talking-head* mentah jadi video **9:16, 4:5, 1:1, atau 16:9** dengan **cleanup suara `-14 LUFS`**, **potong jeda diam & *filler words* otomatis**, **caption dinamis & bilingual**, ***Text Behind Subject***, **efek 3D `Hybrid3DStage`**, **B-roll *split-screen***, dan **SFX offline**.
+2. **Long-Form / Podcast Viral Clipper** *(ala OpusClip/AutoClip, tanpa Redis/server/API key tambahan)*: Tempel **link YouTube/podcast** atau video 16:9 panjang → tarik subtitle cepat → **AI Viral Highlight Scoring (`0–100`)** → download HD khusus segmen terbaik → **smart `16:9 → 9:16` face-track crop / 2-speaker podcast split** → poles Remotion 4 → **auto cover thumbnail + publish kit**.
+3. **Faceless Script-to-Video Studio (Tanpa Kamera!)**: Tempel skrip polos atau bertag emosi (`[intrigue]`, `[relate]`, `[twist]`, `[punchline]`) → **voiceover AI neural gratis (`edge-tts`, `-14 LUFS`) + storyboard sinkron per kata + musik *ambient pad* bebas hak cipta (`generate_tts.py`)** → adegan sinematik 9:16 dengan gerak kamera *Ken Burns* & caption editorial!
 
 ---
 
@@ -50,7 +51,8 @@ Saat kartu 3D Data muncul, video pembicara otomatis **mengecil mulus masuk ke ko
 | Smart `16:9 → 9:16` reframe | Crop manual | Face-tracking crop | **`smart_crop.py`** (OpenCV EMA face tracking + **2-speaker podcast split** otomatis + fallback FFmpeg) |
 | Cleanup suara `-14 LUFS` & auto-cut | Perintah FFmpeg manual | Potong dasar saja | **`enhance_audio.py`** (`podcast`/`natural` `-14 LUFS`) + **`detect_cuts.py`** + **`process_captions.py`** (filter filler ID/EN) |
 | Visual & motion graphics | Bangun dari nol tiap video | Subtitle statis FFmpeg | **6 tema + 4 template + custom hex (live Zod)**, Text Behind Subject, `CounterStat`, `ChapterBar`, B-roll split, SFX offline |
-| Efek 3D Podcast & Explainer | Susun `@remotion/three` manual | Tidak tersedia | **3D Motion Pack 2-tier** (`3d-lite` kartu kaca miring CSS 3D cepat + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
+| Efek 3D Podcast & Explainer | Susun `@remotion/three` manual | Tidak tersedia | **3D Motion Pack 2-tier** (`Hybrid3DStage` dock-and-expand + `3d-webgl` Three.js `BarChart3D`, `PhoneMockup3D`, `LogoMedallion3D`) |
+| Faceless Script-to-Video (Tanpa Kamera) | TTS & sinkronisasi manual | Tidak tersedia | **Workflow C (`generate_tts.py`)** — voiceover neural gratis (`edge-tts`), storyboard per kata, *ambient pad* BGM & adegan Ken Burns |
 | Branding channel / klien | Hardcode ulang tiap video | Hapus watermark harus bayar | **100% White-Label Brand Kit (`init_brand.py`)** — logo, watermark `@handle`, badge `Source:` otomatis, multi-channel/agensi |
 | Cover thumbnail & materi upload | Buat manual | Ambil frame mentah | **Auto `PrismCover` `<Still>` PNG** + `publish-kit.md` bermerek (judul, caption, link bio, hashtag) |
 
@@ -159,6 +161,9 @@ python scripts/process_captions.py src/data/captions.json --lang both --keywords
 
 # 7. Generate 5 file SFX WAV offline bebas royalti
 python scripts/generate_sfx.py --out-dir public/sfx
+
+# 8. Faceless Script-to-Video: skrip bertag -> TTS neural (-14 LUFS) + storyboard + ambient pad BGM
+python scripts/generate_tts.py script.txt --voice id-ID-ArdiNeural --rate -6 --generate-ambient-bgm --out-dir public/audio
 ```
 
 ---
@@ -182,7 +187,8 @@ prism-cut/
 │   ├── components-and-sfx.md                 # Blueprint komponen utama Remotion 4 & panduan mix SFX
 │   ├── viral-effects-and-components.md       # Text Behind Subject, CounterStat, ChapterBar, CTA End-Card
 │   ├── multiplatform-and-bilingual.md        # Safe zone 9:16 / 4:5 / 1:1 / 16:9 & caption 2 bahasa
-│   └── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
+│   ├── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
+│   └── faceless-script-to-video.md           # Workflow C: parser skrip bertag, TTS neural, Ken Burns & ambient BGM
 └── scripts/
     ├── init_brand.py                         # Manajer Brand Kit white-label multi-channel / klien
     ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
@@ -190,6 +196,7 @@ prism-cut/
     ├── enhance_audio.py                      # Cleanup suara & normalisasi 2-pass -14 LUFS
     ├── detect_cuts.py                        # Detektor jeda diam adaptif FFmpeg & generator cut-list
     ├── process_captions.py                   # Filter filler words ID/EN, highlighter keyword & export SRT
+    ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + ambient pad WAV
     └── generate_sfx.py                       # Synthesizer SFX WAV offline tanpa dependensi eksternal
 ```
 
