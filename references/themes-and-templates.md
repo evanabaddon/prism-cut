@@ -14,6 +14,7 @@ users can switch looks live in Remotion Studio or via prompt instructions.
 | `emerald-bounce` | `#10B981` | `#A3E635` | `#FFFFFF` | `rgba(10, 24, 18, 0.78)` | `damping: 11, stiffness: 180` (rubbery bounce) | `Outfit` (800) / `Inter` |
 | `cobalt-spark` | `#2563EB` | `#38BDF8` | `#FFFFFF` | `rgba(11, 18, 32, 0.82)` | `damping: 16, stiffness: 240` (crisp tech) | `Space Grotesk` (700) / `Inter` |
 | `crimson-noir` | `#E11D48` | `#FB7185` | `#FFF1F2` | `rgba(15, 10, 14, 0.86)` | `damping: 20, stiffness: 170` (cinematic) | `Montserrat` (800) / `DM Sans` |
+| `noir-dossier` | `#DC2626` | `#F59E0B` | `#F8F3E8` | `rgba(9, 11, 16, 0.90)` | `damping: 18, stiffness: 145` (suspense) | `Georgia` (700) / `JetBrains Mono` |
 | `violet-neon` | `#7C3AED` | `#EC4899` | `#FFFFFF` | `rgba(18, 12, 32, 0.82)` | `damping: 12, stiffness: 210` (energetic) | `Sora` (800) / `Inter` |
 | `monochrome-clean` | `#FFFFFF` | `#E4E4E7` | `#FFFFFF` | `rgba(24, 24, 27, 0.80)` | `damping: 22, stiffness: 200` (minimal Apple) | `Inter` (800) / `Inter` |
 
@@ -33,6 +34,7 @@ retaining the preset's spring physics and font pairing.
 | `pop-kinetic` | High-energy hooks, listicles, viral reels | Bold uppercase, thick dark outline + hard offset shadow, active word scales up `1.14x` | Stronger `1.0 -> 1.09` punch-in cuts, vibrant gradient accent cards, frequent pop/whoosh SFX |
 | `split-broll` | Product demos, tutorials, storytelling with B-roll | Clean bottom pill captions positioned safely below B-roll frame | Rounded-corner B-roll cutaway frame in upper 55% of canvas (or full cutaway) while keeping talking-head audio live |
 | `editorial-frame` | Authority content, essays, premium brand clips | Clean sentence-case highlight with soft glow, understated scale | Subtle `@remotion/effects` `vignette()` + gentle `colorCorrection()`, minimal lower-third cards, gentle `1.0 -> 1.04` drift |
+| `case-dossier` | Mystery, true-crime, unsolved cases, documentary investigations | Documentary highlight pill in crimson/amber with bold numbers & dates | 2.5D Evidence Board (red yarn), Redacted Document Un-Redact, Dark Radar Map & Chronology Timeline (`templates/prism-casefile/`) |
 
 ---
 
@@ -65,6 +67,7 @@ export const themePresetIds = [
   "emerald-bounce",
   "cobalt-spark",
   "crimson-noir",
+  "noir-dossier",
   "violet-neon",
   "monochrome-clean",
 ] as const;
@@ -74,6 +77,7 @@ export const layoutTemplateIds = [
   "pop-kinetic",
   "split-broll",
   "editorial-frame",
+  "case-dossier",
 ] as const;
 
 export const prismCutPropsSchema = z.object({
@@ -153,6 +157,18 @@ const PRESETS: Record<(typeof themePresetIds)[number], ThemeTokens> = {
     damping: 20,
     stiffness: 170,
     fontFamily: "Montserrat, sans-serif",
+  },
+  "noir-dossier": {
+    primary: "#DC2626",
+    secondary: "#F59E0B",
+    text: "#F8F3E8",
+    activeText: "#FFFFFF",
+    surface: "rgba(9, 11, 16, 0.90)",
+    border: "rgba(245, 158, 11, 0.40)",
+    glow: "rgba(220, 38, 38, 0.52)",
+    damping: 18,
+    stiffness: 145,
+    fontFamily: "Georgia, serif",
   },
   "violet-neon": {
     primary: "#7C3AED",

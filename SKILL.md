@@ -42,10 +42,12 @@ Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md
    - Automatically strips `[tag]` markers from speech & captions (never display `[intrigue]`/`[twist]` on screen!) while using them for dramatic pause timing & scene choreography.
    - `--duck-bgm` runs FFmpeg `sidechaincompress` keying off `narration.wav` so BGM dips cleanly under voice and swells in pauses. *(For Workflow A/B talking-head or podcast clips, use `scripts/mix_bgm.py --voice raw-clean.mp4 --mood documentary-minimal --out public/audio/bgm-ducked.wav`.)*
 2. **Prepare Visuals (Default: Zero-Image `prism-diorama` 3D Engine — Ultra Token-Efficient & Anti-Repetitive!)**:
-   - Run `python "<SKILL_DIR>/scripts/scaffold_diorama.py" "remotion-project/src"` to copy the reusable **Prism Diorama 3.1 Engine** (see [Prism Diorama 3D Guide](./references/prism-diorama-3d.md)) — **10 architectural miniature stages** (`rainy-window`, `warm-cafe`, `glass-office`, `quiet-balcony`, `dawn-horizon`, `starting-track`, `suburban-street`, `night-station`, `river-bridge`, `rooftop-stars`), **7 cinema lighting presets**, **8 camera rigs** (`wide-diorama`, `medium-hero`, `two-shot`, `over-shoulder`, `slow-orbit-rise`, `closeup-emotion`, `dolly-push-in`, `crane-reveal`), **`autoSplitLongBeats`** (auto-cuts beats >8s into 2 angles), optional **`cinematicDof`** (zero-dependency optical lens bokeh on intimate shots, `default: false`), and **declarative character variety** (`outfit`, `hairStyle`, `accessory`).
-   - **Token Discipline**: NEVER rewrite the Three.js engine per video! Only write a compact declarative `dioramaPlan.ts` mapping each beat to `{ stage, lighting, camera, weather, characters }` (~90% token savings, 0 AI images, 0 image quota).
-   - **Anti-Clone Episode Visual Diversity Rule (CRITICAL!)**: NEVER copy-paste the previous episode's stage sequence, cover stage, or character outfit! Before authoring `dioramaPlan.ts`, check the latest episode in `prism-clips/*/` and intentionally pick **story-specific stages, a different cover stage + lighting preset, and fresh character `outfit` / `hairStyle` / `accessory`** so every Short in the channel feels visually distinct and avoids YouTube/TikTok repetitive-content flags.
-   - Alternative modes when explicitly requested: `threejs-atmospheric` (abstract geometric 3D), `cinematic-stills` (Ken Burns photos), or `kinetic-editorial`.
+   - **Visual Modes (Zero AI Images, ~90% Token Savings)**:
+     - **`prism-diorama` *(3D Storytelling Default)***: Run `python "<SKILL_DIR>/scripts/scaffold_diorama.py" "remotion-project/src"` (see [Prism Diorama 3D Guide](./references/prism-diorama-3d.md)) — **10 architectural miniature stages**, **7 lighting presets**, **8 camera rigs**, `autoSplitLongBeats`, optional `cinematicDof` bokeh, and declarative character variety (`outfit`, `hairStyle`, `accessory`).
+     - **`prism-casefile` *(2.5D Mystery / True-Crime / Documentary Investigation)***: Run `python "<SKILL_DIR>/scripts/scaffold_casefile.py" "remotion-project/src"` (see [Prism Casefile 2.5D Guide](./references/casefile-mystery.md)) — **4 reusable 2.5D documentary scenes** (`evidence-board` with animated SVG red yarn & pushpins, `redacted-doc` with censor bar un-redact + highlighter + ink stamp slam, `radar-map` with tactical sweep & pulsing coordinate pins, `timeline-log` chronology spine) + `<PrismCasefileCover />` + `--bgm-mood tense-pulse --duck-bgm` + investigation SFX (`boom.wav`, `shutter.wav`, `typewriter.wav`).
+     - **Token Discipline**: NEVER rewrite the diorama or casefile engine per video! Only write a compact declarative scene plan (`dioramaPlan.ts` or `casefilePlan.ts`, ~45 lines).
+     - **Anti-Clone Episode Visual Diversity Rule (CRITICAL!)**: NEVER copy-paste the previous episode's stage sequence, cover stage, or character outfit! Before authoring a new plan, check the latest episode in `prism-clips/*/` and intentionally pick **story-specific stages/scenes, a different cover composition + lighting preset, and fresh character styling** so every Short feels visually distinct.
+     - Alternative modes when explicitly requested: `threejs-atmospheric` (abstract geometric 3D), `cinematic-stills` (Ken Burns photos), or `kinetic-editorial`.
 3. **Compose in Remotion 4**: Pass your declarative plan to `<PrismDioramaStory />` and `<PrismDioramaCover />` — includes multi-shot damped camera rigs, cross-fades, clean editorial captions synced to `storyboard.json`, soft ambient BGM (`volume={0.14}`–`0.18`), and minimal tasteful SFX only on key turns (`[twist]`/`[punchline]`).
 4. **Export & Organize**: Render MP4 + clean `PrismCover` thumbnail + `.srt` + `publish-kit.md` into `prism-clips/<content-slug>/ready-to-upload/` following the Human-Craft Editorial Guardrails below.
 
@@ -81,15 +83,15 @@ Follow [Long-Form Clipper Guide](./references/longform-clipper.md) in full:
 
 Confirm (or state smart defaults):
 1. **Brand Kit / Creator Identity (100% White-Label + Multi-Brand Anti-Clone)** — see [Brand Kit Guide](./references/brand-kit.md):
-   - Check `prism-clips/_brands/` (`python "<SKILL_DIR>/scripts/init_brand.py" --list`) for an existing channel/client brand profile, or create one once via `scripts/init_brand.py --archetype <podcast-hype|news-authority|cinematic-story|tech-modern|minimal-editorial>`.
+   - Check `prism-clips/_brands/` (`python "<SKILL_DIR>/scripts/init_brand.py" --list`) for an existing channel/client brand profile, or create one once via `scripts/init_brand.py --archetype <podcast-hype|news-authority|cinematic-story|tech-modern|minimal-editorial|mystery-dossier>`.
    - **Multi-Brand Anti-Clone Rule**: When running multiple channels (e.g., 1 podcast channel + 1 politics/news channel), assign distinct `archetype` / `visualDna` values (`fontDisplay`, `captionStyle`, `motionFeel`, `sfxProfile`, `coverLayout`, `lowerThirdStyle`) so each channel looks like its own independent media brand—not a color-swapped clone.
    - Applies the user's own `channelName`, `@handle`, optional logo watermark, default theme/custom hex colors, CTA copy, default hashtags, and (for Workflow B podcast clips) automatic `SourceCreditBadge` from `episode.meta.json`.
    - Never add a forced "Made with Prism Cut" watermark.
 2. **Source Media & Formats**: Default `1080x1920` (`9:16` @ 30fps); supports multi-platform repurposing (`4:5` `1080x1350`, `1:1` `1080x1080`, `16:9` `1920x1080`). See [Multi-Platform & Bilingual](./references/multiplatform-and-bilingual.md).
 3. **Color Theme Preset (or Custom Hex)** — see [Themes & Templates](./references/themes-and-templates.md):
-   - `citrus-pulse` (`#FF6B00` / `#FFB300`) · `emerald-bounce` (`#10B981` / `#A3E635`) · `cobalt-spark` (`#2563EB` / `#38BDF8`) · `crimson-noir` (`#E11D48` / `#FB7185`) · `violet-neon` (`#7C3AED` / `#EC4899`) · `monochrome-clean` (`#FFFFFF` / `#18181B`) · `custom` (any hex).
+   - `citrus-pulse` (`#FF6B00` / `#FFB300`) · `emerald-bounce` (`#10B981` / `#A3E635`) · `cobalt-spark` (`#2563EB` / `#38BDF8`) · `crimson-noir` (`#E11D48` / `#FB7185`) · `noir-dossier` (`#DC2626` / `#F59E0B`) · `violet-neon` (`#7C3AED` / `#EC4899`) · `monochrome-clean` (`#FFFFFF` / `#18181B`) · `custom` (any hex).
 4. **Layout Template**:
-   - `clean-modern` *(default)* · `pop-kinetic` · `split-broll` · `editorial-frame`.
+   - `clean-modern` *(default)* · `pop-kinetic` · `split-broll` · `editorial-frame` · `case-dossier` *(2.5D investigation/mystery)*.
 
 Always expose theme preset, layout template, custom hex overrides, and Brand Kit
 controls (`channelHandle`, `watermarkMode`, `showSourceCredit`) in the
@@ -147,7 +149,7 @@ composition's **Zod schema (`defaultProps`)** for live editing in Remotion Studi
 ```bash
 python "<SKILL_DIR>/scripts/generate_sfx.py" --out-dir "public/sfx"
 ```
-Generates `pop.wav`, `bloop.wav`, `whoosh.wav`, `ding.wav`, and `click.wav`. Keep SFX at `volume={0.22}`–`0.35` and BGM at `volume={0.08}`–`0.12`.
+Generates `pop.wav`, `bloop.wav`, `whoosh.wav`, `ding.wav`, `click.wav`, plus 3 investigative SFX (`boom.wav`, `shutter.wav`, `typewriter.wav`). Keep SFX at `volume={0.18}`–`0.35` and BGM at `volume={0.08}`–`0.18`.
 
 ### Step 6: Build the Editable Hybrid Composition
 

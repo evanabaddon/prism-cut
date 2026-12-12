@@ -46,6 +46,12 @@ Never repeat a bar chart on every podcast clip—pick the exact 3D metaphor matc
 
 ![10-Variant Three.js 3D Gallery](assets/previews/3d-variants-gallery.png)
 
+#### 2.5D Mystery & Investigation Documentary Template (`prism-casefile` — `scaffold_casefile.py`)
+
+Zero-image, pure Remotion 4 + SVG 2.5D documentary kit (`evidence-board` with animated red yarn, `redacted-doc` censor un-redact & ink stamp, `radar-map` tactical sweep, `timeline-log` chronology spine, and `PrismCasefileCover`) paired with `tense-pulse --duck-bgm` and offline investigation SFX (`boom.wav`, `shutter.wav`, `typewriter.wav`):
+
+![2.5D Mystery Investigation Casefile Gallery](assets/previews/casefile-mystery-preview.png)
+
 ---
 
 ## Why Prism Cut? (vs Remotion Only & Standalone Auto-Clippers)
@@ -72,6 +78,7 @@ Never repeat a bar chart on every podcast clip—pick the exact 3D metaphor matc
 | `emerald-bounce` | `#10B981` | `#A3E635` | Fresh emerald/lime, smooth rubbery bounce |
 | `cobalt-spark` | `#2563EB` | `#38BDF8` | Sharp electric blue/cyan, SaaS & AI explainer |
 | `crimson-noir` | `#E11D48` | `#FB7185` | Dark cinematic contrast with crimson glow |
+| `noir-dossier` | `#DC2626` | `#F59E0B` | Investigative parchment & dark obsidian archive with crimson/amber spotlight |
 | `violet-neon` | `#7C3AED` | `#EC4899` | Bold purple/magenta, creative & trend-forward |
 | `monochrome-clean` | `#FFFFFF` | `#D4D4D8` | Clean minimalist Apple/iPhone editorial look |
 | `custom` | Any hex | Any hex | Override any color token live in Remotion Studio |
@@ -82,6 +89,7 @@ Never repeat a bar chart on every podcast clip—pick the exact 3D metaphor matc
 | `pop-kinetic` | High-energy hooks & viral reels with bold outline captions & dynamic punch-in cuts |
 | `split-broll` | Product demos & storytelling with framed split-screen B-roll cutaways over continuous voiceover |
 | `editorial-frame` | Authority clips with subtle vignette/color grade & refined lower-third callouts |
+| `case-dossier` | Mystery, true-crime & investigative Shorts with 2.5D evidence boards, redacted docs, radar maps & timelines |
 
 ---
 
@@ -187,6 +195,9 @@ python scripts/setup_runtime.py --link prism-clips/my-video/remotion-project
 # 10. Scaffold the reusable Prism Diorama 3.1 3D Engine (0 tokens to reuse across every new Short!)
 python scripts/scaffold_diorama.py prism-clips/my-video/remotion-project/src
 
+# 10b. Or scaffold the 2.5D Mystery & Investigation Casefile Engine (red-string board, redacted docs, radar map, timeline!)
+python scripts/scaffold_casefile.py prism-clips/my-mystery/remotion-project/src
+
 # 11. Zero-token Automated Render QA Gate (black/frozen frames, A/V sync, -14 LUFS) + 3x2 Contact Sheet PNG
 python scripts/verify_render.py out/video.mp4 --contact-sheet out/qa-contact-sheet.png
 ```
@@ -214,14 +225,17 @@ prism-cut/
 │   ├── multiplatform-and-bilingual.md        # 9:16 / 4:5 / 1:1 / 16:9 safe zones & dual-language captions
 │   ├── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
 │   ├── faceless-script-to-video.md           # Workflow C: zero-image Three.js 3D default, tagged script, TTS/BYO-VO & ambient BGM
+│   ├── casefile-mystery.md                   # 2.5D Mystery/Investigation documentary kit (red-string board, redacted doc, radar map, timeline)
 │   └── prism-diorama-3d.md                   # Original Prism Diorama 3D Engine (volumetric lighting, stages, ~90% token savings)
 ├── templates/
 │   ├── prism-3d-pack/                        # Reusable 10-variant Three.js 3D motion visuals (scaffold_3d_pack.py)
+│   ├── prism-casefile/                       # Reusable 2.5D mystery/investigation documentary engine (scaffold_casefile.py)
 │   └── prism-diorama/                        # Reusable Three.js volumetric diorama engine (copied via scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # White-label multi-channel/client Brand Kit manager
     ├── setup_runtime.py                      # Single-install shared Remotion + Three.js runtime linker (zero npm reinstall!)
     ├── scaffold_3d_pack.py                   # 1-command installer for 10-variant Three.js 3D podcast/explainer visuals
+    ├── scaffold_casefile.py                  # 1-command installer for 2.5D mystery/investigation casefile templates
     ├── scaffold_diorama.py                   # 1-command installer for the reusable Prism Diorama 3D engine
     ├── fetch_media.py                        # Bandwidth-smart yt-dlp subtitle & section-only downloader
     ├── smart_crop.py                         # 16:9 -> 9:16 OpenCV EMA face tracker & 2-speaker podcast split

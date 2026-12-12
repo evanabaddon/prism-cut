@@ -46,6 +46,12 @@ Tidak melulu *bar chart* — pilih metafora 3D yang pas dengan isi obrolan (`don
 
 ![Galeri 10 Varian 3D Three.js](assets/previews/3d-variants-gallery.png)
 
+#### Template 2.5D Investigasi & Misteri (`prism-casefile` — `scaffold_casefile.py`)
+
+Paket dokumenter 2.5D murni Remotion 4 + SVG tanpa perlu gambar AI (`evidence-board` papan bukti benang merah, `redacted-doc` sensor hitam terbuka & stempel merah, `radar-map` peta radar koordinat, `timeline-log` kronologi kejadian, plus `PrismCasefileCover`) lengkap dengan BGM `tense-pulse --duck-bgm` dan SFX investigasi offline (`boom.wav`, `shutter.wav`, `typewriter.wav`):
+
+![Galeri Template 2.5D Investigasi & Misteri](assets/previews/casefile-mystery-preview.png)
+
 ---
 
 ## Kenapa Prism Cut? (Dibanding Remotion Saja & Auto-Clipper Biasa)
@@ -72,6 +78,7 @@ Tidak melulu *bar chart* — pilih metafora 3D yang pas dengan isi obrolan (`don
 | `emerald-bounce` | `#10B981` | `#A3E635` | Hijau emerald/lime segar, animasi membal halus |
 | `cobalt-spark` | `#2563EB` | `#38BDF8` | Biru elektrik & cyan tajam, cocok untuk SaaS & AI |
 | `crimson-noir` | `#E11D48` | `#FB7185` | Kontras gelap sinematik dengan pendar merah crimson |
+| `noir-dossier` | `#DC2626` | `#F59E0B` | Arsip gelap investigasi dengan kertas perkamen & sorot merah-amber |
 | `violet-neon` | `#7C3AED` | `#EC4899` | Ungu & magenta neon tegas, gaya kreatif & modern |
 | `monochrome-clean` | `#FFFFFF` | `#D4D4D8` | Hitam-putih minimalis bersih ala editorial iPhone/Apple |
 | `custom` | Bebas hex | Bebas hex | Timpa token warna apa pun langsung lewat prompt atau Studio |
@@ -82,6 +89,7 @@ Tidak melulu *bar chart* — pilih metafora 3D yang pas dengan isi obrolan (`don
 | `pop-kinetic` | Hook penuh energi & reels viral dengan caption outline tebal & potongan zoom dinamis |
 | `split-broll` | Demo produk & storytelling dengan B-roll *split-screen* tanpa memutus suara pembicara |
 | `editorial-frame` | Konten authority/edukasi elegan dengan *vignette* halus & kartu lower-third minimalis |
+| `case-dossier` | Konten investigasi, misteri & kasus nyata dengan papan bukti benang merah 2.5D, dokumen tersensor, peta radar & kronologi |
 
 ---
 
@@ -186,6 +194,9 @@ python scripts/setup_runtime.py --link prism-clips/video-saya/remotion-project
 # 10. Scaffold engine reusable Prism Diorama 3.1 3D (0 token untuk dipakai ulang di setiap Short baru!)
 python scripts/scaffold_diorama.py prism-clips/video-saya/remotion-project/src
 
+# 10b. Atau scaffold engine 2.5D Investigasi & Misteri (papan benang merah, dokumen sensor, radar peta, kronologi!)
+python scripts/scaffold_casefile.py prism-clips/kasus-saya/remotion-project/src
+
 # 11. QA otomatis pasca-render 0-token (black/frozen frame, sinkron A/V, -14 LUFS) + Contact Sheet 3x2 PNG
 python scripts/verify_render.py out/video.mp4 --contact-sheet out/qa-contact-sheet.png
 ```
@@ -213,14 +224,17 @@ prism-cut/
 │   ├── multiplatform-and-bilingual.md        # Safe zone 9:16 / 4:5 / 1:1 / 16:9 & caption 2 bahasa
 │   ├── longform-clipper.md                   # AI Viral Scorer (0-100), face-track crop, cover still & publish kit
 │   ├── faceless-script-to-video.md           # Workflow C: default Three.js 3D tanpa gambar, parser skrip bertag, TTS/BYO-VO & ambient BGM
+│   ├── casefile-mystery.md                   # Paket dokumenter 2.5D Investigasi & Misteri (papan benang merah, dokumen sensor, radar, timeline)
 │   └── prism-diorama-3d.md                   # Engine 3D Orisinal Prism Diorama (cahaya volumetrik, panggung miniatur, hemat ~90% token)
 ├── templates/
 │   ├── prism-3d-pack/                        # 10 varian visual 3D Three.js reusable untuk podcast/explainer (scaffold_3d_pack.py)
+│   ├── prism-casefile/                       # Engine dokumenter 2.5D investigasi & misteri reusable (scaffold_casefile.py)
 │   └── prism-diorama/                        # Engine diorama 3D Three.js reusable (dipasang lewat scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # Manajer Brand Kit white-label multi-channel / klien
     ├── setup_runtime.py                      # Shared runtime linker sekali install (tanpa npm install ulang tiap project!)
     ├── scaffold_3d_pack.py                   # Installer 1 perintah untuk 10 varian visual 3D Three.js
+    ├── scaffold_casefile.py                  # Installer 1 perintah untuk template 2.5D investigasi & misteri
     ├── scaffold_diorama.py                   # Installer 1 perintah untuk engine 3D reusable Prism Diorama
     ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
     ├── smart_crop.py                         # Reframe 16:9 -> 9:16 OpenCV face-track & 2-speaker podcast split

@@ -31,6 +31,7 @@ VALID_THEMES = {
     "emerald-bounce",
     "cobalt-spark",
     "crimson-noir",
+    "noir-dossier",
     "violet-neon",
     "monochrome-clean",
     "custom",
@@ -41,6 +42,7 @@ VALID_TEMPLATES = {
     "pop-kinetic",
     "split-broll",
     "editorial-frame",
+    "case-dossier",
 }
 
 VALID_PLATFORMS = {"youtube", "tiktok", "instagram", "linkedin", "multi"}
@@ -103,6 +105,17 @@ ARCHETYPES = {
         "sfxProfile": "ultra-minimal",
         "coverLayout": "apple-clean-frame",
         "lowerThirdStyle": "subtle-pill",
+    },
+    "mystery-dossier": {
+        "defaultTheme": "noir-dossier",
+        "defaultTemplate": "case-dossier",
+        "fontDisplay": "Georgia",
+        "fontBody": "JetBrains Mono",
+        "captionStyle": "documentary-highlight",
+        "motionFeel": "suspense-25d",
+        "sfxProfile": "noir-dossier",
+        "coverLayout": "evidence-board-dossier",
+        "lowerThirdStyle": "dossier-tab",
     },
 }
 

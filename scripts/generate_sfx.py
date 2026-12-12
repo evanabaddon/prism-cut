@@ -8,7 +8,10 @@ a Remotion project's public/sfx/ directory:
   - bloop.wav  : playful rubbery bounce bloop for kinetic highlights
   - whoosh.wav : smooth air sweep for transitions & hook banners
   - ding.wav   : clean harmonic bell chime for stats & key takeaways
-  - click.wav  : tight tactile UI click for bullets & micro-cues
+  - click.wav      : tight tactile UI click for bullets & micro-cues
+  - boom.wav       : deep cinematic mystery sub-boom for twists & stamp slams
+  - shutter.wav    : crisp vintage camera/microfilm shutter click for evidence cards
+  - typewriter.wav : mechanical typewriter key-clack burst for redacted doc reveals
 """
 
 import argparse
@@ -118,6 +121,70 @@ def gen_click() -> list[float]:
     return out
 
 
+def gen_boom() -> list[float]:
+    """Deep cinematic sub-drop boom for mystery twists and dossier stamp impacts."""
+    duration = 1.15
+    n = int(SAMPLE_RATE * duration)
+    rng = random.Random(99)
+    out: list[float] = []
+    phase = 0.0
+    lp = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        freq = 115.0 * math.exp(-t * 3.8) + 38.0
+        phase += 2.0 * math.pi * freq / SAMPLE_RATE
+        sub = math.sin(phase) * min(1.0, t / 0.008) * math.exp(-t * 2.9)
+        impact_noise = rng.uniform(-1.0, 1.0) * math.exp(-t * 22.0)
+        lp += 0.08 * (impact_noise - lp)
+        out.append(sub * 0.85 + lp * 0.45)
+    return out
+
+
+def gen_shutter() -> list[float]:
+    """Crisp vintage camera/microfilm shutter double-click for evidence reveals."""
+    duration = 0.19
+    n = int(SAMPLE_RATE * duration)
+    rng = random.Random(19)
+    out: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        # First mirror snap at t=0.0, second curtain snap at t=0.068
+        s1 = (
+            math.sin(2.0 * math.pi * 2400.0 * t) * 0.45 + rng.uniform(-1.0, 1.0) * 0.7
+        ) * math.exp(-t * 110.0)
+        s2 = 0.0
+        if t >= 0.068:
+            t2 = t - 0.068
+            s2 = (
+                math.sin(2.0 * math.pi * 1850.0 * t2) * 0.4 + rng.uniform(-1.0, 1.0) * 0.6
+            ) * math.exp(-t2 * 130.0)
+        out.append(s1 + s2 * 0.85)
+    return out
+
+
+def gen_typewriter() -> list[float]:
+    """Mechanical 5-key typewriter clack burst for archival dossier reveals."""
+    duration = 0.62
+    n = int(SAMPLE_RATE * duration)
+    rng = random.Random(31)
+    hits = [0.02, 0.11, 0.19, 0.30, 0.41]
+    out = [0.0] * n
+    for h_idx, start_t in enumerate(hits):
+        start_i = int(start_t * SAMPLE_RATE)
+        hit_len = int(0.055 * SAMPLE_RATE)
+        base_f = 1950.0 + (h_idx % 3) * 260.0
+        for j in range(hit_len):
+            if start_i + j >= n:
+                break
+            lt = j / SAMPLE_RATE
+            clack = (
+                math.sin(2.0 * math.pi * base_f * lt) * 0.38
+                + rng.uniform(-1.0, 1.0) * 0.72
+            ) * math.exp(-lt * 135.0)
+            out[start_i + j] += clack
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate offline WAV sound effects for Prism Cut."
@@ -136,6 +203,9 @@ def main() -> int:
         "whoosh.wav": gen_whoosh,
         "ding.wav": gen_ding,
         "click.wav": gen_click,
+        "boom.wav": gen_boom,
+        "shutter.wav": gen_shutter,
+        "typewriter.wav": gen_typewriter,
     }
 
     for filename, fn in generators.items():
