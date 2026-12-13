@@ -1,3 +1,7 @@
+import type { CasefileVisualStyleId } from "./CasefileThemes";
+
+export type { CasefileVisualStyleId } from "./CasefileThemes";
+
 export type EvidenceIconId =
   | "fingerprint"
   | "document"
@@ -22,7 +26,7 @@ export interface EvidenceCardSpec {
   y: number;
   /** Tilt in degrees (-10..10) */
   rotate?: number;
-  /** Emphasize this card with crimson pin & warm highlight border */
+  /** Emphasize this card with accent pin & warm highlight border */
   highlight?: boolean;
 }
 
@@ -30,29 +34,24 @@ export interface EvidenceBoardSceneData {
   kind: "evidence-board";
   heading?: string;
   cards: EvidenceCardSpec[];
-  /** Pairs of card IDs connected by animated red yarn strings */
+  /** Pairs of card IDs connected by animated red/accent yarn strings */
   links: Array<[string, string]>;
 }
 
 export interface RedactedLineSpec {
-  /** Leading plain text */
   before?: string;
-  /** Text revealed from under black censor bar or highlighted */
   focus: string;
-  /** Trailing plain text */
   after?: string;
-  /** "unredact" slides black censor bar away; "highlight" sweeps amber/red marker */
+  /** "unredact" slides black censor bar away; "highlight" sweeps marker */
   mode?: "unredact" | "highlight";
 }
 
 export interface RedactedDocSceneData {
   kind: "redacted-doc";
-  /** Story-specific archive header (e.g. "ARSIP • 1998") */
   docRef: string;
   dateLabel?: string;
   subject: string;
   lines: RedactedLineSpec[];
-  /** Optional translucent crimson ink stamp slammed near the end (e.g. "HILANG", "TERTUTUP") */
   stamp?: string;
 }
 
@@ -60,7 +59,6 @@ export interface RadarPinSpec {
   id: string;
   label: string;
   coords?: string;
-  /** Normalized map position (15..85 percent) */
   x: number;
   y: number;
   primary?: boolean;
@@ -72,7 +70,6 @@ export interface RadarMapSceneData {
   coordsReadout?: string;
   distanceNote?: string;
   pins: RadarPinSpec[];
-  /** Pairs of pin IDs connected by animated dashed tactical route */
   routes?: Array<[string, string]>;
 }
 
@@ -91,16 +88,60 @@ export interface TimelineLogSceneData {
 
 export interface PhotoDossierSceneData {
   kind: "photo-dossier";
-  /** Archival photograph or news clipping in public/ (e.g. "evidence/kampung.jpg") */
   imageSrc: string;
-  /** Story-specific archive tab label (e.g. "CERITA RAKYAT JAWA") */
   archiveLabel?: string;
-  /** Bold editorial headline printed on the Polaroid/clipping bottom border */
   headline: string;
-  /** Optional supporting documentary note */
   note?: string;
-  /** Optional translucent stamp (e.g. "MITOS JAWA") */
   stamp?: string;
+}
+
+/** NEW v2.0: Full-bleed atmospheric 9:16 cinema photo with Ken Burns parallax & floating dust */
+export interface FullbleedCinemaSceneData {
+  kind: "fullbleed-cinema";
+  imageSrc: string;
+  eyebrow?: string;
+  headline: string;
+  subline?: string;
+  motion?: "zoom-in" | "zoom-out" | "pan-left" | "pan-right";
+}
+
+/** NEW v2.0: Dynamic multi-photo archival collage / stacked clippings (great for 2-4 local photos!) */
+export interface PhotoCollageItem {
+  imageSrc: string;
+  label: string;
+  tag?: string;
+}
+
+export interface PhotoCollageSceneData {
+  kind: "photo-collage";
+  heading?: string;
+  photos: PhotoCollageItem[];
+}
+
+/** NEW v2.0: Split-screen comparison (e.g. MITOS vs FAKTA, DULU vs SEKARANG, TEORI A vs B) */
+export interface SplitPanelSpec {
+  badge: string;
+  title: string;
+  detail: string;
+  imageSrc?: string;
+  icon?: EvidenceIconId;
+  emphasize?: boolean;
+}
+
+export interface SplitCompareSceneData {
+  kind: "split-compare";
+  top: SplitPanelSpec;
+  bottom: SplitPanelSpec;
+  dividerLabel?: string;
+}
+
+/** NEW v2.0: Netflix-style monumental quote / key cultural term reveal over softly blurred backdrop photo */
+export interface QuoteManuscriptSceneData {
+  kind: "quote-manuscript";
+  eyebrow?: string;
+  quote: string;
+  attribution?: string;
+  backdropImageSrc?: string;
 }
 
 export type CasefileSceneData =
@@ -108,14 +149,17 @@ export type CasefileSceneData =
   | RedactedDocSceneData
   | RadarMapSceneData
   | TimelineLogSceneData
-  | PhotoDossierSceneData;
+  | PhotoDossierSceneData
+  | FullbleedCinemaSceneData
+  | PhotoCollageSceneData
+  | SplitCompareSceneData
+  | QuoteManuscriptSceneData;
 
 export interface CasefileScenePlan {
   beatTag: string;
   startFrame: number;
   durationInFrames: number;
-  /** Optional dramatic SFX cue on scene entry */
-  sfx?: "none" | "boom" | "shutter" | "typewriter";
+  sfx?: "none" | "boom" | "shutter" | "typewriter" | "whoosh";
   data: CasefileSceneData;
 }
 
@@ -127,7 +171,8 @@ export interface CasefileWord {
 
 export interface CasefileVideoPlan {
   openingTitle: string;
-  /** Optional subtle story-specific top-left date/archive line (e.g. "14 NOV 1998") */
+  /** Visual mood & era palette preset — rotate across episodes so no two videos feel identical! */
+  visualStyle?: CasefileVisualStyleId;
   caseDateline?: string;
   narrationFile: string;
   ambientBgmFile?: string | null;
@@ -135,20 +180,29 @@ export interface CasefileVideoPlan {
   accentColor?: string;
   secondaryColor?: string;
   highlightKeywords?: string[];
-  /** Enable subtle investigative SFX (requires public/sfx/boom.wav, shutter.wav, typewriter.wav) */
   enableSfx?: boolean;
   scenes: CasefileScenePlan[];
   captions: CasefileWord[];
 }
 
+export type CasefileCoverStyleId =
+  | "evidence-board"
+  | "fullbleed-poster"
+  | "archive-frontpage";
+
 export interface CasefileCoverProps {
+  /** Rotate cover layout across episodes: evidence-board | fullbleed-poster | archive-frontpage */
+  coverStyle?: CasefileCoverStyleId;
+  visualStyle?: CasefileVisualStyleId;
   headline: string;
   highlightTail: string;
   subline: string;
-  /** Story-specific archive date or location (e.g. "JAKARTA • 1998") */
   caseDateline?: string;
   accentColor?: string;
   secondaryColor?: string;
+  /** Used by fullbleed-poster & archive-frontpage covers */
+  heroImageSrc?: string;
+  /** Used by evidence-board cover */
   cards?: EvidenceCardSpec[];
   links?: Array<[string, string]>;
 }

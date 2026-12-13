@@ -46,9 +46,9 @@ Never repeat a bar chart on every podcast clip—pick the exact 3D metaphor matc
 
 ![10-Variant Three.js 3D Gallery](assets/previews/3d-variants-gallery.png)
 
-#### 2.5D Mystery & Investigation Documentary Template (`prism-casefile` — `scaffold_casefile.py`)
+#### 2.5D & Cinematic Mystery / Folklore Documentary Engine (`prism-casefile` v2.0 — `scaffold_casefile.py`)
 
-Zero-image, pure Remotion 4 + SVG 2.5D documentary kit (`evidence-board` with animated red yarn, `redacted-doc` censor un-redact & ink stamp, `radar-map` tactical sweep, `timeline-log` chronology spine, and `PrismCasefileCover`) paired with `tense-pulse --duck-bgm` and offline investigation SFX (`boom.wav`, `shutter.wav`, `typewriter.wav`):
+Anti-monotone, pure Remotion 4 + SVG documentary kit with **4 era/mood visual styles** (`noir-crime`, `keraton-manuscript`, `cold-archive`, `sepia-folklore` with dynamic caption styles), **9 reusable scenes** (`fullbleed-cinema`, `photo-collage`, `split-compare`, `quote-manuscript`, `photo-dossier`, `evidence-board`, `redacted-doc`, `radar-map`, `timeline-log`), **3 cover layouts** (`evidence-board`, `fullbleed-poster`, `archive-frontpage`), flat local-photo ingest, auto-ducked `tense-pulse` BGM, and offline investigation SFX (`boom.wav`, `shutter.wav`, `typewriter.wav`):
 
 ![2.5D Mystery Investigation Casefile Gallery](assets/previews/casefile-mystery-preview.png)
 

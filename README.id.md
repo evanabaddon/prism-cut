@@ -46,9 +46,9 @@ Tidak melulu *bar chart* — pilih metafora 3D yang pas dengan isi obrolan (`don
 
 ![Galeri 10 Varian 3D Three.js](assets/previews/3d-variants-gallery.png)
 
-#### Template 2.5D Investigasi & Misteri (`prism-casefile` — `scaffold_casefile.py`)
+#### Engine Dokumenter 2.5D & Sinematik Investigasi / Misteri (`prism-casefile` v2.0 — `scaffold_casefile.py`)
 
-Paket dokumenter 2.5D murni Remotion 4 + SVG tanpa perlu gambar AI (`evidence-board` papan bukti benang merah, `redacted-doc` sensor hitam terbuka & stempel merah, `radar-map` peta radar koordinat, `timeline-log` kronologi kejadian, plus `PrismCasefileCover`) lengkap dengan BGM `tense-pulse --duck-bgm` dan SFX investigasi offline (`boom.wav`, `shutter.wav`, `typewriter.wav`):
+Paket dokumenter anti-monoton murni Remotion 4 + SVG dengan **4 gaya mood/era** (`noir-crime`, `keraton-manuscript`, `cold-archive`, `sepia-folklore` dengan gaya caption adaptif), **9 mode adegan reusable** (`fullbleed-cinema`, `photo-collage`, `split-compare`, `quote-manuscript`, `photo-dossier`, `evidence-board`, `redacted-doc`, `radar-map`, `timeline-log`), **3 desain cover berbeda** (`evidence-board`, `fullbleed-poster`, `archive-frontpage`), dukungan foto lokal *flat folder*, BGM `tense-pulse --duck-bgm`, dan SFX investigasi offline (`boom.wav`, `shutter.wav`, `typewriter.wav`):
 
 ![Galeri Template 2.5D Investigasi & Misteri](assets/previews/casefile-mystery-preview.png)
 

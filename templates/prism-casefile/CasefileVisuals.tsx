@@ -9,6 +9,10 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import {
+  CASEFILE_VISUAL_STYLES,
+  type CasefileThemePalette,
+} from "./CasefileThemes";
 import type {
   EvidenceBoardSceneData,
   EvidenceIconId,
@@ -110,20 +114,21 @@ export const EvidenceGlyph: React.FC<{
  */
 export const NoirBackdrop: React.FC<{
   frame: number;
+  theme?: CasefileThemePalette;
   accent: string;
   secondary: string;
-}> = ({ frame, accent, secondary }) => {
+}> = ({ frame, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary }) => {
   const beamX = 50 + Math.sin(frame * 0.025) * 14;
   const beamY = 38 + Math.cos(frame * 0.019) * 8;
 
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: "#080A0F",
+        backgroundColor: theme.bgBase,
         backgroundImage: `
-          radial-gradient(circle at ${beamX}% ${beamY}%, rgba(245, 158, 11, 0.14) 0%, rgba(220, 38, 38, 0.06) 32%, rgba(8, 10, 15, 0) 68%),
-          linear-gradient(rgba(255,255,255,0.032) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(255,255,255,0.032) 1px, transparent 1px)
+          radial-gradient(circle at ${beamX}% ${beamY}%, ${theme.beamPrimary} 0%, ${theme.beamSecondary} 32%, rgba(8, 10, 15, 0) 68%),
+          linear-gradient(${theme.gridColor} 1px, transparent 1px),
+          linear-gradient(90deg, ${theme.gridColor} 1px, transparent 1px)
         `,
         backgroundSize: "100% 100%, 44px 44px, 44px 44px",
       }}
@@ -145,12 +150,13 @@ export const NoirBackdrop: React.FC<{
  */
 export const EvidenceBoardScene: React.FC<{
   data: EvidenceBoardSceneData;
+  theme?: CasefileThemePalette;
   accent: string;
   secondary: string;
   durationInFrames: number;
   /** Optional frozen frame override for <Still> covers so all cards & red yarn appear fully drawn at frame 0. */
   staticFrame?: number;
-}> = ({ data, accent, secondary, durationInFrames, staticFrame }) => {
+}> = ({ data, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary, durationInFrames, staticFrame }) => {
   const liveFrame = useCurrentFrame();
   const frame = staticFrame ?? liveFrame;
   const { width, height, fps } = useVideoConfig();
@@ -172,7 +178,7 @@ export const EvidenceBoardScene: React.FC<{
 
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
-      <NoirBackdrop frame={frame} accent={accent} secondary={secondary} />
+      <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
 
       {data.heading ? (
         <div
@@ -433,10 +439,11 @@ export const EvidenceBoardScene: React.FC<{
  */
 export const RedactedDocScene: React.FC<{
   data: RedactedDocSceneData;
+  theme?: CasefileThemePalette;
   accent: string;
   secondary: string;
   durationInFrames: number;
-}> = ({ data, accent, secondary, durationInFrames }) => {
+}> = ({ data, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, fps } = useVideoConfig();
   const s = width / 720;
@@ -463,7 +470,7 @@ export const RedactedDocScene: React.FC<{
 
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
-      <NoirBackdrop frame={frame} accent={accent} secondary={secondary} />
+      <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
 
       <div
         style={{
@@ -642,10 +649,11 @@ export const RedactedDocScene: React.FC<{
  */
 export const RadarMapScene: React.FC<{
   data: RadarMapSceneData;
+  theme?: CasefileThemePalette;
   accent: string;
   secondary: string;
   durationInFrames: number;
-}> = ({ data, accent, secondary, durationInFrames }) => {
+}> = ({ data, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const s = width / 720;
@@ -660,7 +668,7 @@ export const RadarMapScene: React.FC<{
 
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
-      <NoirBackdrop frame={frame} accent={accent} secondary={secondary} />
+      <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
 
       {/* Top Region & Coordinate Readout */}
       <div
@@ -911,10 +919,11 @@ export const RadarMapScene: React.FC<{
  */
 export const TimelineLogScene: React.FC<{
   data: TimelineLogSceneData;
+  theme?: CasefileThemePalette;
   accent: string;
   secondary: string;
   durationInFrames: number;
-}> = ({ data, accent, secondary, durationInFrames }) => {
+}> = ({ data, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, fps } = useVideoConfig();
   const s = width / 720;
@@ -927,7 +936,7 @@ export const TimelineLogScene: React.FC<{
 
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
-      <NoirBackdrop frame={frame} accent={accent} secondary={secondary} />
+      <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
 
       <div
         style={{
@@ -1069,10 +1078,11 @@ export const TimelineLogScene: React.FC<{
  */
 export const PhotoDossierScene: React.FC<{
   data: PhotoDossierSceneData;
+  theme?: CasefileThemePalette;
   accent: string;
   secondary: string;
   durationInFrames: number;
-}> = ({ data, accent, secondary, durationInFrames }) => {
+}> = ({ data, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, fps } = useVideoConfig();
   const s = width / 720;
@@ -1099,7 +1109,7 @@ export const PhotoDossierScene: React.FC<{
 
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
-      <NoirBackdrop frame={frame} accent={accent} secondary={secondary} />
+      <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
 
       <div
         style={{
