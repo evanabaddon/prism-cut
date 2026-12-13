@@ -11,10 +11,12 @@ import {
   useVideoConfig,
 } from "remotion";
 import {
+  ChapterTitleScene,
   FullbleedCinemaScene,
   PhotoCollageScene,
   QuoteManuscriptScene,
   SplitCompareScene,
+  VideoBrollScene,
 } from "./CasefileCinemaScenes";
 import {
   CASEFILE_VISUAL_STYLES,
@@ -156,6 +158,28 @@ const CasefileSceneWrapper: React.FC<{
         />
       );
       break;
+    case "chapter-title":
+      content = (
+        <ChapterTitleScene
+          data={scene.data}
+          theme={theme}
+          accent={accent}
+          secondary={secondary}
+          durationInFrames={scene.durationInFrames}
+        />
+      );
+      break;
+    case "video-broll":
+      content = (
+        <VideoBrollScene
+          data={scene.data}
+          theme={theme}
+          accent={accent}
+          secondary={secondary}
+          durationInFrames={scene.durationInFrames}
+        />
+      );
+      break;
   }
 
   return <AbsoluteFill style={{ opacity }}>{content}</AbsoluteFill>;
@@ -167,8 +191,9 @@ const CasefileOpeningTitle: React.FC<{
   accent: string;
 }> = ({ title, theme, accent }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames, width } = useVideoConfig();
-  const s = width / 720;
+  const { durationInFrames, width, height } = useVideoConfig();
+  const isLandscape = width > height;
+  const s = isLandscape ? height / 720 : width / 720;
 
   const op = interpolate(
     frame,
@@ -186,7 +211,7 @@ const CasefileOpeningTitle: React.FC<{
     <div
       style={{
         position: "absolute",
-        top: Math.round(52 * s),
+        top: Math.round((isLandscape ? 32 : 52) * s),
         left: Math.round(40 * s),
         right: Math.round(40 * s),
         textAlign: "center",
@@ -217,8 +242,8 @@ const CasefileOpeningTitle: React.FC<{
 };
 
 /**
- * Dynamic Documentary Captions — automatically adapts visual treatment per `visualStyle`
- * (pill | gold-glow | cyan-underline | ink-ribbon) so episodes never look monotonous!
+ * Dynamic Documentary Captions — adapts to both `visualStyle` AND aspect ratio
+ * (4-word punchy captions in 9:16 Shorts; 8-word sleek lower-third cinema subtitles in 16:9 YouTube Long!)
  */
 const CasefileCaptions: React.FC<{
   captions: CasefileWord[];
@@ -228,13 +253,15 @@ const CasefileCaptions: React.FC<{
   secondary: string;
 }> = ({ captions, keywords, theme, accent, secondary }) => {
   const frame = useCurrentFrame();
-  const { fps, width } = useVideoConfig();
-  const s = width / 720;
+  const { fps, width, height } = useVideoConfig();
+  const isLandscape = width > height;
+  const s = isLandscape ? height / 720 : width / 720;
   const nowMs = (frame / fps) * 1000;
+  const wordsPerPage = isLandscape ? 8 : 4;
 
   const pages: CasefileWord[][] = [];
-  for (let i = 0; i < captions.length; i += 4) {
-    pages.push(captions.slice(i, i + 4));
+  for (let i = 0; i < captions.length; i += wordsPerPage) {
+    pages.push(captions.slice(i, i + wordsPerPage));
   }
 
   const activePage = pages.find(
@@ -253,14 +280,14 @@ const CasefileCaptions: React.FC<{
     <div
       style={{
         position: "absolute",
-        left: Math.round(38 * s),
-        right: Math.round(38 * s),
-        bottom: Math.round(162 * s),
+        left: Math.round((isLandscape ? 110 : 38) * s),
+        right: Math.round((isLandscape ? 110 : 38) * s),
+        bottom: Math.round((isLandscape ? 42 : 162) * s),
         display: "flex",
         flexWrap: "wrap",
         justifyContent: "center",
         alignItems: "center",
-        gap: `${Math.round(8 * s)}px ${Math.round(14 * s)}px`,
+        gap: `${Math.round(8 * s)}px ${Math.round((isLandscape ? 11 : 14) * s)}px`,
         opacity: pageFade,
         fontFamily:
           mode === "gold-glow"
@@ -277,7 +304,7 @@ const CasefileCaptions: React.FC<{
         const isKey = keywords.has(norm) || isNumber;
 
         let background = "transparent";
-        let color = isPast ? theme.textLight : "rgba(248, 243, 232, 0.54)";
+        let color = isPast ? theme.textLight : "rgba(248, 243, 232, 0.56)";
         let borderBottom = "none";
         let textShadow = "0 4px 16px rgba(0,0,0,0.96)";
         let padding = `0 ${Math.round(2 * s)}px`;
@@ -297,7 +324,6 @@ const CasefileCaptions: React.FC<{
             padding = `0 ${Math.round(3 * s)}px ${Math.round(2 * s)}px`;
             textShadow = `0 0 ${Math.round(18 * s)}px ${secondary}99, 0 4px 16px rgba(0,0,0,0.98)`;
           } else {
-            // ink-ribbon (sepia-folklore)
             background = theme.paperLight;
             color = theme.inkDark;
             padding = `${Math.round(2 * s)}px ${Math.round(10 * s)}px`;
@@ -307,11 +333,13 @@ const CasefileCaptions: React.FC<{
           color = secondary;
         }
 
+        const baseFont = isLandscape ? 28 : mode === "gold-glow" ? 37 : 35;
+
         return (
           <span
             key={`${clean}-${idx}`}
             style={{
-              fontSize: Math.round((mode === "gold-glow" ? 37 : 35) * s),
+              fontSize: Math.round(baseFont * s),
               fontWeight: isActive || isKey ? 800 : 600,
               padding,
               borderRadius: Math.round(6 * s),
@@ -331,7 +359,7 @@ const CasefileCaptions: React.FC<{
 };
 
 /**
- * Full 2.5D + Cinematic Documentary Investigation Story Composition (Prism Casefile 2.0)
+ * Full 2.5D + Cinematic Documentary Story Composition (Prism Casefile 2.5 — Native 9:16 Shorts & 16:9 YouTube Long)
  */
 export const PrismCasefileStory: React.FC<CasefileVideoPlan> = ({
   openingTitle,
@@ -348,8 +376,9 @@ export const PrismCasefileStory: React.FC<CasefileVideoPlan> = ({
   captions,
 }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames, width } = useVideoConfig();
-  const s = width / 720;
+  const { durationInFrames, width, height } = useVideoConfig();
+  const isLandscape = width > height;
+  const s = isLandscape ? height / 720 : width / 720;
   const theme = CASEFILE_VISUAL_STYLES[visualStyle] ?? CASEFILE_VISUAL_STYLES["noir-crime"];
   const accent = accentColor ?? theme.accent;
   const secondary = secondaryColor ?? theme.secondary;
@@ -363,8 +392,11 @@ export const PrismCasefileStory: React.FC<CasefileVideoPlan> = ({
     extrapolateRight: "clamp",
   });
 
-  // Skip floating top OpeningTitle if Scene 1 is already a fullbleed-cinema with its own hero headline
-  const hideTopOpeningTitle = scenes[0]?.data.kind === "fullbleed-cinema";
+  const firstKind = scenes[0]?.data.kind;
+  const hideTopOpeningTitle =
+    firstKind === "fullbleed-cinema" ||
+    firstKind === "chapter-title" ||
+    firstKind === "video-broll";
 
   return (
     <AbsoluteFill style={{ backgroundColor: theme.bgBase }}>
@@ -386,8 +418,9 @@ export const PrismCasefileStory: React.FC<CasefileVideoPlan> = ({
       {/* Subtle Documentary Optical Vignette + Lower Caption Scrim */}
       <AbsoluteFill
         style={{
-          background:
-            "radial-gradient(circle at 50% 42%, transparent 34%, rgba(4,6,10,0.64) 100%), linear-gradient(180deg, rgba(4,6,10,0.34) 0%, rgba(4,6,10,0) 16%, rgba(4,6,10,0) 62%, rgba(4,6,10,0.92) 100%)",
+          background: isLandscape
+            ? "radial-gradient(circle at 50% 45%, transparent 45%, rgba(4,6,10,0.58) 100%), linear-gradient(180deg, rgba(4,6,10,0.28) 0%, rgba(4,6,10,0) 14%, rgba(4,6,10,0) 76%, rgba(4,6,10,0.88) 100%)"
+            : "radial-gradient(circle at 50% 42%, transparent 34%, rgba(4,6,10,0.64) 100%), linear-gradient(180deg, rgba(4,6,10,0.34) 0%, rgba(4,6,10,0) 16%, rgba(4,6,10,0) 62%, rgba(4,6,10,0.92) 100%)",
           pointerEvents: "none",
         }}
       />
@@ -417,8 +450,8 @@ export const PrismCasefileStory: React.FC<CasefileVideoPlan> = ({
         <div
           style={{
             position: "absolute",
-            top: Math.round(28 * s),
-            left: Math.round(28 * s),
+            top: Math.round((isLandscape ? 22 : 28) * s),
+            left: Math.round((isLandscape ? 32 : 28) * s),
             color: "rgba(243, 234, 216, 0.74)",
             fontFamily: theme.fontMono,
             fontSize: Math.round(14 * s),
@@ -434,8 +467,8 @@ export const PrismCasefileStory: React.FC<CasefileVideoPlan> = ({
         <div
           style={{
             position: "absolute",
-            top: Math.round(28 * s),
-            right: Math.round(28 * s),
+            top: Math.round((isLandscape ? 22 : 28) * s),
+            right: Math.round((isLandscape ? 32 : 28) * s),
             color: "rgba(255,255,255,0.58)",
             fontFamily: "'Segoe UI', sans-serif",
             fontSize: Math.round(15 * s),
@@ -495,7 +528,8 @@ const DEFAULT_COVER_CARDS: EvidenceCardSpec[] = [
 ];
 
 /**
- * Multi-Style Documentary Cover Still (3 distinct layouts: evidence-board | fullbleed-poster | archive-frontpage)
+ * Multi-Style Documentary Cover & YouTube 16:9 Thumbnail Still
+ * Auto-adapts to BOTH 9:16 Shorts Cover (1080x1920) AND 16:9 YouTube Thumbnail (1280x720 / 1920x1080)!
  */
 export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
   coverStyle = "evidence-board",
@@ -513,13 +547,14 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
     ["c2", "c3"],
   ],
 }) => {
-  const { width } = useVideoConfig();
-  const s = width / 720;
+  const { width, height } = useVideoConfig();
+  const isLandscape = width > height;
+  const s = isLandscape ? height / 720 : width / 720;
   const theme = CASEFILE_VISUAL_STYLES[visualStyle] ?? CASEFILE_VISUAL_STYLES["noir-crime"];
   const accent = accentColor ?? theme.accent;
   const secondary = secondaryColor ?? theme.secondary;
 
-  // LAYOUT 2: Netflix / Cinema Full-Bleed Poster Cover
+  // LAYOUT 2: Full-Bleed Cinema Poster (9:16 Centered Monument; 16:9 High-CTR Left-Text / Right-Hero YouTube Thumbnail)
   if (coverStyle === "fullbleed-poster") {
     return (
       <AbsoluteFill style={{ backgroundColor: theme.bgBase }}>
@@ -530,6 +565,7 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
               width: "100%",
               height: "100%",
               objectFit: "cover",
+              objectPosition: isLandscape ? "70% center" : "center center",
               filter: "contrast(1.12) saturate(0.9)",
             }}
           />
@@ -539,114 +575,173 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
 
         <AbsoluteFill
           style={{
-            background: `radial-gradient(circle at 50% 34%, ${theme.beamPrimary} 0%, rgba(5,5,8,0.52) 66%, rgba(5,5,8,0.92) 100%), linear-gradient(180deg, rgba(6,5,5,0.48) 0%, rgba(6,5,5,0.06) 28%, rgba(6,5,5,0.72) 62%, rgba(6,5,5,0.98) 100%)`,
+            background: isLandscape
+              ? `linear-gradient(90deg, rgba(6,5,5,0.96) 0%, rgba(6,5,5,0.82) 44%, rgba(6,5,5,0.22) 78%, rgba(6,5,5,0.4) 100%), linear-gradient(180deg, rgba(6,5,5,0.3) 0%, rgba(6,5,5,0) 35%, rgba(6,5,5,0.75) 100%)`
+              : `radial-gradient(circle at 50% 34%, ${theme.beamPrimary} 0%, rgba(5,5,8,0.52) 66%, rgba(5,5,8,0.92) 100%), linear-gradient(180deg, rgba(6,5,5,0.48) 0%, rgba(6,5,5,0.06) 28%, rgba(6,5,5,0.72) 62%, rgba(6,5,5,0.98) 100%)`,
           }}
         />
 
-        {/* Subtle Top Archival Hairline */}
-        {caseDateline ? (
+        {isLandscape ? (
           <div
             style={{
               position: "absolute",
-              top: Math.round(78 * s),
-              left: 0,
-              right: 0,
+              left: Math.round(64 * s),
+              top: 0,
+              bottom: 0,
+              width: Math.round(690 * s),
               display: "flex",
+              flexDirection: "column",
               justifyContent: "center",
-              alignItems: "center",
-              gap: Math.round(14 * s),
+              gap: Math.round(18 * s),
             }}
           >
-            <div style={{ width: Math.round(42 * s), height: Math.max(2, Math.round(2 * s)), background: secondary }} />
-            <span
+            {caseDateline ? (
+              <div style={{ display: "flex", alignItems: "center", gap: Math.round(12 * s) }}>
+                <div style={{ width: Math.round(36 * s), height: Math.max(3, Math.round(3 * s)), background: secondary }} />
+                <span
+                  style={{
+                    color: secondary,
+                    fontFamily: theme.fontMono,
+                    fontSize: Math.round(18 * s),
+                    fontWeight: 800,
+                    letterSpacing: "0.16em",
+                  }}
+                >
+                  {caseDateline}
+                </span>
+              </div>
+            ) : null}
+            <div
               style={{
-                color: secondary,
-                fontFamily: theme.fontMono,
-                fontSize: Math.round(16 * s),
-                fontWeight: 700,
-                letterSpacing: "0.18em",
+                color: theme.textLight,
+                fontFamily: theme.fontDisplay,
+                fontSize: Math.round(72 * s),
+                fontWeight: 800,
+                lineHeight: 1.05,
+                textShadow: "0 10px 36px rgba(0,0,0,0.98)",
               }}
             >
-              {caseDateline}
-            </span>
-            <div style={{ width: Math.round(42 * s), height: Math.max(2, Math.round(2 * s)), background: secondary }} />
+              {headline}
+              <br />
+              <span style={{ color: secondary }}>{highlightTail}</span>
+            </div>
+            <div
+              style={{
+                maxWidth: "90%",
+                color: "rgba(248, 242, 230, 0.88)",
+                fontFamily: "'Segoe UI', sans-serif",
+                fontSize: Math.round(24 * s),
+                fontWeight: 500,
+                lineHeight: 1.38,
+              }}
+            >
+              {subline}
+            </div>
           </div>
-        ) : null}
+        ) : (
+          <>
+            {caseDateline ? (
+              <div
+                style={{
+                  position: "absolute",
+                  top: Math.round(78 * s),
+                  left: 0,
+                  right: 0,
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  gap: Math.round(14 * s),
+                }}
+              >
+                <div style={{ width: Math.round(42 * s), height: Math.max(2, Math.round(2 * s)), background: secondary }} />
+                <span
+                  style={{
+                    color: secondary,
+                    fontFamily: theme.fontMono,
+                    fontSize: Math.round(16 * s),
+                    fontWeight: 700,
+                    letterSpacing: "0.18em",
+                  }}
+                >
+                  {caseDateline}
+                </span>
+                <div style={{ width: Math.round(42 * s), height: Math.max(2, Math.round(2 * s)), background: secondary }} />
+              </div>
+            ) : null}
 
-        {/* Centered Monumental Documentary Poster Typography */}
-        <div
-          style={{
-            position: "absolute",
-            bottom: Math.round(128 * s),
-            left: Math.round(44 * s),
-            right: Math.round(44 * s),
-            textAlign: "center",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: Math.round(16 * s),
-          }}
-        >
-          <div
-            style={{
-              width: Math.round(72 * s),
-              height: Math.max(3, Math.round(3.5 * s)),
-              background: `linear-gradient(90deg, transparent, ${secondary}, transparent)`,
-            }}
-          />
-          <div
-            style={{
-              color: theme.textLight,
-              fontFamily: theme.fontDisplay,
-              fontSize: Math.round(58 * s),
-              fontWeight: 800,
-              lineHeight: 1.08,
-              textShadow: "0 10px 36px rgba(0,0,0,0.98)",
-            }}
-          >
-            {headline}
-            <br />
-            <span style={{ color: secondary }}>{highlightTail}</span>
-          </div>
-          <div
-            style={{
-              maxWidth: "92%",
-              color: "rgba(248, 242, 230, 0.86)",
-              fontFamily: "'Segoe UI', sans-serif",
-              fontSize: Math.round(22 * s),
-              fontWeight: 500,
-              lineHeight: 1.4,
-              textShadow: "0 4px 16px rgba(0,0,0,0.95)",
-            }}
-          >
-            {subline}
-          </div>
-        </div>
+            <div
+              style={{
+                position: "absolute",
+                bottom: Math.round(128 * s),
+                left: Math.round(44 * s),
+                right: Math.round(44 * s),
+                textAlign: "center",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: Math.round(16 * s),
+              }}
+            >
+              <div
+                style={{
+                  width: Math.round(72 * s),
+                  height: Math.max(3, Math.round(3.5 * s)),
+                  background: `linear-gradient(90deg, transparent, ${secondary}, transparent)`,
+                }}
+              />
+              <div
+                style={{
+                  color: theme.textLight,
+                  fontFamily: theme.fontDisplay,
+                  fontSize: Math.round(58 * s),
+                  fontWeight: 800,
+                  lineHeight: 1.08,
+                  textShadow: "0 10px 36px rgba(0,0,0,0.98)",
+                }}
+              >
+                {headline}
+                <br />
+                <span style={{ color: secondary }}>{highlightTail}</span>
+              </div>
+              <div
+                style={{
+                  maxWidth: "92%",
+                  color: "rgba(248, 242, 230, 0.86)",
+                  fontFamily: "'Segoe UI', sans-serif",
+                  fontSize: Math.round(22 * s),
+                  fontWeight: 500,
+                  lineHeight: 1.4,
+                  textShadow: "0 4px 16px rgba(0,0,0,0.95)",
+                }}
+              >
+                {subline}
+              </div>
+            </div>
+          </>
+        )}
       </AbsoluteFill>
     );
   }
 
-  // LAYOUT 3: Classic Archival Newspaper / Manuscript Front Page Cover
+  // LAYOUT 3: Classic Archival Newspaper / Manuscript Front Page Cover (9:16 Vertical & 16:9 2-Column)
   if (coverStyle === "archive-frontpage") {
     return (
-      <AbsoluteFill style={{ backgroundColor: theme.bgBase, alignItems: "center" }}>
+      <AbsoluteFill style={{ backgroundColor: theme.bgBase, alignItems: "center", justifyContent: "center" }}>
         <NoirBackdrop frame={28} theme={theme} accent={accent} secondary={secondary} />
 
         <div
           style={{
-            marginTop: Math.round(86 * s),
-            width: Math.round(628 * s),
-            height: Math.round(1108 * s),
+            width: Math.round((isLandscape ? 1160 : 628) * s),
+            height: Math.round((isLandscape ? 610 : 1108) * s),
             borderRadius: Math.round(8 * s),
             background: `linear-gradient(170deg, ${theme.paperLight} 0%, ${theme.paperMid} 70%, ${theme.paperDark} 100%)`,
-            padding: `${Math.round(32 * s)}px ${Math.round(30 * s)}px`,
+            padding: `${Math.round(28 * s)}px ${Math.round(32 * s)}px`,
             boxShadow: `0 ${Math.round(32 * s)}px ${Math.round(80 * s)}px rgba(0,0,0,0.88)`,
             display: "flex",
             flexDirection: "column",
             gap: Math.round(18 * s),
           }}
         >
-          {/* Masthead Rule */}
           <div
             style={{
               borderTop: `${Math.max(3, Math.round(3 * s))}px solid ${theme.inkDark}`,
@@ -667,64 +762,99 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
 
           <div
             style={{
-              color: theme.inkDark,
-              fontFamily: theme.fontDisplay,
-              fontSize: Math.round(48 * s),
-              fontWeight: 900,
-              lineHeight: 1.1,
+              flex: 1,
+              display: "flex",
+              flexDirection: isLandscape ? "row" : "column",
+              gap: Math.round(26 * s),
+              alignItems: isLandscape ? "center" : "stretch",
             }}
           >
-            {headline}{" "}
-            <span style={{ color: accent }}>{highlightTail}</span>
-          </div>
-
-          {/* Framed Archival Hero Photo */}
-          <div
-            style={{
-              width: "100%",
-              height: Math.round(540 * s),
-              border: `${Math.max(2, Math.round(2.5 * s))}px solid ${theme.inkDark}`,
-              overflow: "hidden",
-              background: "#141210",
-            }}
-          >
-            {heroImageSrc ? (
-              <Img
-                src={staticFile(heroImageSrc)}
+            <div
+              style={{
+                flex: isLandscape ? 1 : undefined,
+                display: "flex",
+                flexDirection: "column",
+                gap: Math.round(16 * s),
+              }}
+            >
+              <div
                 style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                  filter: "contrast(1.12) sepia(0.22) saturate(0.82)",
+                  color: theme.inkDark,
+                  fontFamily: theme.fontDisplay,
+                  fontSize: Math.round((isLandscape ? 54 : 48) * s),
+                  fontWeight: 900,
+                  lineHeight: 1.08,
                 }}
-              />
-            ) : null}
-          </div>
+              >
+                {headline}{" "}
+                <span style={{ color: accent }}>{highlightTail}</span>
+              </div>
+              {isLandscape ? (
+                <div
+                  style={{
+                    paddingTop: Math.round(12 * s),
+                    borderTop: `1px solid ${theme.inkDark}44`,
+                    color: theme.inkDark,
+                    fontFamily: "'Segoe UI', sans-serif",
+                    fontSize: Math.round(21 * s),
+                    fontWeight: 600,
+                    lineHeight: 1.42,
+                  }}
+                >
+                  {subline}
+                </div>
+              ) : null}
+            </div>
 
-          <div
-            style={{
-              paddingTop: Math.round(8 * s),
-              borderTop: `1px solid ${theme.inkDark}44`,
-              color: theme.inkDark,
-              fontFamily: "'Segoe UI', sans-serif",
-              fontSize: Math.round(22 * s),
-              fontWeight: 600,
-              lineHeight: 1.42,
-            }}
-          >
-            {subline}
+            <div
+              style={{
+                width: isLandscape ? Math.round(520 * s) : "100%",
+                height: isLandscape ? Math.round(455 * s) : Math.round(540 * s),
+                border: `${Math.max(2, Math.round(2.5 * s))}px solid ${theme.inkDark}`,
+                overflow: "hidden",
+                background: "#141210",
+              }}
+            >
+              {heroImageSrc ? (
+                <Img
+                  src={staticFile(heroImageSrc)}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    filter: "contrast(1.12) sepia(0.22) saturate(0.82)",
+                  }}
+                />
+              ) : null}
+            </div>
+
+            {!isLandscape ? (
+              <div
+                style={{
+                  paddingTop: Math.round(8 * s),
+                  borderTop: `1px solid ${theme.inkDark}44`,
+                  color: theme.inkDark,
+                  fontFamily: "'Segoe UI', sans-serif",
+                  fontSize: Math.round(22 * s),
+                  fontWeight: 600,
+                  lineHeight: 1.42,
+                }}
+              >
+                {subline}
+              </div>
+            ) : null}
           </div>
         </div>
       </AbsoluteFill>
     );
   }
 
-  // LAYOUT 1 (Default): Classic Evidence Board Red-String Cover
+  // LAYOUT 1 (Default): Evidence Board Red-String Cover (9:16 & 16:9)
   return (
     <AbsoluteFill style={{ backgroundColor: theme.bgBase }}>
       <NoirBackdrop frame={28} theme={theme} accent={accent} secondary={secondary} />
 
-      <div style={{ position: "absolute", inset: 0, transform: `translateY(${Math.round(-48 * s)}px)` }}>
+      <div style={{ position: "absolute", inset: 0, transform: `translateY(${Math.round((isLandscape ? -18 : -48) * s)}px)` }}>
         <EvidenceBoardScene
           data={{ kind: "evidence-board", cards, links }}
           theme={theme}
@@ -737,17 +867,19 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
 
       <AbsoluteFill
         style={{
-          background:
-            "radial-gradient(circle at 50% 34%, transparent 22%, rgba(5,7,11,0.58) 100%), linear-gradient(180deg, rgba(5,7,11,0.28) 0%, rgba(5,7,11,0) 24%, rgba(5,7,11,0.78) 62%, rgba(5,7,11,0.98) 100%)",
+          background: isLandscape
+            ? "linear-gradient(90deg, rgba(5,7,11,0.92) 0%, rgba(5,7,11,0.58) 46%, rgba(5,7,11,0.18) 100%), linear-gradient(180deg, rgba(5,7,11,0.2) 0%, rgba(5,7,11,0.84) 100%)"
+            : "radial-gradient(circle at 50% 34%, transparent 22%, rgba(5,7,11,0.58) 100%), linear-gradient(180deg, rgba(5,7,11,0.28) 0%, rgba(5,7,11,0) 24%, rgba(5,7,11,0.78) 62%, rgba(5,7,11,0.98) 100%)",
         }}
       />
 
       <div
         style={{
           position: "absolute",
-          bottom: Math.round(122 * s),
-          left: Math.round(44 * s),
-          right: Math.round(44 * s),
+          bottom: Math.round((isLandscape ? 58 : 122) * s),
+          left: Math.round((isLandscape ? 60 : 44) * s),
+          right: isLandscape ? undefined : Math.round(44 * s),
+          maxWidth: isLandscape ? Math.round(740 * s) : undefined,
           display: "flex",
           flexDirection: "column",
           gap: Math.round(14 * s),
@@ -784,9 +916,9 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
           style={{
             color: theme.textLight,
             fontFamily: theme.fontDisplay,
-            fontSize: Math.round(52 * s),
+            fontSize: Math.round((isLandscape ? 62 : 52) * s),
             fontWeight: 800,
-            lineHeight: 1.12,
+            lineHeight: 1.1,
             textShadow: "0 8px 32px rgba(0,0,0,0.96)",
           }}
         >
@@ -796,7 +928,7 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
 
         <div
           style={{
-            color: "rgba(243, 234, 216, 0.84)",
+            color: "rgba(243, 234, 216, 0.86)",
             fontFamily: "'Segoe UI', sans-serif",
             fontSize: Math.round(22 * s),
             fontWeight: 500,

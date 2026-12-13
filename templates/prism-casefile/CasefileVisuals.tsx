@@ -160,7 +160,8 @@ export const EvidenceBoardScene: React.FC<{
   const liveFrame = useCurrentFrame();
   const frame = staticFrame ?? liveFrame;
   const { width, height, fps } = useVideoConfig();
-  const s = width / 720;
+  const isLandscape = width > height;
+  const s = isLandscape ? height / 720 : width / 720;
   const progress = Math.min(1, frame / Math.max(1, durationInFrames));
   const ease = Easing.bezier(0.37, 0, 0.63, 1)(progress);
 
@@ -172,8 +173,8 @@ export const EvidenceBoardScene: React.FC<{
   const camRotX = interpolate(ease, [0, 1], [3.5, 1.2]);
 
   // Board occupies the clean center documentary stage (safe from top HUD & bottom captions)
-  const boardW = width * 0.92;
-  const boardH = height * 0.56;
+  const boardW = isLandscape ? width * 0.88 : width * 0.92;
+  const boardH = isLandscape ? height * 0.68 : height * 0.56;
   const cardById = new Map(data.cards.map((c) => [c.id, c]));
 
   return (
@@ -183,7 +184,7 @@ export const EvidenceBoardScene: React.FC<{
       {data.heading ? (
         <div
           style={{
-            marginTop: Math.round(112 * s),
+            marginTop: Math.round((isLandscape ? 54 : 112) * s),
             padding: `${Math.round(6 * s)}px ${Math.round(16 * s)}px`,
             borderLeft: `${Math.max(3, Math.round(3 * s))}px solid ${accent}`,
             background: "rgba(15, 18, 26, 0.78)",
@@ -205,7 +206,7 @@ export const EvidenceBoardScene: React.FC<{
           position: "relative",
           width: boardW,
           height: boardH,
-          marginTop: Math.round((data.heading ? 20 : 128) * s),
+          marginTop: Math.round((data.heading ? (isLandscape ? 14 : 20) : (isLandscape ? 66 : 128)) * s),
           perspective: `${Math.round(1350 * s)}px`,
         }}
       >
@@ -445,8 +446,9 @@ export const RedactedDocScene: React.FC<{
   durationInFrames: number;
 }> = ({ data, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
-  const { width, fps } = useVideoConfig();
-  const s = width / 720;
+  const { width, height, fps } = useVideoConfig();
+  const isLandscape = width > height;
+  const s = isLandscape ? height / 720 : width / 720;
   const progress = Math.min(1, frame / Math.max(1, durationInFrames));
   const ease = Easing.bezier(0.37, 0, 0.63, 1)(progress);
 
@@ -474,8 +476,8 @@ export const RedactedDocScene: React.FC<{
 
       <div
         style={{
-          marginTop: Math.round(176 * s),
-          width: Math.round(590 * s),
+          marginTop: Math.round((isLandscape ? 78 : 176) * s),
+          width: Math.round((isLandscape ? 840 : 590) * s),
           perspective: `${Math.round(1400 * s)}px`,
         }}
       >
@@ -656,12 +658,13 @@ export const RadarMapScene: React.FC<{
 }> = ({ data, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
-  const s = width / 720;
+  const isLandscape = width > height;
+  const s = isLandscape ? height / 720 : width / 720;
   const progress = Math.min(1, frame / Math.max(1, durationInFrames));
   const ease = Easing.bezier(0.37, 0, 0.63, 1)(progress);
 
-  const mapW = width * 0.9;
-  const mapH = height * 0.54;
+  const mapW = isLandscape ? width * 0.86 : width * 0.9;
+  const mapH = isLandscape ? height * 0.66 : height * 0.54;
   const sweepDeg = (frame * 2.4) % 360;
   const mapScale = interpolate(ease, [0, 1], [1.0, 1.08]);
   const pinById = new Map(data.pins.map((p) => [p.id, p]));
@@ -673,7 +676,7 @@ export const RadarMapScene: React.FC<{
       {/* Top Region & Coordinate Readout */}
       <div
         style={{
-          marginTop: Math.round(112 * s),
+          marginTop: Math.round((isLandscape ? 54 : 112) * s),
           width: mapW,
           display: "flex",
           justifyContent: "space-between",
@@ -925,14 +928,153 @@ export const TimelineLogScene: React.FC<{
   durationInFrames: number;
 }> = ({ data, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
-  const { width, fps } = useVideoConfig();
-  const s = width / 720;
+  const { width, height, fps } = useVideoConfig();
+  const isLandscape = width > height;
+  const s = isLandscape ? height / 720 : width / 720;
   const progress = Math.min(1, frame / Math.max(1, durationInFrames));
   const spineHeight = interpolate(progress, [0, 0.85], [0, 100], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
   const count = Math.max(1, data.entries.length);
+
+  // Horizontal Widescreen Timeline for 16:9 YouTube Long
+  if (isLandscape) {
+    return (
+      <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
+        <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
+
+        <div
+          style={{
+            marginTop: Math.round(92 * s),
+            width: Math.round(1120 * s),
+          }}
+        >
+          <div
+            style={{
+              color: theme.textLight,
+              fontFamily: theme.fontDisplay,
+              fontSize: Math.round(32 * s),
+              fontWeight: 700,
+              marginBottom: Math.round(44 * s),
+              paddingLeft: Math.round(16 * s),
+              borderLeft: `${Math.max(4, Math.round(4 * s))}px solid ${accent}`,
+            }}
+          >
+            {data.heading}
+          </div>
+
+          <div style={{ position: "relative", paddingTop: Math.round(36 * s) }}>
+            {/* Animated Horizontal Spine */}
+            <div
+              style={{
+                position: "absolute",
+                top: Math.round(12 * s),
+                left: Math.round(24 * s),
+                right: Math.round(24 * s),
+                height: Math.max(3, Math.round(3 * s)),
+                background: "rgba(255,255,255,0.12)",
+              }}
+            >
+              <div
+                style={{
+                  height: "100%",
+                  width: `${spineHeight}%`,
+                  background: `linear-gradient(90deg, ${secondary}, ${accent})`,
+                  boxShadow: `0 0 ${Math.round(12 * s)}px ${accent}`,
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                gap: Math.round(22 * s),
+                alignItems: "stretch",
+              }}
+            >
+              {data.entries.map((entry, idx) => {
+                const enterFrame = Math.round((idx / count) * durationInFrames * 0.65);
+                const pop = spring({
+                  frame: Math.max(0, frame - enterFrame),
+                  fps,
+                  config: { damping: 16, stiffness: 140 },
+                });
+                const isCrit = Boolean(entry.critical);
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      flex: 1,
+                      position: "relative",
+                      padding: `${Math.round(22 * s)}px ${Math.round(22 * s)}px`,
+                      borderRadius: Math.round(12 * s),
+                      background: isCrit
+                        ? "linear-gradient(155deg, rgba(127, 29, 29, 0.45) 0%, rgba(18, 14, 18, 0.92) 100%)"
+                        : "rgba(17, 20, 28, 0.88)",
+                      border: `1px solid ${isCrit ? accent : "rgba(243, 234, 216, 0.16)"}`,
+                      boxShadow: `0 ${Math.round(14 * s)}px ${Math.round(32 * s)}px rgba(0,0,0,0.6)`,
+                      opacity: pop,
+                      transform: `translateY(${(1 - pop) * 24 * s}px)`,
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: -Math.round(32 * s),
+                        left: Math.round(24 * s),
+                        width: Math.round(16 * s),
+                        height: Math.round(16 * s),
+                        borderRadius: 999,
+                        background: isCrit ? accent : secondary,
+                        border: `${Math.max(2, Math.round(2.5 * s))}px solid ${theme.bgBase}`,
+                        boxShadow: `0 0 ${Math.round(12 * s)}px ${isCrit ? accent : secondary}`,
+                      }}
+                    />
+                    <div
+                      style={{
+                        color: isCrit ? "#FCA5A5" : secondary,
+                        fontFamily: theme.fontMono,
+                        fontSize: Math.round(15 * s),
+                        fontWeight: 700,
+                        letterSpacing: "0.06em",
+                      }}
+                    >
+                      {entry.time}
+                    </div>
+                    <div
+                      style={{
+                        marginTop: Math.round(8 * s),
+                        color: theme.textLight,
+                        fontFamily: theme.fontDisplay,
+                        fontSize: Math.round(22 * s),
+                        fontWeight: 700,
+                        lineHeight: 1.22,
+                      }}
+                    >
+                      {entry.title}
+                    </div>
+                    <div
+                      style={{
+                        marginTop: Math.round(10 * s),
+                        color: "rgba(243, 234, 216, 0.8)",
+                        fontFamily: "'Segoe UI', sans-serif",
+                        fontSize: Math.round(16 * s),
+                        lineHeight: 1.42,
+                      }}
+                    >
+                      {entry.detail}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
@@ -1084,8 +1226,9 @@ export const PhotoDossierScene: React.FC<{
   durationInFrames: number;
 }> = ({ data, theme = CASEFILE_VISUAL_STYLES["noir-crime"], accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
-  const { width, fps } = useVideoConfig();
-  const s = width / 720;
+  const { width, height, fps } = useVideoConfig();
+  const isLandscape = width > height;
+  const s = isLandscape ? height / 720 : width / 720;
   const progress = Math.min(1, frame / Math.max(1, durationInFrames));
   const ease = Easing.bezier(0.37, 0, 0.63, 1)(progress);
 
@@ -1106,6 +1249,149 @@ export const PhotoDossierScene: React.FC<{
     fps,
     config: { damping: 12, stiffness: 220 },
   });
+
+  // Widescreen 16:9 Layout: Archival Polaroid Left + Editorial Note Card Right
+  if (isLandscape) {
+    return (
+      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
+        <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: Math.round(48 * s),
+            width: Math.round(1120 * s),
+            marginBottom: Math.round(48 * s),
+            perspective: `${Math.round(1400 * s)}px`,
+          }}
+        >
+          {/* Left: Tilted Archival Photo Frame */}
+          <div
+            style={{
+              position: "relative",
+              width: Math.round(560 * s),
+              padding: `${Math.round(18 * s)}px ${Math.round(18 * s)}px ${Math.round(24 * s)}px`,
+              borderRadius: Math.round(8 * s),
+              background: `linear-gradient(165deg, ${theme.paperLight} 0%, ${theme.paperMid} 72%, ${theme.paperDark} 100%)`,
+              boxShadow: `0 ${Math.round(28 * s)}px ${Math.round(64 * s)}px rgba(0,0,0,0.85)`,
+              transform: `scale(${(0.92 + cardPop * 0.08) * cardScale}) rotateY(${cardRotY}deg) rotateZ(${cardRotZ}deg)`,
+            }}
+          >
+            <div
+              style={{
+                position: "relative",
+                width: "100%",
+                height: Math.round(375 * s),
+                borderRadius: Math.round(4 * s),
+                overflow: "hidden",
+                background: "#0C0E14",
+              }}
+            >
+              <Img
+                src={staticFile(data.imageSrc)}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  transform: `scale(${imgScale})`,
+                  filter: "contrast(1.08) saturate(0.88)",
+                }}
+              />
+              {data.archiveLabel ? (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: Math.round(14 * s),
+                    left: Math.round(14 * s),
+                    padding: `${Math.round(5 * s)}px ${Math.round(12 * s)}px`,
+                    borderRadius: Math.round(4 * s),
+                    background: "rgba(9, 11, 16, 0.86)",
+                    borderLeft: `${Math.max(3, Math.round(3 * s))}px solid ${accent}`,
+                    color: theme.textLight,
+                    fontFamily: theme.fontMono,
+                    fontSize: Math.round(13 * s),
+                    fontWeight: 700,
+                    letterSpacing: "0.08em",
+                  }}
+                >
+                  {data.archiveLabel}
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Right: Documentary Context + Stamp */}
+          <div
+            style={{
+              flex: 1,
+              position: "relative",
+              display: "flex",
+              flexDirection: "column",
+              gap: Math.round(18 * s),
+              opacity: cardPop,
+              transform: `translateX(${(1 - cardPop) * 32 * s}px)`,
+            }}
+          >
+            <div
+              style={{
+                width: Math.round(64 * s),
+                height: Math.max(3, Math.round(4 * s)),
+                background: `linear-gradient(90deg, ${accent}, ${secondary})`,
+              }}
+            />
+            <div
+              style={{
+                color: theme.textLight,
+                fontFamily: theme.fontDisplay,
+                fontSize: Math.round(42 * s),
+                fontWeight: 800,
+                lineHeight: 1.15,
+                textShadow: "0 6px 24px rgba(0,0,0,0.9)",
+              }}
+            >
+              {data.headline}
+            </div>
+            {data.note ? (
+              <div
+                style={{
+                  color: "rgba(248, 242, 230, 0.84)",
+                  fontFamily: "'Segoe UI', sans-serif",
+                  fontSize: Math.round(21 * s),
+                  lineHeight: 1.48,
+                }}
+              >
+                {data.note}
+              </div>
+            ) : null}
+            {data.stamp && frame >= stampStart ? (
+              <div
+                style={{
+                  alignSelf: "flex-start",
+                  marginTop: Math.round(8 * s),
+                  padding: `${Math.round(7 * s)}px ${Math.round(20 * s)}px`,
+                  border: `${Math.max(3, Math.round(3.5 * s))}px solid ${secondary}`,
+                  borderRadius: Math.round(6 * s),
+                  color: secondary,
+                  fontFamily: "'Impact', 'Segoe UI', sans-serif",
+                  fontSize: Math.round(24 * s),
+                  fontWeight: 900,
+                  letterSpacing: "0.14em",
+                  textTransform: "uppercase",
+                  opacity: stampProg * 0.9,
+                  transform: `rotate(-6deg) scale(${interpolate(stampProg, [0, 1], [1.6, 1])})`,
+                }}
+              >
+                {data.stamp}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>

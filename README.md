@@ -46,11 +46,13 @@ Never repeat a bar chart on every podcast clip—pick the exact 3D metaphor matc
 
 ![10-Variant Three.js 3D Gallery](assets/previews/3d-variants-gallery.png)
 
-#### 2.5D & Cinematic Mystery / Folklore Documentary Engine (`prism-casefile` v2.0 — `scaffold_casefile.py`)
+#### 2.5D & Cinematic Documentary Engine — Native 9:16 Shorts & 16:9 YouTube Long (`prism-casefile` v2.5)
 
-Anti-monotone, pure Remotion 4 + SVG documentary kit with **4 era/mood visual styles** (`noir-crime`, `keraton-manuscript`, `cold-archive`, `sepia-folklore` with dynamic caption styles), **9 reusable scenes** (`fullbleed-cinema`, `photo-collage`, `split-compare`, `quote-manuscript`, `photo-dossier`, `evidence-board`, `redacted-doc`, `radar-map`, `timeline-log`), **3 cover layouts** (`evidence-board`, `fullbleed-poster`, `archive-frontpage`), flat local-photo ingest, auto-ducked `tense-pulse` BGM, and offline investigation SFX (`boom.wav`, `shutter.wav`, `typewriter.wav`):
+Anti-monotone, pure Remotion 4 + SVG documentary kit that **auto-adapts to both `9:16` Shorts and `16:9` YouTube Long (`1920×1080` / `1280×720`)**: **4 era/mood visual styles** (`noir-crime`, `keraton-manuscript`, `cold-archive`, `sepia-folklore`), **11 reusable scenes** (`chapter-title`, `video-broll` for weaving muted YouTube footage via `fetch_broll.py`, `fullbleed-cinema`, `photo-collage`, `split-compare`, `quote-manuscript`, `photo-dossier`, `evidence-board`, `redacted-doc`, `radar-map`, `timeline-log`), **3 Cover & `1280×720` YouTube Thumbnail layouts**, flat local-photo ingest, auto `00:00` YouTube chapters (`export_chapters.py`), and auto-ducked `tense-pulse` BGM:
 
 ![2.5D Mystery Investigation Casefile Gallery](assets/previews/casefile-mystery-preview.png)
+
+![YouTube Long 16:9 Documentary Preview](assets/previews/youtube-long-16x9-preview.png)
 
 ---
 
@@ -195,8 +197,12 @@ python scripts/setup_runtime.py --link prism-clips/my-video/remotion-project
 # 10. Scaffold the reusable Prism Diorama 3.1 3D Engine (0 tokens to reuse across every new Short!)
 python scripts/scaffold_diorama.py prism-clips/my-video/remotion-project/src
 
-# 10b. Or scaffold the 2.5D Mystery & Investigation Casefile Engine (red-string board, redacted docs, radar map, timeline!)
+# 10b. Or scaffold the 2.5D & 16:9 YouTube Long Casefile Engine (11 scenes, 4 styles, 3 cover/thumbnail layouts!)
 python scripts/scaffold_casefile.py prism-clips/my-mystery/remotion-project/src
+
+# 10c. YouTube Long B-Roll Fetcher (section-only muted 30fps CFR 1920x1080) & Auto Chapters / Lossless Concat
+python scripts/fetch_broll.py --url "<YOUTUBE_URL>" --section "00:01:12-00:01:24" --name broll-01 --size 1920x1080 --out-dir public/broll
+python scripts/export_chapters.py --scenes src/data/chapters.json --fps 30 --out ready-to-upload/chapters.txt
 
 # 11. Zero-token Automated Render QA Gate (black/frozen frames, A/V sync, -14 LUFS) + 3x2 Contact Sheet PNG
 python scripts/verify_render.py out/video.mp4 --contact-sheet out/qa-contact-sheet.png
@@ -238,6 +244,8 @@ prism-cut/
     ├── scaffold_casefile.py                  # 1-command installer for 2.5D mystery/investigation casefile templates
     ├── scaffold_diorama.py                   # 1-command installer for the reusable Prism Diorama 3D engine
     ├── fetch_media.py                        # Bandwidth-smart yt-dlp subtitle & section-only downloader
+    ├── fetch_broll.py                        # YouTube Long B-roll section fetcher (muted 30fps CFR 1920x1080 + source credit metadata)
+    ├── export_chapters.py                    # Auto YouTube 00:00 chapter exporter & lossless chunked MP4 concatenator
     ├── smart_crop.py                         # 16:9 -> 9:16 OpenCV EMA face tracker & 2-speaker podcast split
     ├── enhance_audio.py                      # Two-pass -14 LUFS voice cleaner & normalizer
     ├── detect_cuts.py                        # Adaptive FFmpeg silence detector & cut-list generator

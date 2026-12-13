@@ -3,6 +3,7 @@ import {
   AbsoluteFill,
   Easing,
   Img,
+  OffthreadVideo,
   interpolate,
   spring,
   staticFile,
@@ -12,10 +13,12 @@ import {
 import type { CasefileThemePalette } from "./CasefileThemes";
 import { EvidenceGlyph, NoirBackdrop } from "./CasefileVisuals";
 import type {
+  ChapterTitleSceneData,
   FullbleedCinemaSceneData,
   PhotoCollageSceneData,
   QuoteManuscriptSceneData,
   SplitCompareSceneData,
+  VideoBrollSceneData,
 } from "./types";
 
 const DUST_SEEDS = Array.from({ length: 18 }, (_, i) => ({
@@ -26,8 +29,13 @@ const DUST_SEEDS = Array.from({ length: 18 }, (_, i) => ({
   phase: i * 1.1,
 }));
 
+function getScale(width: number, height: number): { isLandscape: boolean; s: number } {
+  const isLandscape = width > height;
+  return { isLandscape, s: isLandscape ? height / 720 : width / 720 };
+}
+
 /**
- * SCENE 6 (v2.0): Full-Bleed Cinematic Photo with Ken Burns Parallax & Atmospheric Dust
+ * SCENE 6: Full-Bleed Cinematic Photo with Ken Burns Parallax & Atmospheric Dust (9:16 & 16:9 Native)
  */
 export const FullbleedCinemaScene: React.FC<{
   data: FullbleedCinemaSceneData;
@@ -38,7 +46,7 @@ export const FullbleedCinemaScene: React.FC<{
 }> = ({ data, theme, accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
-  const s = width / 720;
+  const { isLandscape, s } = getScale(width, height);
   const progress = Math.min(1, frame / Math.max(1, durationInFrames));
   const ease = Easing.bezier(0.37, 0, 0.63, 1)(progress);
 
@@ -84,10 +92,11 @@ export const FullbleedCinemaScene: React.FC<{
         }}
       />
 
-      {/* Atmospheric Color Grade & Deep Documentary Scrim */}
       <AbsoluteFill
         style={{
-          background: `radial-gradient(circle at 50% 38%, ${theme.beamPrimary} 0%, rgba(5,6,9,0.58) 72%, rgba(5,6,9,0.88) 100%), linear-gradient(180deg, rgba(6,6,8,0.68) 0%, rgba(6,6,8,0.18) 28%, rgba(6,6,8,0.22) 58%, rgba(6,6,8,0.92) 100%)`,
+          background: isLandscape
+            ? `linear-gradient(90deg, rgba(6,6,8,0.86) 0%, rgba(6,6,8,0.42) 48%, rgba(6,6,8,0.18) 100%), linear-gradient(180deg, rgba(6,6,8,0.45) 0%, rgba(6,6,8,0.08) 32%, rgba(6,6,8,0.88) 100%)`
+            : `radial-gradient(circle at 50% 38%, ${theme.beamPrimary} 0%, rgba(5,6,9,0.58) 72%, rgba(5,6,9,0.88) 100%), linear-gradient(180deg, rgba(6,6,8,0.68) 0%, rgba(6,6,8,0.18) 28%, rgba(6,6,8,0.22) 58%, rgba(6,6,8,0.92) 100%)`,
         }}
       />
 
@@ -114,13 +123,15 @@ export const FullbleedCinemaScene: React.FC<{
         })}
       </svg>
 
-      {/* Clean Documentary Title Block in Upper-Middle Safe Zone */}
+      {/* Editorial Title Block (Lower-Left in 16:9 YouTube Long; Upper-Middle in 9:16 Shorts) */}
       <div
         style={{
           position: "absolute",
-          top: Math.round(170 * s),
-          left: Math.round(48 * s),
-          right: Math.round(48 * s),
+          top: isLandscape ? undefined : Math.round(170 * s),
+          bottom: isLandscape ? Math.round(138 * s) : undefined,
+          left: Math.round((isLandscape ? 82 : 48) * s),
+          right: isLandscape ? undefined : Math.round(48 * s),
+          maxWidth: isLandscape ? Math.round(740 * s) : undefined,
           opacity: textOp,
           transform: `translateY(${textY}px)`,
         }}
@@ -161,9 +172,9 @@ export const FullbleedCinemaScene: React.FC<{
           style={{
             color: theme.textLight,
             fontFamily: theme.fontDisplay,
-            fontSize: Math.round(48 * s),
+            fontSize: Math.round((isLandscape ? 54 : 48) * s),
             fontWeight: 800,
-            lineHeight: 1.14,
+            lineHeight: 1.12,
             textShadow: "0 8px 34px rgba(0,0,0,0.95)",
           }}
         >
@@ -174,10 +185,10 @@ export const FullbleedCinemaScene: React.FC<{
           <div
             style={{
               marginTop: Math.round(14 * s),
-              maxWidth: "90%",
-              color: "rgba(250, 244, 232, 0.86)",
+              maxWidth: "92%",
+              color: "rgba(250, 244, 232, 0.88)",
               fontFamily: "'Segoe UI', sans-serif",
-              fontSize: Math.round(20 * s),
+              fontSize: Math.round((isLandscape ? 21 : 20) * s),
               fontWeight: 500,
               lineHeight: 1.4,
               textShadow: "0 4px 18px rgba(0,0,0,0.95)",
@@ -192,7 +203,7 @@ export const FullbleedCinemaScene: React.FC<{
 };
 
 /**
- * SCENE 7 (v2.0): Multi-Photo Archival Collage / Stacked Clippings (ideal for 2-4 local photos!)
+ * SCENE 7: Multi-Photo Archival Collage / Stacked Clippings (9:16 Staggered & 16:9 Horizontal Gallery)
  */
 export const PhotoCollageScene: React.FC<{
   data: PhotoCollageSceneData;
@@ -202,15 +213,14 @@ export const PhotoCollageScene: React.FC<{
   durationInFrames: number;
 }> = ({ data, theme, accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
-  const { width, fps } = useVideoConfig();
-  const s = width / 720;
+  const { width, height, fps } = useVideoConfig();
+  const { isLandscape, s } = getScale(width, height);
   const photos = data.photos.slice(0, 4);
   const count = Math.max(1, photos.length);
   const progress = Math.min(1, frame / Math.max(1, durationInFrames));
   const activeIdx = Math.min(count - 1, Math.floor(progress * count));
 
-  // Responsive staggered gallery positions inside the central stage
-  const layouts: Record<
+  const portraitLayouts: Record<
     number,
     Array<{ left: number; top: number; w: number; h: number; rot: number }>
   > = {
@@ -232,7 +242,29 @@ export const PhotoCollageScene: React.FC<{
     ],
   };
 
-  const slots = layouts[count] ?? layouts[3];
+  const landscapeLayouts: Record<
+    number,
+    Array<{ left: number; top: number; w: number; h: number; rot: number }>
+  > = {
+    1: [{ left: 320, top: 130, w: 640, h: 420, rot: -1.2 }],
+    2: [
+      { left: 110, top: 148, w: 500, h: 380, rot: -3 },
+      { left: 670, top: 162, w: 500, h: 380, rot: 2.8 },
+    ],
+    3: [
+      { left: 72, top: 166, w: 365, h: 340, rot: -3.5 },
+      { left: 458, top: 138, w: 365, h: 340, rot: 1.2 },
+      { left: 842, top: 172, w: 365, h: 340, rot: 3.2 },
+    ],
+    4: [
+      { left: 52, top: 170, w: 282, h: 320, rot: -3.2 },
+      { left: 350, top: 142, w: 282, h: 320, rot: 2.2 },
+      { left: 648, top: 168, w: 282, h: 320, rot: -2.0 },
+      { left: 946, top: 146, w: 282, h: 320, rot: 3.0 },
+    ],
+  };
+
+  const slots = (isLandscape ? landscapeLayouts : portraitLayouts)[count] ?? portraitLayouts[3];
 
   return (
     <AbsoluteFill style={{ alignItems: "center" }}>
@@ -241,7 +273,7 @@ export const PhotoCollageScene: React.FC<{
       {data.heading ? (
         <div
           style={{
-            marginTop: Math.round(92 * s),
+            marginTop: Math.round((isLandscape ? 54 : 92) * s),
             padding: `${Math.round(6 * s)}px ${Math.round(18 * s)}px`,
             borderLeft: `${Math.max(3, Math.round(3.5 * s))}px solid ${secondary}`,
             background: "rgba(10, 9, 8, 0.78)",
@@ -358,7 +390,7 @@ export const PhotoCollageScene: React.FC<{
 };
 
 /**
- * SCENE 8 (v2.0): Split-Screen Comparison (MITOS vs FAKTA / DULU vs SEKARANG)
+ * SCENE 8: Split-Screen Comparison (Top/Bottom in 9:16 Shorts; Left vs Right in 16:9 YouTube Long!)
  */
 export const SplitCompareScene: React.FC<{
   data: SplitCompareSceneData;
@@ -368,8 +400,8 @@ export const SplitCompareScene: React.FC<{
   durationInFrames: number;
 }> = ({ data, theme, accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
-  const { width, fps } = useVideoConfig();
-  const s = width / 720;
+  const { width, height, fps } = useVideoConfig();
+  const { isLandscape, s } = getScale(width, height);
 
   const topPop = spring({ frame, fps, config: { damping: 16, stiffness: 130 } });
   const botPop = spring({
@@ -393,8 +425,8 @@ export const SplitCompareScene: React.FC<{
       <div
         style={{
           position: "relative",
-          width: Math.round(610 * s),
-          height: Math.round(310 * s),
+          width: Math.round((isLandscape ? 520 : 610) * s),
+          height: Math.round((isLandscape ? 430 : 310) * s),
           borderRadius: Math.round(14 * s),
           overflow: "hidden",
           background: theme.bgSurface,
@@ -435,7 +467,7 @@ export const SplitCompareScene: React.FC<{
             display: "flex",
             flexDirection: "column",
             justifyContent: "center",
-            gap: Math.round(12 * s),
+            gap: Math.round(14 * s),
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -462,7 +494,7 @@ export const SplitCompareScene: React.FC<{
             style={{
               color: theme.textLight,
               fontFamily: theme.fontDisplay,
-              fontSize: Math.round(30 * s),
+              fontSize: Math.round((isLandscape ? 33 : 30) * s),
               fontWeight: 800,
               lineHeight: 1.18,
             }}
@@ -472,10 +504,10 @@ export const SplitCompareScene: React.FC<{
 
           <div
             style={{
-              color: "rgba(248, 242, 230, 0.84)",
+              color: "rgba(248, 242, 230, 0.86)",
               fontFamily: "'Segoe UI', sans-serif",
-              fontSize: Math.round(18 * s),
-              lineHeight: 1.4,
+              fontSize: Math.round((isLandscape ? 19 : 18) * s),
+              lineHeight: 1.44,
             }}
           >
             {spec.detail}
@@ -486,14 +518,19 @@ export const SplitCompareScene: React.FC<{
   };
 
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "flex-start" }}>
+    <AbsoluteFill
+      style={{
+        alignItems: "center",
+        justifyContent: isLandscape ? "center" : "flex-start",
+      }}
+    >
       <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
 
       <div
         style={{
-          marginTop: Math.round(138 * s),
+          marginTop: isLandscape ? -Math.round(28 * s) : Math.round(138 * s),
           display: "flex",
-          flexDirection: "column",
+          flexDirection: isLandscape ? "row" : "column",
           alignItems: "center",
           gap: Math.round(20 * s),
           position: "relative",
@@ -501,12 +538,12 @@ export const SplitCompareScene: React.FC<{
       >
         {renderPanel(data.top, topPop, -45)}
 
-        {/* Glowing Center Divider Badge */}
+        {/* Glowing Center Divider Badge (Vertical in 16:9, Horizontal in 9:16) */}
         <div
           style={{
             position: "relative",
-            width: Math.round(560 * s),
-            height: Math.round(32 * s),
+            width: isLandscape ? Math.round(64 * s) : Math.round(560 * s),
+            height: isLandscape ? Math.round(380 * s) : Math.round(32 * s),
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -517,16 +554,21 @@ export const SplitCompareScene: React.FC<{
           <div
             style={{
               position: "absolute",
-              left: 0,
-              right: 0,
-              height: Math.max(2, Math.round(2 * s)),
-              background: `linear-gradient(90deg, transparent, ${secondary}, transparent)`,
+              left: isLandscape ? "50%" : 0,
+              right: isLandscape ? undefined : 0,
+              top: isLandscape ? 0 : "50%",
+              bottom: isLandscape ? 0 : undefined,
+              width: isLandscape ? Math.max(2, Math.round(2 * s)) : undefined,
+              height: isLandscape ? undefined : Math.max(2, Math.round(2 * s)),
+              background: isLandscape
+                ? `linear-gradient(180deg, transparent, ${secondary}, transparent)`
+                : `linear-gradient(90deg, transparent, ${secondary}, transparent)`,
             }}
           />
           <div
             style={{
               position: "relative",
-              padding: `${Math.round(5 * s)}px ${Math.round(20 * s)}px`,
+              padding: `${Math.round(6 * s)}px ${Math.round(18 * s)}px`,
               borderRadius: 999,
               background: theme.bgBase,
               border: `2px solid ${secondary}`,
@@ -548,7 +590,7 @@ export const SplitCompareScene: React.FC<{
 };
 
 /**
- * SCENE 9 (v2.0): Monumental Documentary Quote / Key Term Manuscript Reveal
+ * SCENE 9: Monumental Documentary Quote / Key Term Manuscript Reveal (9:16 & 16:9 Native)
  */
 export const QuoteManuscriptScene: React.FC<{
   data: QuoteManuscriptSceneData;
@@ -558,14 +600,19 @@ export const QuoteManuscriptScene: React.FC<{
   durationInFrames: number;
 }> = ({ data, theme, accent, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
-  const { width } = useVideoConfig();
-  const s = width / 720;
+  const { width, height } = useVideoConfig();
+  const { isLandscape, s } = getScale(width, height);
   const progress = Math.min(1, frame / Math.max(1, durationInFrames));
   const ease = Easing.bezier(0.22, 1, 0.36, 1)(Math.min(1, frame / 28));
   const bgScale = interpolate(progress, [0, 1], [1.06, 1.15]);
 
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "flex-start" }}>
+    <AbsoluteFill
+      style={{
+        alignItems: "center",
+        justifyContent: isLandscape ? "center" : "flex-start",
+      }}
+    >
       <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
 
       {data.backdropImageSrc ? (
@@ -587,8 +634,8 @@ export const QuoteManuscriptScene: React.FC<{
         style={{
           position: "relative",
           zIndex: 4,
-          marginTop: Math.round(265 * s),
-          width: Math.round(580 * s),
+          marginTop: isLandscape ? -Math.round(32 * s) : Math.round(265 * s),
+          width: Math.round((isLandscape ? 920 : 580) * s),
           textAlign: "center",
           opacity: ease,
           transform: `translateY(${(1 - ease) * 24 * s}px)`,
@@ -600,7 +647,7 @@ export const QuoteManuscriptScene: React.FC<{
       >
         <div
           style={{
-            width: Math.round(74 * s),
+            width: Math.round(84 * s),
             height: Math.max(2, Math.round(3 * s)),
             background: `linear-gradient(90deg, transparent, ${secondary}, transparent)`,
           }}
@@ -625,7 +672,7 @@ export const QuoteManuscriptScene: React.FC<{
           style={{
             color: theme.textLight,
             fontFamily: theme.fontDisplay,
-            fontSize: Math.round(44 * s),
+            fontSize: Math.round((isLandscape ? 46 : 44) * s),
             fontWeight: 700,
             fontStyle: "italic",
             lineHeight: 1.24,
@@ -651,12 +698,281 @@ export const QuoteManuscriptScene: React.FC<{
 
         <div
           style={{
-            width: Math.round(74 * s),
+            width: Math.round(84 * s),
             height: Math.max(2, Math.round(3 * s)),
             background: `linear-gradient(90deg, transparent, ${accent}, transparent)`,
           }}
         />
       </div>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * SCENE 10 (v2.5): Documentary Chapter Title Card (Netflix / Lemmino Chapter Interstitial for YouTube Long)
+ */
+export const ChapterTitleScene: React.FC<{
+  data: ChapterTitleSceneData;
+  theme: CasefileThemePalette;
+  accent: string;
+  secondary: string;
+  durationInFrames: number;
+}> = ({ data, theme, accent, secondary, durationInFrames }) => {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const { isLandscape, s } = getScale(width, height);
+  const progress = Math.min(1, frame / Math.max(1, durationInFrames));
+  const enter = Easing.bezier(0.22, 1, 0.36, 1)(Math.min(1, frame / 24));
+  const lineW = interpolate(enter, [0, 1], [10, isLandscape ? 160 : 96]);
+  const bgScale = interpolate(progress, [0, 1], [1.04, 1.12]);
+
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+      <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
+
+      {data.backdropImageSrc ? (
+        <AbsoluteFill style={{ overflow: "hidden" }}>
+          <Img
+            src={staticFile(data.backdropImageSrc)}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              transform: `scale(${bgScale})`,
+              filter: "blur(8px) brightness(0.28) saturate(0.65)",
+            }}
+          />
+        </AbsoluteFill>
+      ) : null}
+
+      <div
+        style={{
+          position: "relative",
+          zIndex: 5,
+          maxWidth: Math.round((isLandscape ? 940 : 600) * s),
+          padding: `0 ${Math.round(32 * s)}px`,
+          textAlign: "center",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: Math.round(18 * s),
+          opacity: enter,
+          transform: `scale(${0.95 + enter * 0.05})`,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: Math.round(18 * s) }}>
+          <div
+            style={{
+              width: Math.round(lineW * s),
+              height: Math.max(2, Math.round(2 * s)),
+              background: `linear-gradient(90deg, transparent, ${secondary})`,
+            }}
+          />
+          <span
+            style={{
+              color: secondary,
+              fontFamily: theme.fontMono,
+              fontSize: Math.round(18 * s),
+              fontWeight: 800,
+              letterSpacing: "0.24em",
+              textTransform: "uppercase",
+            }}
+          >
+            {data.chapterLabel}
+          </span>
+          <div
+            style={{
+              width: Math.round(lineW * s),
+              height: Math.max(2, Math.round(2 * s)),
+              background: `linear-gradient(90deg, ${secondary}, transparent)`,
+            }}
+          />
+        </div>
+
+        <div
+          style={{
+            color: theme.textLight,
+            fontFamily: theme.fontDisplay,
+            fontSize: Math.round((isLandscape ? 64 : 52) * s),
+            fontWeight: 800,
+            lineHeight: 1.12,
+            letterSpacing: "-0.01em",
+            textShadow: "0 12px 40px rgba(0,0,0,0.96)",
+          }}
+        >
+          {data.title}
+        </div>
+
+        {data.subtitle ? (
+          <div
+            style={{
+              maxWidth: "86%",
+              color: "rgba(248, 242, 230, 0.8)",
+              fontFamily: "'Segoe UI', sans-serif",
+              fontSize: Math.round((isLandscape ? 22 : 20) * s),
+              fontWeight: 500,
+              lineHeight: 1.45,
+            }}
+          >
+            {data.subtitle}
+          </div>
+        ) : null}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * SCENE 11 (v2.5): Muted YouTube / Archival Video B-Roll Scene (Fullbleed Cinema or Framed Archive)
+ * Plays external B-roll clips fetched via `scripts/fetch_broll.py` underneath the user's VO + BGM.
+ */
+export const VideoBrollScene: React.FC<{
+  data: VideoBrollSceneData;
+  theme: CasefileThemePalette;
+  accent: string;
+  secondary: string;
+  durationInFrames: number;
+}> = ({ data, theme, accent, secondary, durationInFrames }) => {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const { isLandscape, s } = getScale(width, height);
+  const progress = Math.min(1, frame / Math.max(1, durationInFrames));
+  const subtleZoom = interpolate(progress, [0, 1], [1.0, 1.06]);
+  const textOp = interpolate(frame, [6, 20], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  const videoFilter =
+    theme.id === "cold-archive"
+      ? "contrast(1.1) saturate(0.68) brightness(0.88)"
+      : theme.id === "sepia-folklore"
+        ? "contrast(1.08) sepia(0.32) saturate(0.84) brightness(0.88)"
+        : "contrast(1.08) saturate(0.86) brightness(0.86)";
+
+  const framing = data.framing ?? "fullbleed";
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: theme.bgBase, alignItems: "center", justifyContent: "center" }}>
+      {framing === "framed-archive" ? (
+        <>
+          <NoirBackdrop frame={frame} theme={theme} accent={accent} secondary={secondary} />
+          <div
+            style={{
+              position: "relative",
+              width: Math.round((isLandscape ? 980 : 620) * s),
+              height: Math.round((isLandscape ? 520 : 420) * s),
+              marginBottom: Math.round((isLandscape ? 42 : 90) * s),
+              borderRadius: Math.round(10 * s),
+              overflow: "hidden",
+              border: `${Math.max(2, Math.round(2.5 * s))}px solid ${secondary}66`,
+              boxShadow: `0 ${Math.round(28 * s)}px ${Math.round(68 * s)}px rgba(0,0,0,0.88)`,
+            }}
+          >
+            <OffthreadVideo
+              src={staticFile(data.videoSrc)}
+              muted
+              trimBefore={data.trimBeforeFrames ?? 0}
+              playbackRate={data.playbackRate ?? 1}
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                transform: `scale(${subtleZoom})`,
+                filter: videoFilter,
+              }}
+            />
+          </div>
+        </>
+      ) : (
+        <AbsoluteFill style={{ overflow: "hidden" }}>
+          <OffthreadVideo
+            src={staticFile(data.videoSrc)}
+            muted
+            trimBefore={data.trimBeforeFrames ?? 0}
+            playbackRate={data.playbackRate ?? 1}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              transform: `scale(${subtleZoom})`,
+              filter: videoFilter,
+            }}
+          />
+          <AbsoluteFill
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(6,6,8,0.45) 0%, rgba(6,6,8,0.08) 26%, rgba(6,6,8,0.14) 64%, rgba(6,6,8,0.88) 100%)",
+            }}
+          />
+        </AbsoluteFill>
+      )}
+
+      {/* Optional Lower-Left Documentary Callout */}
+      {data.headline || data.eyebrow ? (
+        <div
+          style={{
+            position: "absolute",
+            left: Math.round((isLandscape ? 72 : 44) * s),
+            bottom: Math.round((isLandscape ? 128 : 270) * s),
+            maxWidth: Math.round((isLandscape ? 760 : 600) * s),
+            paddingLeft: Math.round(16 * s),
+            borderLeft: `${Math.max(3, Math.round(4 * s))}px solid ${secondary}`,
+            opacity: textOp,
+          }}
+        >
+          {data.eyebrow ? (
+            <div
+              style={{
+                color: secondary,
+                fontFamily: theme.fontMono,
+                fontSize: Math.round(14 * s),
+                fontWeight: 700,
+                letterSpacing: "0.14em",
+                textTransform: "uppercase",
+                textShadow: "0 2px 10px rgba(0,0,0,0.95)",
+              }}
+            >
+              {data.eyebrow}
+            </div>
+          ) : null}
+          {data.headline ? (
+            <div
+              style={{
+                marginTop: Math.round(4 * s),
+                color: theme.textLight,
+                fontFamily: theme.fontDisplay,
+                fontSize: Math.round((isLandscape ? 36 : 32) * s),
+                fontWeight: 800,
+                lineHeight: 1.18,
+                textShadow: "0 6px 24px rgba(0,0,0,0.98)",
+              }}
+            >
+              {data.headline}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Subtle Ethical Footage Attribution Credit */}
+      {data.sourceCredit ? (
+        <div
+          style={{
+            position: "absolute",
+            right: Math.round((isLandscape ? 36 : 24) * s),
+            bottom: Math.round((isLandscape ? 18 : 28) * s),
+            padding: `${Math.round(3 * s)}px ${Math.round(10 * s)}px`,
+            borderRadius: Math.round(4 * s),
+            background: "rgba(8, 10, 14, 0.72)",
+            color: "rgba(248, 242, 230, 0.72)",
+            fontFamily: theme.fontMono,
+            fontSize: Math.round(12 * s),
+            fontWeight: 600,
+          }}
+        >
+          {data.sourceCredit}
+        </div>
+      ) : null}
     </AbsoluteFill>
   );
 };

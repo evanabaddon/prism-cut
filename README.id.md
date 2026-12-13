@@ -46,11 +46,13 @@ Tidak melulu *bar chart* — pilih metafora 3D yang pas dengan isi obrolan (`don
 
 ![Galeri 10 Varian 3D Three.js](assets/previews/3d-variants-gallery.png)
 
-#### Engine Dokumenter 2.5D & Sinematik Investigasi / Misteri (`prism-casefile` v2.0 — `scaffold_casefile.py`)
+#### Engine Dokumenter 2.5D & Sinematik — Native 9:16 Shorts & 16:9 YouTube Long (`prism-casefile` v2.5)
 
-Paket dokumenter anti-monoton murni Remotion 4 + SVG dengan **4 gaya mood/era** (`noir-crime`, `keraton-manuscript`, `cold-archive`, `sepia-folklore` dengan gaya caption adaptif), **9 mode adegan reusable** (`fullbleed-cinema`, `photo-collage`, `split-compare`, `quote-manuscript`, `photo-dossier`, `evidence-board`, `redacted-doc`, `radar-map`, `timeline-log`), **3 desain cover berbeda** (`evidence-board`, `fullbleed-poster`, `archive-frontpage`), dukungan foto lokal *flat folder*, BGM `tense-pulse --duck-bgm`, dan SFX investigasi offline (`boom.wav`, `shutter.wav`, `typewriter.wav`):
+Paket dokumenter anti-monoton murni Remotion 4 + SVG yang **otomatis menyesuaikan layout `9:16` Shorts maupun `16:9` YouTube Long (`1920×1080` / `1280×720`)**: **4 gaya mood/era** (`noir-crime`, `keraton-manuscript`, `cold-archive`, `sepia-folklore`), **11 mode adegan reusable** (`chapter-title`, `video-broll` untuk merangkai potongan footage YouTube tanpa suara lewat `fetch_broll.py`, `fullbleed-cinema`, `photo-collage`, `split-compare`, `quote-manuscript`, `photo-dossier`, `evidence-board`, `redacted-doc`, `radar-map`, `timeline-log`), **3 desain Cover & Thumbnail YouTube `1280×720`**, foto lokal *flat folder*, auto YouTube Chapters `00:00` (`export_chapters.py`), dan BGM `tense-pulse --duck-bgm`:
 
 ![Galeri Template 2.5D Investigasi & Misteri](assets/previews/casefile-mystery-preview.png)
+
+![Preview YouTube Long 16:9 Dokumenter](assets/previews/youtube-long-16x9-preview.png)
 
 ---
 
@@ -194,8 +196,12 @@ python scripts/setup_runtime.py --link prism-clips/video-saya/remotion-project
 # 10. Scaffold engine reusable Prism Diorama 3.1 3D (0 token untuk dipakai ulang di setiap Short baru!)
 python scripts/scaffold_diorama.py prism-clips/video-saya/remotion-project/src
 
-# 10b. Atau scaffold engine 2.5D Investigasi & Misteri (papan benang merah, dokumen sensor, radar peta, kronologi!)
+# 10b. Atau scaffold engine 2.5D & YouTube Long 16:9 Casefile (11 adegan, 4 gaya era, 3 layout cover/thumbnail!)
 python scripts/scaffold_casefile.py prism-clips/kasus-saya/remotion-project/src
+
+# 10c. Fetch B-roll YouTube Long (potong segmen muted 30fps CFR 1920x1080) & Auto Chapters / Gabung Per-Bab Lossless
+python scripts/fetch_broll.py --url "<YOUTUBE_URL>" --section "00:01:12-00:01:24" --name broll-01 --size 1920x1080 --out-dir public/broll
+python scripts/export_chapters.py --scenes src/data/chapters.json --fps 30 --out ready-to-upload/chapters.txt
 
 # 11. QA otomatis pasca-render 0-token (black/frozen frame, sinkron A/V, -14 LUFS) + Contact Sheet 3x2 PNG
 python scripts/verify_render.py out/video.mp4 --contact-sheet out/qa-contact-sheet.png
@@ -237,6 +243,8 @@ prism-cut/
     ├── scaffold_casefile.py                  # Installer 1 perintah untuk template 2.5D investigasi & misteri
     ├── scaffold_diorama.py                   # Installer 1 perintah untuk engine 3D reusable Prism Diorama
     ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
+    ├── fetch_broll.py                        # Pengambil segmen B-roll YouTube Long (muted 30fps CFR 1920x1080 + kredit sumber)
+    ├── export_chapters.py                    # Generator YouTube Chapters 00:00 & penggabung render per-bab lossless FFmpeg
     ├── smart_crop.py                         # Reframe 16:9 -> 9:16 OpenCV face-track & 2-speaker podcast split
     ├── enhance_audio.py                      # Cleanup suara & normalisasi 2-pass -14 LUFS
     ├── detect_cuts.py                        # Detektor jeda diam adaptif FFmpeg & generator cut-list

@@ -144,6 +144,34 @@ export interface QuoteManuscriptSceneData {
   backdropImageSrc?: string;
 }
 
+/** NEW v2.5: Documentary Chapter / Part Title Card (ideal for YouTube Long 16:9 chapters & epic Shorts) */
+export interface ChapterTitleSceneData {
+  kind: "chapter-title";
+  /** e.g. "BAB I" or "BAGIAN 02" */
+  chapterLabel: string;
+  title: string;
+  subtitle?: string;
+  backdropImageSrc?: string;
+}
+
+/** NEW v2.5: Muted YouTube/Local B-Roll Video Scene for YouTube Long & Documentary Storytelling */
+export interface VideoBrollSceneData {
+  kind: "video-broll";
+  /** Local video inside public/ (e.g. "broll/broll-01.mp4", prepared by scripts/fetch_broll.py) */
+  videoSrc: string;
+  /** Optional start trim offset in frames (30fps) */
+  trimBeforeFrames?: number;
+  /** Optional playback speed (e.g. 0.9 for slight dramatic slow-mo, default 1.0) */
+  playbackRate?: number;
+  /** Optional lower-left documentary eyebrow & headline */
+  eyebrow?: string;
+  headline?: string;
+  /** Optional subtle footage credit in top-left/bottom-right (e.g. "Arsip: ...") */
+  sourceCredit?: string;
+  /** Full-bleed cinema or framed archival TV/monitor look */
+  framing?: "fullbleed" | "framed-archive";
+}
+
 export type CasefileSceneData =
   | EvidenceBoardSceneData
   | RedactedDocSceneData
@@ -153,10 +181,14 @@ export type CasefileSceneData =
   | FullbleedCinemaSceneData
   | PhotoCollageSceneData
   | SplitCompareSceneData
-  | QuoteManuscriptSceneData;
+  | QuoteManuscriptSceneData
+  | ChapterTitleSceneData
+  | VideoBrollSceneData;
 
 export interface CasefileScenePlan {
   beatTag: string;
+  /** Optional human-readable chapter name used when exporting YouTube 00:00 chapters */
+  chapterTitle?: string;
   startFrame: number;
   durationInFrames: number;
   sfx?: "none" | "boom" | "shutter" | "typewriter" | "whoosh";
