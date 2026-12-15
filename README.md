@@ -248,12 +248,14 @@ prism-cut/
 ├── dev/                                      # Self-check harness: bash dev/check.sh [--render] [--e2e] (CLI smoke, validator fixtures, strict tsc, stills, prism.py end-to-end)
 ├── templates/
 │   ├── prism-3d-pack/                        # Reusable 10-variant Three.js 3D motion visuals (scaffold_3d_pack.py)
+│   ├── prism-clip/                           # Talking-head / podcast clip engine: cut segments, word captions (3 layouts x 7 themes), hook, callouts, brand, CTA, cover (scaffold_clip.py)
 │   ├── prism-casefile/                       # Reusable 2.5D mystery/investigation documentary engine (scaffold_casefile.py)
 │   └── prism-diorama/                        # Reusable Three.js volumetric diorama engine (copied via scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # White-label multi-channel/client Brand Kit manager
     ├── setup_runtime.py                      # Single-install shared Remotion + Three.js runtime linker (zero npm reinstall!)
     ├── scaffold_3d_pack.py                   # 1-command installer for 10-variant Three.js 3D podcast/explainer visuals
+    ├── scaffold_clip.py                      # Installs the Prism Clip engine into src/clip/ (prism.py --engine clip does it for you)
     ├── scaffold_casefile.py                  # 1-command installer for 2.5D mystery/investigation casefile templates
     ├── scaffold_diorama.py                   # 1-command installer for the reusable Prism Diorama 3D engine
     ├── fetch_media.py                        # Bandwidth-smart yt-dlp subtitle & section-only downloader

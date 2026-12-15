@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """
-Validate a Prism Casefile or Prism Diorama scene plan (JSON) BEFORE rendering,
+Validate a Prism Casefile, Prism Diorama or Prism Clip plan (JSON) BEFORE rendering,
 so broken plans fail in 0.1s with exact JSON paths instead of mid-render.
 
-Checks (mirrors templates/prism-casefile/types.ts & templates/prism-diorama/types.ts):
+Checks (mirrors templates/prism-{casefile,diorama,clip}/types.ts):
   - required fields, field types, unknown fields (typos), enum values per scene kind
   - evidence-board links / radar-map routes point at existing card/pin ids
   - timeline: scenes start at frame 0, no gaps, no overlaps, cover the narration
   - captions: text present, 0 <= startMs <= endMs, chronological order
   - optional: every referenced public/ asset (audio, images, B-roll, SFX) exists
+  - clip: callouts sit on matched --timeline cues or inside the edited timeline
 
 Usage:
     python scripts/validate_plan.py src/data/plan.json
     python scripts/validate_plan.py src/data/plan.json --public-dir public
     python scripts/validate_plan.py plan.json --engine casefile --duration 74.2 --captions src/data/vo-captions.json
+    python scripts/validate_plan.py src/data/plan.json --engine clip --timeline src/data/timeline-synced.json --public-dir public
 """
 
 import argparse
@@ -56,6 +58,11 @@ OUTFITS = ("trench-coat", "hoodie", "cardigan", "blazer", "sweater")
 ACCESSORIES = ("none", "scarf", "glasses", "backpack")
 WEATHER = ("none", "rain", "dust", "embers")
 ROLES = ("hero", "companion", "crowd")
+CLIP_THEMES = (
+    "citrus-pulse", "emerald-bounce", "cobalt-spark", "crimson-noir", "noir-dossier", "violet-neon", "monochrome-clean",
+)
+CLIP_LAYOUTS = ("clean-modern", "pop-kinetic", "editorial-frame")
+CLIP_SFX = ("pop", "ding", "bloop", "none")
 
 # Field spec: name -> (type, required). A tuple type = enum; a dict type = nested object spec;
 # ("list", spec) = list of nested objects.
@@ -145,6 +152,22 @@ DIORAMA_SCENE = {
     "weather": (WEATHER, False), "cinematicDof": (BOOL, False),
     "characters": (("list", DIORAMA_CHARACTER), True),
 }
+CLIP_CALLOUT = {
+    "cueId": (STR, False), "startFrame": (NUM, False), "durationInFrames": (NUM, False),
+    "eyebrow": (STR, False), "headline": (STR, True), "sfx": (CLIP_SFX, False),
+}
+CLIP_PLAN = {
+    "videoFile": (STR, True), "themePreset": (CLIP_THEMES, True), "layoutTemplate": (CLIP_LAYOUTS, True),
+    "customPrimaryColor": (STR, False), "customSecondaryColor": (STR, False),
+    "hookTitle": (STR, False), "hookDurationSec": (NUM, False), "callouts": (("list", CLIP_CALLOUT), False),
+    "punchZoomIntensity": (NUM, False), "showProgressBar": (BOOL, False), "wordsPerPage": (NUM, False),
+    "channelHandle": (STR, False), "sourceCreditText": (STR, False), "ctaText": (STR, False),
+    "bgmFile": (NULLABLE_STR, False), "bgmVolume": (NUM, False), "enableSfx": (BOOL, False),
+}
+CLIP_RANGES = {
+    "hookDurationSec": (0.5, 6.0), "punchZoomIntensity": (0.0, 0.15), "wordsPerPage": (1, 6), "bgmVolume": (0.0, 2.0),
+}
+
 DIORAMA_PLAN = {
     "openingTitle": (STR, True), "narrationFile": (STR, True), "ambientBgmFile": (NULLABLE_STR, False),
     "bgmVolume": (NUM, False),
@@ -356,6 +379,18 @@ def collect_assets(plan: dict, engine: str) -> list[tuple[str, str]]:
         if isinstance(value, str) and value.strip():
             assets.append((path, value))
 
+    if engine == "clip":
+        add("videoFile", plan.get("videoFile"))
+        add("bgmFile", plan.get("bgmFile"))
+        if plan.get("enableSfx", True) is True:
+            if isinstance(plan.get("hookTitle"), str) and plan["hookTitle"].strip():
+                add("hookTitle (sfx)", "sfx/whoosh.wav")
+            for i, c in enumerate(plan.get("callouts") or []):
+                sfx = c.get("sfx", "pop") if isinstance(c, dict) else "none"
+                if sfx in CLIP_SFX and sfx != "none":
+                    add(f"callouts[{i}].sfx", f"sfx/{sfx}.wav")
+        return assets
+
     add("narrationFile", plan.get("narrationFile"))
     add("ambientBgmFile", plan.get("ambientBgmFile"))
     scenes = plan.get("scenes") if isinstance(plan.get("scenes"), list) else []
@@ -407,7 +442,55 @@ def wav_duration(path: Path) -> float | None:
         return None
 
 
+def check_clip(plan: dict, timeline: dict | None, rep: Report) -> None:
+    for name, (lo, hi) in CLIP_RANGES.items():
+        value = plan.get(name)
+        if is_number(value) and not lo <= value <= hi:
+            rep.error(f"plan.{name}", f"{value} is outside {lo:g}-{hi:g}")
+    total = timeline.get("totalDurationInFrames") if timeline else None
+    cues = {c.get("id"): c for c in (timeline or {}).get("visualCues", []) if isinstance(c, dict)}
+    spans: list[tuple[int, int, str]] = []
+    callouts = plan.get("callouts") if isinstance(plan.get("callouts"), list) else []
+    for i, c in enumerate(callouts):
+        if not isinstance(c, dict):
+            continue
+        path = f"plan.callouts[{i}]"
+        has_frames = is_number(c.get("startFrame")) and is_number(c.get("durationInFrames"))
+        if c.get("cueId") and ("startFrame" in c):
+            rep.error(path, "give either cueId (anchored, preferred) or startFrame + durationInFrames, not both")
+            continue
+        if not c.get("cueId") and not has_frames:
+            rep.error(path, "needs cueId or startFrame + durationInFrames")
+            continue
+        if c.get("cueId"):
+            if timeline is None:
+                rep.warn(path, f"cueId {c['cueId']!r} not checked: pass --timeline")
+                continue
+            cue = cues.get(c["cueId"])
+            if cue is None:
+                rep.error(f"{path}.cueId", f"no cue {c['cueId']!r} in the timeline (known: {', '.join(map(str, cues)) or 'none'})")
+                continue
+            if not cue.get("matched"):
+                rep.error(f"{path}.cueId", f"cue {c['cueId']!r} was not found in the speech: {cue.get('warning', '')}")
+                continue
+            start = int(cue["startFrame"])
+            end = start + int(c.get("durationInFrames") or cue["endFrame"] - cue["startFrame"])
+        else:
+            start, end = int(c["startFrame"]), int(c["startFrame"] + c["durationInFrames"])
+            if c["durationInFrames"] <= 0:
+                rep.error(f"{path}.durationInFrames", "must be > 0")
+        if total is not None and (start < 0 or start >= total):
+            rep.error(path, f"starts at frame {start}, outside the edited timeline (0-{total - 1})")
+        spans.append((start, end, path))
+    spans.sort()
+    for (a_start, a_end, a_path), (b_start, _b_end, b_path) in zip(spans, spans[1:]):
+        if b_start < a_end:
+            rep.warn(b_path, f"overlaps {a_path} (frames {b_start}-{a_end}); one card at a time reads cleaner")
+
+
 def detect_engine(plan: dict) -> str | None:
+    if "videoFile" in plan:
+        return "clip"
     scenes = plan.get("scenes")
     if isinstance(scenes, list):
         for sc in scenes:
@@ -428,12 +511,25 @@ def load_json(path: Path, label: str) -> object:
         raise SystemExit(f"ERROR: {label} {path} is not valid JSON (line {exc.lineno}, column {exc.colno}): {exc.msg}")
 
 
+def finish(plan_path: Path, engine: str, rep: Report, strict: bool) -> int:
+    for msg in rep.errors:
+        print(f"ERROR: {plan_path} {msg}", file=sys.stderr)
+    for msg in rep.warnings:
+        print(f"WARN: {plan_path} {msg}", file=sys.stderr)
+    if rep.errors or (strict and rep.warnings):
+        print(f"FAIL: {engine} plan has {len(rep.errors)} error(s), {len(rep.warnings)} warning(s).", file=sys.stderr)
+        return 1
+    print(f"OK: {engine} plan valid.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Validate a Prism Casefile / Prism Diorama scene plan JSON (schema, timeline, captions, public/ assets) before rendering."
     )
     parser.add_argument("plan", type=Path, help="Plan JSON (props for <PrismCasefileStory /> or <PrismDioramaStory />).")
-    parser.add_argument("--engine", choices=("casefile", "diorama"), help="Engine schema to apply (default: auto-detect from scenes).")
+    parser.add_argument("--engine", choices=("casefile", "diorama", "clip"), help="Engine schema to apply (default: auto-detect).")
+    parser.add_argument("--timeline", type=Path, help="clip: sync_timeline.py output (timeline-synced.json) for cue ids and length.")
     parser.add_argument("--fps", type=float, default=30.0, help="Composition FPS (default: 30).")
     parser.add_argument(
         "--duration",
@@ -463,12 +559,26 @@ def main() -> int:
 
     engine = args.engine or detect_engine(plan)
     if engine is None:
-        print("ERROR: cannot detect engine (no scene with 'data' or 'stage'); pass --engine casefile|diorama", file=sys.stderr)
+        print("ERROR: cannot detect engine (no videoFile, no scene with 'data' or 'stage'); pass --engine", file=sys.stderr)
         return 1
     detected = detect_engine(plan)
     rep = Report()
     if args.engine and detected and detected != args.engine:
         rep.error("scenes", f"--engine {args.engine} given but scenes look like a {detected} plan")
+
+    if engine == "clip":
+        timeline = load_json(args.timeline, "timeline") if args.timeline else None
+        if timeline is not None and not isinstance(timeline, dict):
+            rep.error("--timeline", "expected the sync_timeline.py JSON object")
+            timeline = None
+        check_object(plan, CLIP_PLAN, "plan", rep)
+        check_clip(plan, timeline, rep)
+        if args.public_dir:
+            if not args.public_dir.is_dir():
+                rep.error("--public-dir", f"directory not found: {args.public_dir}")
+            else:
+                check_assets(plan, engine, args.public_dir, rep)
+        return finish(args.plan, engine, rep, args.strict)
 
     check_object(plan, CASEFILE_PLAN if engine == "casefile" else DIORAMA_PLAN, "plan", rep)
 

@@ -79,7 +79,9 @@ python "<SKILL_DIR>/scripts/prism.py" run <slug>
 ```
 - `source` (URL only): subtitles, or audio + `transcribe.py` when none exist, then `score_highlights.py` prints the shortlist and exits 3. Write `src/data/highlights.json` (rank 1 = the clip) and run again; it downloads only that section. Any source whose aspect differs from `--aspect` goes through `smart_crop.py` (`--crop-mode`).
 - `clean` (`enhance_audio.py` -14 LUFS + `detect_cuts.py`) and `captions` (`transcribe.py` on `raw-clean.mp4` -> `process_captions.py` -> `sync_timeline.py`, honoring `--keywords` / `--anchor`) need no tokens.
-- `compose` exits 3 until `src/Root.tsx` registers `Story` and `Cover` (optional `Thumbnail`), built per Step 6 below from `src/data/timeline-synced.json`. Then strict `tsc`, render, `verify_render.py` QA and `ready-to-upload/` (mp4, cover, edited SRT, publish kit with the source credit) follow automatically.
+- `plan` drafts `src/data/plan.json` + `cover.json` for the **Prism Clip engine** (`templates/prism-clip/`, `scaffold_clip.py`) and exits 3: theme/layout from `--brand` (`<root>/_brands/<slug>.json`) or rotated by the ledger, `@handle`, CTA, `Source: <uploader>` for URL clips, the BGM bed, and a cover frame picked from the opening seconds. It prints the emphasis words and anchored cues. Author `hookTitle` (what the speaker promises), 0–3 `callouts` (`cueId` from `--anchor`, or `startFrame`/`durationInFrames`; 2–6 word headlines the speaker actually says) and the cover headline, then run again (or `--accept-draft`). Plan fields: `themePreset` (7 presets), `layoutTemplate` (`clean-modern` / `pop-kinetic` / `editorial-frame`), `hookTitle`, `callouts`, `channelHandle`, `sourceCreditText`, `ctaText`, `punchZoomIntensity`, `wordsPerPage`, `showProgressBar`, `bgmFile`, `enableSfx`; see `templates/prism-clip/types.ts`.
+- `validate` runs `validate_plan.py --engine clip --timeline src/data/timeline-synced.json` (cue ids, frames inside the edit, enums, assets) + strict `tsc`; then render, `verify_render.py` QA (size, fps, exact length, cover) and `ready-to-upload/` (mp4, cover, edited SRT, publish kit with the source credit) follow automatically.
+- Need something the engine lacks (B-roll cutaways, 3D visuals, a hook cold-open)? Replace `src/Root.tsx` with your own composition per Step 6 (keep `Story`/`Cover` ids; `src/prism3d/` is already scaffolded). A hand-written Root is never overwritten and skips the clip plan schema.
 
 Manual steps (what the clip engine runs), per the [Long-Form Clipper Guide](./references/longform-clipper.md):
 
@@ -109,7 +111,7 @@ Manual steps (what the clip engine runs), per the [Long-Form Clipper Guide](./re
 
 ## Workflow A: Direct Short-Form Hybrid Editing
 
-*Fast path: `prism.py new <slug> --engine clip --source <video>` automates Steps 2–5 and the render/QA/deliver half of Step 7 (see Workflow B); you author the Step 6 composition.*
+*Fast path: `prism.py new <slug> --engine clip --source <video>` automates Steps 2–7 with the Prism Clip engine (see Workflow B): you only author the hook, callouts and cover in `src/data/plan.json` / `cover.json`. Build Step 6 by hand only for what the engine lacks.*
 
 ### Step 1: Intake, Brand Kit, Format, Theme & Template Selection
 

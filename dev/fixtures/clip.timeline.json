@@ -1,0 +1,190 @@
+{
+  "fps": 30,
+  "transitionFrames": 0,
+  "introFrames": 0,
+  "totalDurationInFrames": 300,
+  "totalDurationSec": 10.0,
+  "segments": [
+    {
+      "index": 0,
+      "trimBeforeFrames": 0,
+      "durationInFrames": 150,
+      "editedStartFrame": 0,
+      "punchZoom": false
+    },
+    {
+      "index": 1,
+      "trimBeforeFrames": 170,
+      "durationInFrames": 150,
+      "editedStartFrame": 150,
+      "punchZoom": true
+    }
+  ],
+  "visualCues": [
+    {
+      "id": "step_one",
+      "phrase": "pertama",
+      "matched": true,
+      "startFrame": 136,
+      "endFrame": 226
+    },
+    {
+      "id": "missing",
+      "phrase": "keempat",
+      "matched": false,
+      "warning": "Phrase 'keempat' not found in edited captions."
+    }
+  ],
+  "captions": [
+    {
+      "text": "Ternyata",
+      "startFrame": 6,
+      "endFrame": 18,
+      "startMs": 200,
+      "endMs": 600
+    },
+    {
+      "text": " ada",
+      "startFrame": 20,
+      "endFrame": 29,
+      "startMs": 667,
+      "endMs": 967
+    },
+    {
+      "text": " tiga",
+      "startFrame": 31,
+      "endFrame": 40,
+      "startMs": 1033,
+      "endMs": 1333,
+      "emphasis": true
+    },
+    {
+      "text": " langkah",
+      "startFrame": 42,
+      "endFrame": 54,
+      "startMs": 1400,
+      "endMs": 1800
+    },
+    {
+      "text": " sederhana",
+      "startFrame": 56,
+      "endFrame": 68,
+      "startMs": 1867,
+      "endMs": 2267
+    },
+    {
+      "text": " supaya",
+      "startFrame": 70,
+      "endFrame": 82,
+      "startMs": 2333,
+      "endMs": 2733
+    },
+    {
+      "text": " video",
+      "startFrame": 84,
+      "endFrame": 93,
+      "startMs": 2800,
+      "endMs": 3100
+    },
+    {
+      "text": " kamu",
+      "startFrame": 95,
+      "endFrame": 104,
+      "startMs": 3167,
+      "endMs": 3467
+    },
+    {
+      "text": " lebih",
+      "startFrame": 106,
+      "endFrame": 115,
+      "startMs": 3533,
+      "endMs": 3833
+    },
+    {
+      "text": " rapi.",
+      "startFrame": 117,
+      "endFrame": 126,
+      "startMs": 3900,
+      "endMs": 4200
+    },
+    {
+      "text": " Pertama,",
+      "startFrame": 140,
+      "endFrame": 152,
+      "startMs": 4667,
+      "endMs": 5067,
+      "emphasis": true
+    },
+    {
+      "text": " potong",
+      "startFrame": 154,
+      "endFrame": 166,
+      "startMs": 5133,
+      "endMs": 5533
+    },
+    {
+      "text": " jeda",
+      "startFrame": 168,
+      "endFrame": 177,
+      "startMs": 5600,
+      "endMs": 5900
+    },
+    {
+      "text": " yang",
+      "startFrame": 179,
+      "endFrame": 188,
+      "startMs": 5967,
+      "endMs": 6267
+    },
+    {
+      "text": " terlalu",
+      "startFrame": 190,
+      "endFrame": 202,
+      "startMs": 6333,
+      "endMs": 6733
+    },
+    {
+      "text": " panjang.",
+      "startFrame": 204,
+      "endFrame": 216,
+      "startMs": 6800,
+      "endMs": 7200
+    },
+    {
+      "text": " Kedua,",
+      "startFrame": 230,
+      "endFrame": 242,
+      "startMs": 7667,
+      "endMs": 8067,
+      "emphasis": true
+    },
+    {
+      "text": " tambahkan",
+      "startFrame": 244,
+      "endFrame": 256,
+      "startMs": 8133,
+      "endMs": 8533
+    },
+    {
+      "text": " subtitle",
+      "startFrame": 258,
+      "endFrame": 270,
+      "startMs": 8600,
+      "endMs": 9000
+    },
+    {
+      "text": " yang",
+      "startFrame": 272,
+      "endFrame": 281,
+      "startMs": 9067,
+      "endMs": 9367
+    },
+    {
+      "text": " jelas.",
+      "startFrame": 283,
+      "endFrame": 295,
+      "startMs": 9433,
+      "endMs": 9833
+    }
+  ]
+}

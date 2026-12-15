@@ -6,7 +6,12 @@ import { PrismDioramaStory } from "./diorama/PrismDioramaEngine";
 import { PrismDioramaCover, type DioramaCoverProps } from "./diorama/PrismDioramaCover";
 import type { DioramaVideoPlan } from "./diorama/types";
 import { Prism3DVisual } from "./prism3d/Prism3DVisuals";
+import { PrismClipStory } from "./clip/PrismClipEngine";
+import { PrismClipCover } from "./clip/PrismClipCover";
+import type { ClipCoverProps, ClipTimeline, ClipVideoPlan } from "./clip/types";
 import casefileJson from "../fixtures/casefile.plan.json";
+import clipJson from "../fixtures/clip.plan.json";
+import clipTimelineJson from "../fixtures/clip.timeline.json";
 import dioramaJson from "../fixtures/diorama.plan.json";
 
 const FPS = 30;
@@ -14,6 +19,8 @@ const FPS = 30;
 // Same pattern users follow: a JSON plan validated by scripts/validate_plan.py, typed at import.
 const casefilePlan = casefileJson as CasefileVideoPlan;
 const dioramaPlan = dioramaJson as DioramaVideoPlan;
+const clipPlan = clipJson as ClipVideoPlan;
+const clipTimeline = clipTimelineJson as ClipTimeline;
 
 const planFrames = (scenes: Array<{ startFrame: number; durationInFrames: number }>) =>
   Math.max(...scenes.map((s) => s.startFrame + s.durationInFrames));
@@ -49,6 +56,21 @@ const CasefilePoster: React.FC = () => <PrismCasefileCover {...casefileCover} co
 const CasefileBoardNoCards: React.FC = () => <PrismCasefileCover {...casefileCover} cards={undefined} links={undefined} />;
 const DioramaStory: React.FC = () => <PrismDioramaStory {...dioramaPlan} />;
 const DioramaCover: React.FC = () => <PrismDioramaCover {...dioramaCover} />;
+const clipCover: ClipCoverProps = {
+  themePreset: clipPlan.themePreset,
+  layoutTemplate: "pop-kinetic",
+  headline: "3 Langkah Biar Video",
+  highlightTail: "Kamu Rapi",
+  eyebrow: "PODCAST CONTOH",
+  frameFile: "clip/cover-frame.jpg",
+  channelHandle: clipPlan.channelHandle,
+};
+
+const ClipStory: React.FC = () => <PrismClipStory {...clipPlan} {...clipTimeline} />;
+const ClipStoryKinetic: React.FC = () => <PrismClipStory {...clipPlan} {...clipTimeline} layoutTemplate="pop-kinetic" themePreset="citrus-pulse" />;
+const ClipStoryEditorial: React.FC = () => <PrismClipStory {...clipPlan} {...clipTimeline} layoutTemplate="editorial-frame" themePreset="noir-dossier" />;
+const ClipCover: React.FC = () => <PrismClipCover {...clipCover} />;
+const ClipCoverType: React.FC = () => <PrismClipCover {...clipCover} frameFile={null} layoutTemplate="editorial-frame" subline="Tanpa aplikasi mahal." />;
 const Visual3D: React.FC = () => <Prism3DVisual kind="bar-chart" values={[0.3, 0.55, 0.8, 0.62]} />;
 
 export const RemotionRoot: React.FC = () => (
@@ -85,5 +107,11 @@ export const RemotionRoot: React.FC = () => (
     />
     <Still id="DioramaCover" component={DioramaCover} width={1080} height={1920} />
     <Composition id="Visual3D" component={Visual3D} durationInFrames={90} fps={FPS} width={1080} height={1080} />
+    <Composition id="ClipVertical" component={ClipStory} durationInFrames={clipTimeline.totalDurationInFrames} fps={FPS} width={1080} height={1920} />
+    <Composition id="ClipWide" component={ClipStoryKinetic} durationInFrames={clipTimeline.totalDurationInFrames} fps={FPS} width={1920} height={1080} />
+    <Composition id="ClipSquare" component={ClipStoryEditorial} durationInFrames={clipTimeline.totalDurationInFrames} fps={FPS} width={1080} height={1080} />
+    <Still id="ClipCover" component={ClipCover} width={1080} height={1920} />
+    <Still id="ClipCoverType" component={ClipCoverType} width={1080} height={1920} />
+    <Still id="ClipThumb" component={ClipCover} width={1280} height={720} />
   </>
 );

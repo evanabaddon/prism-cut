@@ -1,0 +1,18 @@
+{
+  "videoFile": "clip/talk.mp4",
+  "themePreset": "violet-neon",
+  "layoutTemplate": "clean-modern",
+  "hookTitle": "3 langkah biar videomu rapi",
+  "callouts": [
+    {
+      "cueId": "step_one",
+      "eyebrow": "LANGKAH 1",
+      "headline": "Potong jeda panjang"
+    }
+  ],
+  "channelHandle": "@contohkanal",
+  "sourceCreditText": "Source: Podcast Contoh",
+  "ctaText": "Simpan buat nanti",
+  "bgmFile": null,
+  "enableSfx": true
+}
