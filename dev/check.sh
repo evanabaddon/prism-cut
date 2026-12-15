@@ -53,6 +53,30 @@ if late > 1:
     sys.exit(1)
 print(f"OK: score_highlights.py keeps rolling auto-sub timing ({len(cues)} cues, no drift)")
 PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "prism.py: whisper name prompt"
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import prism
+p = prism.Project(Path(sys.argv[2]), "names")
+p.raw.mkdir(parents=True, exist_ok=True)
+p.state = {"language": "id", "url": "https://example.com/v", "section": "00:00:10.000-00:00:40.000", "keywords": "Prism Cut"}
+(p.raw / "episode.meta.json").write_text(json.dumps({"title": "NGOBROL BARENG REZA ARAP", "uploader": "Kanal Contoh"}))
+lines = [
+    "Bukan gitu. aku telepon Cynthia gitu", "terus Reza Arap bilang", "Bukan, bukan gitu juga", "bikin album Weird Genius kemarin",
+    "kata Cynthia sih begitu.", "Harus pelan. harus banget", "jadi bukan main", "aku sama Reza tadi",
+]
+srt = "".join(f"{i + 1}\n00:00:{12 + 3 * i:02d},000 --> 00:00:{15 + 3 * i:02d},000\n{line}\n\n" for i, line in enumerate(lines))
+(p.raw / "episode.id.srt").write_text(srt)
+prompt = prism.whisper_prompt(p)
+want = {"Prism Cut", "Cynthia", "Reza Arap", "Weird Genius", "Reza", "Arap"}
+noise = {"Bukan", "Harus", "Ngobrol", "Bareng"}
+got = {s.strip() for s in (prompt or "").split(",")}
+if not want <= got or got & noise:
+    print(f"prompt {prompt!r}: missing {want - got}, noise {got & noise}", file=sys.stderr)
+    sys.exit(1)
+print(f"OK: whisper prompt keeps names, drops sentence starters ({prompt})")
+PYCHECK
 
 step "2/7 Fixtures: 9s silent narration, hero photo, 12s talking-head clip + cover frame"
 mkdir -p "$DEV_DIR/public/audio"

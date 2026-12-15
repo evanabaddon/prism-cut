@@ -923,6 +923,84 @@ def stage_clean(p: Project, _args) -> str:
     return fp
 
 
+NAME_STOPWORDS = {
+    "iya", "ya", "oh", "eh", "ah", "hmm", "nah", "oke", "enggak", "nggak", "gak", "tapi", "terus", "jadi", "kalau",
+    "kan", "aku", "kamu", "gua", "gue", "lu", "dia", "kita", "kami", "mereka", "itu", "ini", "yang", "dan", "atau",
+    "the", "and", "but", "yes", "okay", "yeah", "you", "i", "dok", "mas", "mbak", "pak", "bu", "bang",
+}
+
+
+def spoken_names(p: Project) -> list[str]:
+    """Names as the source spells them, for the Whisper prompt: words the episode subtitles nearly always
+    capitalize (so not sentence starters) near the clip, plus such words from the title, uploader and chapters."""
+    meta = read_json(p.raw / "episode.meta.json") if (p.raw / "episode.meta.json").is_file() else {}
+    texts = [str(meta.get("title") or ""), str(meta.get("uploader") or "")]
+    texts += [str(c.get("title") or "") for c in meta.get("chapters") or []]
+    subs = sorted(p.raw.glob("episode*.srt"), key=lambda f: (p.state["language"] not in f.name, f.name))
+    section = chosen_section(p) if p.state.get("url") else None
+    found: dict[str, int] = {}
+
+    def bare(token: str) -> str:
+        return token.strip('.,!?…:;"\'()[]#')
+
+    if subs:
+        sys.path.insert(0, str(SCRIPTS))
+        import score_highlights
+
+        words = score_highlights.build_words(score_highlights.parse_cues(subs[0]))
+        seen: dict[str, list[int]] = {}
+        for prev, word in zip([None, *words], words):
+            token = bare(word["text"])
+            if not token.isalpha():
+                continue
+            counts = seen.setdefault(token.lower(), [0, 0])
+            counts[0] += 1
+            if token[:1].isupper() and prev is not None and not score_highlights.TERMINAL_RE.search(prev["text"]):
+                counts[1] += 1
+
+        def is_name(token: str) -> bool:
+            total, capitalized = seen.get(token.lower(), (0, 0))
+            return (
+                len(token) > 2 and token.isalpha() and token.lower() not in NAME_STOPWORDS
+                and capitalized >= 1 and capitalized >= 0.8 * total
+            )
+
+        if section:
+            first, last = section.split("-")
+            start, end = clock_sec(first) * 1000 - 30000, clock_sec(last) * 1000 + 30000
+            current: list[str] = []
+            for word in [w for w in words if start <= w["start"] <= end] + [{"text": "."}]:
+                token = bare(word["text"])
+                if token[:1].isupper() and is_name(token):
+                    current.append(token)
+                    if not word["text"].endswith((",", ".", "?", "!")):
+                        continue
+                if current:
+                    name = " ".join(current)
+                    found[name] = found.get(name, 0) + 1
+                    current = []
+        for text in texts:
+            for token in map(bare, text.replace("|", " ").split()):
+                styled = token.capitalize() if token.isupper() else token
+                if styled[:1].isupper() and is_name(styled):
+                    found[styled] = found.get(styled, 0) + 1
+    else:
+        for text in texts:
+            for token in map(bare, text.split()):
+                if token[:1].isupper() and not token.isupper() and len(token) > 2 and token.lower() not in NAME_STOPWORDS:
+                    found[token] = found.get(token, 0) + 1
+    return sorted(found, key=lambda n: (-found[n], n))[:25]
+
+
+def whisper_prompt(p: Project) -> str | None:
+    parts = [n.strip() for n in (p.state.get("keywords") or "").split(",") if n.strip()] + spoken_names(p)
+    seen: list[str] = []
+    for part in parts:
+        if part.lower() not in {s.lower() for s in seen}:
+            seen.append(part)
+    return ", ".join(seen)[:400] or None
+
+
 def stage_captions(p: Project, _args) -> str:
     cfg = p.state
     clean = p.public / "raw-clean.mp4"
@@ -932,11 +1010,17 @@ def stage_captions(p: Project, _args) -> str:
         media(clean), p.data / "cuts.json", cfg["language"], cfg.get("keywords"), cfg.get("anchors"), cfg.get("whisperModel"),
         cfg.get("bgmMood"), cfg.get("bgmLufs"), media(track) if track else None, SCRIPTS / "mix_bgm.py",
     )
+    prompt = whisper_prompt(p)
+    fp = fingerprint(fp, prompt)
     wants_bed = bool(track or cfg.get("bgmMood"))
     if skip(p, "captions", fp, outputs=[p.data / "timeline-synced.json"] + ([bed] if wants_bed else [])):
         return fp
-    run(py("transcribe.py", clean, "--language", cfg["language"], "--model", cfg.get("whisperModel", "small"),
-           "--out", p.captions_file))
+    transcribe = py("transcribe.py", clean, "--language", cfg["language"], "--model", cfg.get("whisperModel", "small"),
+                    "--out", p.captions_file)
+    if prompt:
+        print(f"  whisper prompt (names as the source spells them): {prompt}")
+        transcribe += ["--prompt", prompt]
+    run(transcribe)
     enrich = py("process_captions.py", p.captions_file, "--out", p.data / "captions-enriched.json")
     if cfg.get("keywords"):
         enrich += ["--keywords", cfg["keywords"]]
@@ -1440,6 +1524,8 @@ def cmd_batch(args) -> int:
             write_json(cp.data / "highlights.json", [clean_pick])
             if (raw / "episode.meta.json").is_file():
                 shutil.copy2(raw / "episode.meta.json", cp.raw / "episode.meta.json")
+            for subs in raw.glob("episode*.srt"):
+                shutil.copy2(subs, cp.raw / subs.name)
         else:
             print(f"\n#### {child}: resume")
         run_argv = ["--root", root, "run", child]
