@@ -261,6 +261,7 @@ prism-cut/
     ├── sync_timeline.py                      # Sinkronisasi presisi subtitle, SRT, offset cold-open opsional & cue visual/3D berbasis kata
     ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + 4 mood BGM auto-ducking
     ├── mix_bgm.py                            # Generator BGM 4 mood & auto-ducker FFmpeg sidechaincompress lintas workflow
+    ├── score_highlights.py                   # Pra-filter Workflow B 0-token: memilih kandidat jendela 30-65 detik dari .srt/.vtt panjang (auto-sub bergulir OK)
     ├── prism.py                              # Orchestrator satu perintah yang bisa dilanjutkan: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
     ├── validate_plan.py                      # Validator plan Casefile/Diorama pra-render (skema, timeline, caption, aset)
     ├── verify_render.py                      # QA otomatis pasca-render 0-token (black/frozen frame, A/V sync, -14 LUFS) + contact sheet 3x2

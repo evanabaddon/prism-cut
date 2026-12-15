@@ -16,7 +16,7 @@ Never download a full 2-hour 4K video just to clip one 45-second moment:
    ```
    *(If no subtitles exist on the video, run with `--audio-only` and transcribe via `remotion-captions`.)*
 2. **Stage 2 — Score & Pick Highlights (Section 2 below):**
-   Analyze the `.srt` transcript and present the top 3–5 candidate clips to the user (or pick the #1 highest-scoring clip automatically).
+   Run `python "<SKILL_DIR>/scripts/score_highlights.py" "public/source/episode.id.srt" --top 8 --out "src/data/highlight-candidates.json"` first: it shortlists sentence-aligned 30–65s windows (hook / payoff / standalone / share signals, rolling auto-subs merged) with ready `section` strings for Stage 3. Score only that shortlist with the rubric below and present the top 3–5 candidate clips to the user (or pick the #1 highest-scoring clip automatically).
 3. **Stage 3 — Download ONLY the Winning Clip Window in HD:**
    ```bash
    python "<SKILL_DIR>/scripts/fetch_media.py" "<YOUTUBE_URL>" --section "00:14:22-00:15:14" --out-dir "public" --filename "raw"

@@ -140,6 +140,11 @@ TXT
     "${PRISM[@]}" run "$slug" >"$E2E_DIR/$engine-3.log" 2>&1 || fail "$engine: resume run failed"
     [[ "$(grep -c 'up to date, skipped' "$E2E_DIR/$engine-3.log")" -ge 5 ]] || fail "$engine: resume did not skip finished stages"
     echo "OK: prism.py $engine -> $ready"
+    if [[ "$engine" == casefile ]]; then
+      "$PY" -I "$ROOT/scripts/score_highlights.py" "$ready/subtitles.srt" --min-sec 2 --max-sec 6 --top 2 --no-text \
+        | grep -q "^#1 " || fail "score_highlights.py found no window in the e2e transcript"
+      echo "OK: score_highlights.py shortlisted the e2e transcript"
+    fi
   done
 fi
 

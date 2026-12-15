@@ -78,7 +78,11 @@ Follow [Long-Form Clipper Guide](./references/longform-clipper.md) in full:
    ```
    *(If no subtitles exist, use `--audio-only` and transcribe with `remotion-captions`.)*
 2. **Stage 2 — AI Viral Highlight Scoring (`0–100`)**:
-   Score the transcript using the 4-factor rubric (Hook Strength, Retention, Standalone Value, Shareability) and write top 3–5 ranked clips to `src/data/highlights.json`. Present candidates to the user (or auto-select Rank #1 if asked for full autopilot).
+   First shortlist with the zero-token pre-filter (never read a full long transcript into context):
+   ```bash
+   python "<SKILL_DIR>/scripts/score_highlights.py" "public/source/episode.id.srt" --top 8 --out "src/data/highlight-candidates.json"
+   ```
+   It merges rolling YouTube auto-sub lines, cuts sentence-aligned 30–65s windows and prints a ranked table plus each window's text (typically under 10% of the transcript). Then score ONLY those candidates with the 4-factor rubric (Hook Strength, Retention, Standalone Value, Shareability) and write top 3–5 ranked clips to `src/data/highlights.json`. Present candidates to the user (or auto-select Rank #1 if asked for full autopilot).
 3. **Stage 3 — Section-Only HD Download**:
    ```bash
    python "<SKILL_DIR>/scripts/fetch_media.py" "<URL>" --section "00:14:22-00:15:14" --out-dir "public" --filename "raw"

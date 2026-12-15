@@ -262,6 +262,7 @@ prism-cut/
     ├── sync_timeline.py                      # Exact cut-remapped subtitle, SRT, optional cold-open offset & word-anchored 3D sync engine
     ├── generate_tts.py                       # Tagged script -> Edge Neural TTS + word timestamps + 4-mood auto-ducked BGM
     ├── mix_bgm.py                            # Standalone 4-mood procedural BGM + FFmpeg sidechaincompress auto-ducker
+    ├── score_highlights.py                   # Zero-token Workflow B pre-filter: shortlists 30-65s windows from long .srt/.vtt (rolling auto-subs OK)
     ├── prism.py                              # One-command resumable orchestrator: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
     ├── validate_plan.py                      # Pre-render Casefile/Diorama plan validator (schema, timeline, captions, assets)
     ├── verify_render.py                      # Zero-token render QA gate (black/frozen frames, A/V sync, -14 LUFS) + 3x2 contact sheet
