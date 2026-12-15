@@ -161,6 +161,8 @@ python scripts/prism.py run my-mystery   # stops after drafting src/data/plan.js
 # Workflow A/B through the same orchestrator: your footage or a podcast URL -> reframed, cleaned, cut, captioned clip
 python scripts/prism.py new podcast-ep12 --engine clip --url "<YOUTUBE_URL>" --language id
 python scripts/prism.py new talk-01 --engine clip --source raw-talk.mp4 --keywords "gratis,3 langkah"
+# N clips from one episode in one go: shortlist once, pick N, one resumable project per clip
+python scripts/prism.py batch podcast-ep12 --url "<YOUTUBE_URL>" --count 3 --brand my-channel
 # Local word-level transcription (whisper.cpp or openai-whisper) -> Remotion Caption[] JSON + SRT
 python scripts/transcribe.py public/raw-clean.mp4 --language id --out src/data/captions.json --srt out/subtitles.srt
 

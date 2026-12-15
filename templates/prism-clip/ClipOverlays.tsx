@@ -92,7 +92,7 @@ export const ClipCaptions: React.FC<{
           flexWrap: "wrap",
           justifyContent: "center",
           alignItems: "center",
-          columnGap: (layout === "pop-kinetic" ? 26 : 14) * u,
+          columnGap: layout === "pop-kinetic" ? 39 * u : 14 * u,
           rowGap: 6 * u,
           maxWidth: zone.captionMaxWidth,
           margin: "0 auto",
@@ -120,7 +120,7 @@ export const ClipCaptions: React.FC<{
             style = {
               ...style,
               color: active ? theme.secondary : word.emphasis ? theme.primary : theme.text,
-              transform: `scale(${1 + 0.12 * pop})`,
+              transform: `scale(${1 + 0.08 * pop})`,
             };
           } else {
             style = {
