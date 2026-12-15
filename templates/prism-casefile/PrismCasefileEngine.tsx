@@ -731,6 +731,7 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
 
         <div
           style={{
+            position: "relative",
             width: Math.round((isLandscape ? 1160 : 628) * s),
             height: Math.round((isLandscape ? 610 : 1108) * s),
             borderRadius: Math.round(8 * s),

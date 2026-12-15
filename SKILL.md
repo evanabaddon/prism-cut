@@ -1,18 +1,19 @@
 ---
 name: prism-cut
 description: >-
-  Hybrid video editing workflow, long-form viral podcast clipper, faceless
-  script-to-video studio, and multi-theme white-label 2D/3D motion design pack
-  built on Remotion 4, Three.js, Edge Neural TTS, and FFmpeg. Use when the
-  user asks to turn a text/tagged script into a faceless motivational or
-  storytelling Short/Reel (neural TTS voiceover, word-synced captions, AI
-  cinematic stills with Ken Burns motion, ambient pad BGM), turn a YouTube
-  URL/podcast into viral 9:16 clips (highlight scoring, yt-dlp section fetch,
-  smart face-track crop or 2-speaker podcast split, cover thumbnail & publish
-  kit), configure reusable Brand Kits, add 3D Three.js/Hybrid3DStage inserts,
-  OR edit talking-head videos (9:16, 4:5, 1:1, 16:9) with -14 LUFS voice
-  cleanup, silence & filler-word auto-cut, dynamic/bilingual captions, Text
-  Behind Subject, offline SFX, and custom color themes/templates.
+  Local-first agentic video production on Remotion 4, Three.js, Edge Neural
+  TTS and FFmpeg, in three workflows. Workflow A: polish talking-head clips
+  (9:16, 4:5, 1:1, 16:9) with -14 LUFS voice cleanup, silence/filler auto-cut,
+  dynamic or bilingual captions, Text Behind Subject and offline SFX. Workflow
+  B: turn a YouTube URL or podcast into viral 9:16 clips (highlight scoring,
+  section-only download, face-track or 2-speaker crop, cover and publish kit).
+  Workflow C: turn a plain or tagged script, or your own VO, into a faceless
+  motivational/storytelling Short with the Prism Diorama 3D engine, or into a
+  mystery, true-crime, history or documentary video with the Prism Casefile
+  engine (evidence boards, redacted documents, timelines, archival photos,
+  muted YouTube B-roll) as 9:16 Shorts or 16:9 YouTube Long with chapters and
+  1280x720 thumbnails. Also brand kits, 3D inserts, plan validation and render
+  QA.
 ---
 
 # Prism Cut — Multi-Theme Video Editor, Viral Clipper & Faceless Studio Skill
@@ -47,6 +48,8 @@ Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md
      - **`prism-casefile` *(2.5D & Cinematic Documentary Engine — v2.5 Native `9:16` Shorts & `16:9` YouTube Long!)***: Run `python "<SKILL_DIR>/scripts/scaffold_casefile.py" "remotion-project/src"` (see [Prism Casefile 2.5 Guide](./references/casefile-mystery.md)) — **auto-responsive `9:16` & `16:9`**, **4 era/mood visual styles** (`noir-crime`, `keraton-manuscript`, `cold-archive`, `sepia-folklore` with adaptive dynamic captions), **11 reusable documentary scenes** (`chapter-title`, `video-broll` for weaving muted YouTube B-roll links via `scripts/fetch_broll.py`, `fullbleed-cinema`, `photo-collage`, `split-compare`, `quote-manuscript`, `photo-dossier`, `evidence-board`, `redacted-doc`, `radar-map`, `timeline-log`), **3 distinct Cover & `1280×720` YouTube Thumbnail layouts** (`evidence-board`, `fullbleed-poster`, `archive-frontpage`), flat local-image ingest, auto YouTube `00:00` chapters & lossless chunked concat (`scripts/export_chapters.py`), `--bgm-mood tense-pulse --duck-bgm`, and offline investigation SFX. **Always rotate `visualStyle`, `coverStyle`, and scene rhythm across consecutive episodes!**
      - **Token Discipline**: NEVER rewrite the diorama or casefile engine per video! Only write a compact declarative scene plan (`dioramaPlan.ts` or `casefilePlan.ts`, ~45 lines).
      - **Anti-Clone Episode Visual Diversity Rule (CRITICAL!)**: NEVER copy-paste the previous episode's stage sequence, cover stage, or character outfit! Before authoring a new plan, check the latest episode in `prism-clips/*/` and intentionally pick **story-specific stages/scenes, a different cover composition + lighting preset, and fresh character styling** so every Short feels visually distinct.
+     - **Validate the Plan Before Rendering (0 tokens)**: Author the plan as JSON (`src/data/plan.json`, imported and typed with `as CasefileVideoPlan` / `as DioramaVideoPlan`) and run `python "<SKILL_DIR>/scripts/validate_plan.py" "src/data/plan.json" --public-dir "public"` (add `--captions src/data/vo-captions.json` when captions live in a separate file). It reports exact JSON paths for typos, invalid `kind`/`stage`/`camera` enums, broken evidence links, scene gaps/overlaps, uncovered narration tail, out-of-order captions and missing `public/` assets, and exits 1 on failure. Fix every error before `npx remotion render`.
+     - **Composition Wrapper**: Register engines through a tiny wrapper (`const Story: React.FC = () => <PrismCasefileStory {...plan} />;` then `<Composition component={Story} ... />`); passing the engine directly as `component` fails Remotion 4 typing (`Record<string, unknown>` props).
      - Alternative modes when explicitly requested: `threejs-atmospheric` (abstract geometric 3D), `cinematic-stills` (Ken Burns photos), or `kinetic-editorial`.
 3. **Compose in Remotion 4**: Pass your declarative plan to `<PrismDioramaStory />` and `<PrismDioramaCover />` — includes multi-shot damped camera rigs, cross-fades, clean editorial captions synced to `storyboard.json`, soft ambient BGM (`volume={0.14}`–`0.18`), and minimal tasteful SFX only on key turns (`[twist]`/`[punchline]`).
 4. **Export & Organize**: Render MP4 + clean `PrismCover` thumbnail + `.srt` + `publish-kit.md` into `prism-clips/<content-slug>/ready-to-upload/` following the Human-Craft Editorial Guardrails below.
@@ -169,7 +172,7 @@ Load `remotion-markup` and `remotion-interactivity`:
 
 ### Step 7: Preview, Validate, Organize & Export
 
-1. Run `npx tsc --noEmit`.
+1. Run `npx tsc --noEmit` and, for Diorama/Casefile plans, `python "<SKILL_DIR>/scripts/validate_plan.py" src/data/plan.json --public-dir public`.
 2. Open `npx remotion studio` (`remotion-studio`) so the user can live-switch themes, templates, custom hex colors, and preview cuts.
 3. Only run `npx remotion render` (`remotion-render`) or `npx remotion still PrismCover out/cover.png` when the user explicitly requests export.
 4. **Zero-Token Post-Render QA & 3×2 Contact Sheet (`scripts/verify_render.py`)**:
@@ -191,3 +194,4 @@ Load `remotion-markup` and `remotion-interactivity`:
        ├── raw-archive/            # Raw downloaded clips & full episode transcripts
        └── remotion-project/       # Lightweight source (~50 KB, node_modules linked to ../_runtime)
    ```
+6. **Maintaining this skill**: after editing anything in `templates/` or `scripts/`, run `bash "<SKILL_DIR>/dev/check.sh"` (CLI smoke, validator fixtures, scaffold, strict `tsc` over every template) and `bash "<SKILL_DIR>/dev/check.sh" --render` to render one still per engine, aspect ratio and cover style into `dev/out/`.

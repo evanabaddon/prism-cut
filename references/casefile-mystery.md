@@ -60,6 +60,7 @@
    ```
 4. **Author Compact `casefilePlan.ts`, Render & Automated QA**:
    - Set a fresh `visualStyle` + `coverStyle` distinct from the previous episode, pass to `<PrismCasefileStory {...plan} />` and `<PrismCasefileCover {...cover} />`.
+   - Before rendering, run `python "<SKILL_DIR>/scripts/validate_plan.py" "src/data/plan.json" --public-dir "public"` and fix every reported JSON path.
    - After rendering, run `python "<SKILL_DIR>/scripts/verify_render.py" "out/video.mp4" --contact-sheet "out/qa-contact-sheet.png"`.
 
 ---

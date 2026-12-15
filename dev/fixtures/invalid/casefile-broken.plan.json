@@ -1,0 +1,32 @@
+{
+  "openingTitle": "Broken fixture: validate_plan.py must reject every scene below",
+  "narrationFile": "audio/narration.wav",
+  "visualStyle": "neon-future",
+  "scenes": [
+    {
+      "beatTag": "hook",
+      "startFrame": 0,
+      "durationInFrames": 90,
+      "data": {
+        "kind": "evidence-board",
+        "cards": [{ "id": "a", "label": "A", "x": 10, "y": 10 }],
+        "links": [["a", "ghost"]]
+      }
+    },
+    {
+      "beatTag": "overlap",
+      "startFrame": 60,
+      "durationInFrames": 60,
+      "data": { "kind": "photo-dossier", "imgSrc": "evidence/missing.jpg", "headline": "Typo field" }
+    },
+    {
+      "beatTag": "gap",
+      "startFrame": 200,
+      "durationInFrames": -5,
+      "data": { "kind": "hologram" }
+    }
+  ],
+  "captions": [
+    { "text": "late", "startMs": 900, "endMs": 400 }
+  ]
+}

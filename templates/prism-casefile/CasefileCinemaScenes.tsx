@@ -43,7 +43,7 @@ export const FullbleedCinemaScene: React.FC<{
   accent: string;
   secondary: string;
   durationInFrames: number;
-}> = ({ data, theme, accent, secondary, durationInFrames }) => {
+}> = ({ data, theme, secondary, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const { isLandscape, s } = getScale(width, height);

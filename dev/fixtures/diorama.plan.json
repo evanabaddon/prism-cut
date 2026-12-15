@@ -1,0 +1,42 @@
+{
+  "openingTitle": "Hujan yang Tidak Pernah Reda",
+  "narrationFile": "audio/narration.wav",
+  "ambientBgmFile": null,
+  "accentColor": "#F2B544",
+  "highlightKeywords": ["hujan"],
+  "autoSplitLongBeats": true,
+  "cinematicDof": false,
+  "scenes": [
+    {
+      "beatTag": "intrigue",
+      "startFrame": 0,
+      "durationInFrames": 135,
+      "stage": "rainy-window",
+      "lighting": "midnight-rain",
+      "camera": "dolly-push-in",
+      "weather": "rain",
+      "characters": [
+        { "id": "hero", "role": "hero", "x": 0, "z": 0, "coatColor": "#3B4A6B", "pose": "look-window", "mood": "weary", "outfit": "trench-coat" }
+      ]
+    },
+    {
+      "beatTag": "twist",
+      "startFrame": 135,
+      "durationInFrames": 135,
+      "stage": "warm-cafe",
+      "lighting": "amber-cafe",
+      "camera": "two-shot",
+      "characters": [
+        { "id": "hero", "role": "hero", "x": -0.6, "z": 0, "coatColor": "#3B4A6B", "pose": "laugh-chat", "mood": "hopeful" },
+        { "id": "friend", "role": "companion", "x": 0.6, "z": 0.2, "coatColor": "#A4553A", "pose": "listen-close", "mood": "calm", "accessory": "scarf" }
+      ]
+    }
+  ],
+  "captions": [
+    { "text": "Hujan", "startMs": 300, "endMs": 900 },
+    { "text": "turun", "startMs": 900, "endMs": 1400 },
+    { "text": "lagi", "startMs": 1400, "endMs": 2000 },
+    { "text": "malam", "startMs": 4700, "endMs": 5200 },
+    { "text": "ini.", "startMs": 5200, "endMs": 6000 }
+  ]
+}

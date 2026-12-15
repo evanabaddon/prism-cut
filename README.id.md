@@ -203,6 +203,9 @@ python scripts/scaffold_casefile.py prism-clips/kasus-saya/remotion-project/src
 python scripts/fetch_broll.py --url "<YOUTUBE_URL>" --section "00:01:12-00:01:24" --name broll-01 --size 1920x1080 --out-dir public/broll
 python scripts/export_chapters.py --scenes src/data/chapters.json --fps 30 --out ready-to-upload/chapters.txt
 
+# 10d. Validasi plan JSON Casefile/Diorama sebelum render (skema, gap/overlap scene, caption, aset public/ yang hilang)
+python scripts/validate_plan.py prism-clips/kasus-saya/remotion-project/src/data/plan.json --public-dir prism-clips/kasus-saya/remotion-project/public
+
 # 11. QA otomatis pasca-render 0-token (black/frozen frame, sinkron A/V, -14 LUFS) + Contact Sheet 3x2 PNG
 python scripts/verify_render.py out/video.mp4 --contact-sheet out/qa-contact-sheet.png
 ```
@@ -232,6 +235,7 @@ prism-cut/
 │   ├── faceless-script-to-video.md           # Workflow C: default Three.js 3D tanpa gambar, parser skrip bertag, TTS/BYO-VO & ambient BGM
 │   ├── casefile-mystery.md                   # Paket dokumenter 2.5D Investigasi & Misteri (papan benang merah, dokumen sensor, radar, timeline)
 │   └── prism-diorama-3d.md                   # Engine 3D Orisinal Prism Diorama (cahaya volumetrik, panggung miniatur, hemat ~90% token)
+├── dev/                                      # Harness self-check: bash dev/check.sh [--render] (smoke CLI, fixture validator, tsc strict, still)
 ├── templates/
 │   ├── prism-3d-pack/                        # 10 varian visual 3D Three.js reusable untuk podcast/explainer (scaffold_3d_pack.py)
 │   ├── prism-casefile/                       # Engine dokumenter 2.5D investigasi & misteri reusable (scaffold_casefile.py)
@@ -253,6 +257,7 @@ prism-cut/
     ├── sync_timeline.py                      # Sinkronisasi presisi subtitle, SRT, offset cold-open opsional & cue visual/3D berbasis kata
     ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + 4 mood BGM auto-ducking
     ├── mix_bgm.py                            # Generator BGM 4 mood & auto-ducker FFmpeg sidechaincompress lintas workflow
+    ├── validate_plan.py                      # Validator plan Casefile/Diorama pra-render (skema, timeline, caption, aset)
     ├── verify_render.py                      # QA otomatis pasca-render 0-token (black/frozen frame, A/V sync, -14 LUFS) + contact sheet 3x2
     └── generate_sfx.py                       # Synthesizer SFX WAV offline tanpa dependensi eksternal
 ```
