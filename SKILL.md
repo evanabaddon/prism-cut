@@ -32,6 +32,18 @@ End-to-end agentic video production skill supporting **three seamless workflows*
 
 ## Workflow C: Faceless Script-to-Video *(Run if input is a text/tagged script with no raw footage)*
 
+**Fast path: `scripts/prism.py` orchestrator (preferred for Diorama & Casefile)**: one resumable command chain replaces steps 1–4 below and keeps every output in the `prism-clips/<slug>/` convention.
+```bash
+python "<SKILL_DIR>/scripts/prism.py" new <slug> --engine casefile|diorama --script script.txt [--vo my-vo.wav] --title "<story title>" [--aspect 16:9] [--bgm-mood tense-pulse]
+python "<SKILL_DIR>/scripts/prism.py" run <slug>    # setup -> audio -> plan: writes a TIMED DRAFT src/data/plan.json + cover.json, prints 1 line per scene, exits 3
+#   Author ONLY the scene visuals in src/data/plan.json (keep startFrame/durationInFrames) and src/data/cover.json. Captions stay in src/data/captions.json: never read or paste them.
+python "<SKILL_DIR>/scripts/prism.py" run <slug>    # validate (validate_plan.py + strict tsc) -> render -> qa (verify_render.py) -> deliver (ready-to-upload/)
+python "<SKILL_DIR>/scripts/prism.py" status <slug> # stage table; `run <slug> --from render` forces a rerun from a stage
+```
+- Stages rerun only when their inputs change (edit the cover -> only render + deliver rerun). An untouched draft is refused unless `--accept-draft`. The draft rotates `visualStyle` / `coverStyle` / first diorama stage away from the previous episode of the same engine, but you still author story-specific scenes.
+- Exit codes: `0` done, `3` plan needed, `1` failed (the failing stage and command are printed; `prism.json` records them).
+- `deliver` writes `<slug>.mp4`, `cover.png` (+ `thumbnail.png` for 16:9), `subtitles.srt`, `chapters.txt` (only scenes with `chapterTitle` or a `chapter-title` scene) and a factual `publish-kit.md` whose Titles / Description / Pinned comment / Hashtags sections you fill in.
+
 Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md) in full:
 
 1. **Generate Neural Voiceover (or Bring Your Own VO), Storyboard & Auto-Ducked Multi-Mood BGM** *(free `edge-tts`, zero API keys)*:
@@ -194,4 +206,4 @@ Load `remotion-markup` and `remotion-interactivity`:
        ├── raw-archive/            # Raw downloaded clips & full episode transcripts
        └── remotion-project/       # Lightweight source (~50 KB, node_modules linked to ../_runtime)
    ```
-6. **Maintaining this skill**: after editing anything in `templates/` or `scripts/`, run `bash "<SKILL_DIR>/dev/check.sh"` (CLI smoke, validator fixtures, scaffold, strict `tsc` over every template) and `bash "<SKILL_DIR>/dev/check.sh" --render` to render one still per engine, aspect ratio and cover style into `dev/out/`. CI (`.github/workflows/check.yml`) runs the same `--render` check on every push to `main` and every PR (`REMOTION_GL=swangle` for GPU-less runners). `setup_runtime.py --init`/`--link` also pins `zod` to the exact version the installed Remotion requires.
+6. **Maintaining this skill**: after editing anything in `templates/` or `scripts/`, run `bash "<SKILL_DIR>/dev/check.sh"` (CLI smoke, validator fixtures, scaffold, strict `tsc` over every template) and `bash "<SKILL_DIR>/dev/check.sh" --render` to render one still per engine, aspect ratio and cover style into `dev/out/`. `--e2e` additionally drives `prism.py` end-to-end for both engines. CI (`.github/workflows/check.yml`) runs `--render --e2e` on every push to `main` and every PR (`REMOTION_GL=swangle` for GPU-less runners). `setup_runtime.py --init`/`--link` also pins `zod` to the exact version the installed Remotion requires.

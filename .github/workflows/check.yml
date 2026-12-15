@@ -36,19 +36,19 @@ jobs:
           path: ~/prism-clips/_runtime
           key: prism-runtime-${{ runner.os }}-${{ hashFiles('scripts/setup_runtime.py') }}
 
-      - name: Install Chrome Headless Shell libraries
+      - name: Install Chrome Headless Shell libraries + FFmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libnss3 libdbus-1-3 libatk1.0-0 libasound2t64 libxrandr2 libxkbcommon-dev \
             libxfixes3 libxcomposite1 libxdamage1 libgbm-dev libcups2 libcairo2 \
-            libpango-1.0-0 libatk-bridge2.0-0
+            libpango-1.0-0 libatk-bridge2.0-0 ffmpeg
 
       - name: Install shared runtime
         run: python scripts/setup_runtime.py --init
 
-      - name: Self-check (CLI, validator, scaffold, strict tsc, stills)
-        run: bash dev/check.sh --render
+      - name: Self-check (CLI, validator, scaffold, strict tsc, stills, prism.py e2e)
+        run: bash dev/check.sh --render --e2e
 
       - name: Upload rendered stills
         if: always()

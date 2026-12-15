@@ -115,7 +115,9 @@ CASEFILE_KINDS = {
     },
 }
 
-WORD = {"text": (STR, True), "startMs": (NUM, True), "endMs": (NUM, True)}
+# OPEN: extra keys allowed (Whisper/edge-tts captions also carry timestampMs, confidence).
+OPEN = "__open__"
+WORD = {"text": (STR, True), "startMs": (NUM, True), "endMs": (NUM, True), OPEN: (None, False)}
 
 CASEFILE_SCENE = {
     "beatTag": (STR, True), "chapterTitle": (STR, False), "startFrame": (NUM, True),
@@ -222,12 +224,17 @@ def check_object(obj: object, spec: dict, path: str, rep: Report) -> bool:
     if not isinstance(obj, dict):
         rep.error(path, f"expected object, got {type_name(obj)}")
         return False
+    open_spec = OPEN in spec
     for name, (kind, required) in spec.items():
+        if name == OPEN:
+            continue
         if name not in obj:
             if required:
                 rep.error(f"{path}.{name}", "missing required field")
             continue
         check_value(obj[name], kind, f"{path}.{name}", rep)
+    if open_spec:
+        return True
     for name in obj:
         if name not in spec:
             rep.error(f"{path}.{name}", f"unknown field (allowed: {', '.join(spec)})")

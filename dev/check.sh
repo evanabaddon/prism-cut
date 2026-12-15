@@ -1,29 +1,38 @@
 #!/usr/bin/env bash
 # Prism Cut self-check: CLI smoke, plan validator, scaffold, strict TypeScript over every
-# template, and (with --render) one still per engine/aspect via the real Remotion runtime.
+# template, and optionally stills per engine/aspect and a prism.py end-to-end run.
 #
 # Usage:
-#   bash dev/check.sh            # fast: CLI + validator + scaffold + tsc
-#   bash dev/check.sh --render   # also render stills to dev/out/
-#   REMOTION_GL=swangle bash dev/check.sh --render   # GPU-less Linux/CI (software WebGL for Three.js)
+#   bash dev/check.sh                  # fast: CLI + validator + scaffold + tsc
+#   bash dev/check.sh --render         # also render stills to dev/out/
+#   bash dev/check.sh --e2e            # also run prism.py end-to-end (synthetic VO -> mp4) for both engines
+#   REMOTION_GL=swangle bash dev/check.sh --render --e2e   # GPU-less Linux/CI (software WebGL for Three.js)
 set -euo pipefail
 
 DEV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$DEV_DIR")"
 PY="${PYTHON:-python3}"
-RENDER=0
-[[ "${1:-}" == "--render" ]] && RENDER=1
 
 step() { printf '\n== %s\n' "$1"; }
 fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
 
-step "1/6 CLI smoke: every scripts/*.py --help"
+RENDER=0
+E2E=0
+for arg in "$@"; do
+  case "$arg" in
+    --render) RENDER=1 ;;
+    --e2e) E2E=1 ;;
+    *) fail "unknown option: $arg (use --render, --e2e)" ;;
+  esac
+done
+
+step "1/7 CLI smoke: every scripts/*.py --help"
 for script in "$ROOT"/scripts/*.py; do
   "$PY" -I "$script" --help >/dev/null 2>&1 || fail "$(basename "$script") --help exited non-zero"
 done
 echo "OK: $(ls "$ROOT"/scripts/*.py | wc -l | tr -d ' ') scripts"
 
-step "2/6 Fixture audio: 9s silent narration"
+step "2/7 Fixture audio: 9s silent narration"
 mkdir -p "$DEV_DIR/public/audio"
 "$PY" -I - "$DEV_DIR/public/audio/narration.wav" <<'PYEOF'
 import sys, wave
@@ -35,7 +44,7 @@ with wave.open(sys.argv[1], "wb") as wf:
 PYEOF
 echo "OK: dev/public/audio/narration.wav"
 
-step "3/6 Plan validator"
+step "3/7 Plan validator"
 for plan in "$DEV_DIR"/fixtures/*.plan.json; do
   "$PY" -I "$ROOT/scripts/validate_plan.py" "$plan" --public-dir "$DEV_DIR/public" --strict
 done
@@ -46,19 +55,19 @@ for plan in "$DEV_DIR"/fixtures/invalid/*.plan.json; do
   echo "OK: rejected $(basename "$plan")"
 done
 
-step "4/6 Scaffold engines into dev/src (same path users get)"
+step "4/7 Scaffold engines into dev/src (same path users get)"
 "$PY" -I "$ROOT/scripts/scaffold_casefile.py" "$DEV_DIR/src" --force
 "$PY" -I "$ROOT/scripts/scaffold_diorama.py" "$DEV_DIR/src" --force
 "$PY" -I "$ROOT/scripts/scaffold_3d_pack.py" "$DEV_DIR/src" --force
 
-step "5/6 Link shared runtime + strict tsc"
+step "5/7 Link shared runtime + strict tsc"
 "$PY" -I "$ROOT/scripts/setup_runtime.py" --link "$DEV_DIR"
 TSC="$DEV_DIR/node_modules/.bin/tsc"
 [[ -x "$TSC" ]] || fail "tsc not found in shared runtime ($TSC)"
 "$TSC" --noEmit -p "$DEV_DIR/tsconfig.json"
 echo "OK: templates typecheck (strict)"
 
-step "6/6 Render stills"
+step "6/7 Render stills"
 if [[ "$RENDER" -eq 0 ]]; then
   echo "SKIP: pass --render to render one still per composition into dev/out/"
 else
@@ -76,6 +85,50 @@ else
     fi
     rm -f "out/$id.log"
     echo "OK: dev/out/$id.png"
+  done
+fi
+
+step "7/7 prism.py end-to-end"
+if [[ "$E2E" -eq 0 ]]; then
+  echo "SKIP: pass --e2e to run new -> run (draft guard) -> run --accept-draft for both engines"
+else
+  E2E_DIR="$DEV_DIR/out/e2e"
+  rm -rf "$E2E_DIR"
+  mkdir -p "$E2E_DIR"
+  cat >"$E2E_DIR/script.txt" <<'TXT'
+[intrigue]
+Malam itu stasiun sepi.
+[twist]
+Kereta terakhir sudah berangkat.
+[punchline]
+Tidak ada yang tahu ke mana dia pergi.
+TXT
+  ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=180:duration=8" \
+    -af "volume=0.3,tremolo=f=4:d=0.8" "$E2E_DIR/vo.wav" || fail "ffmpeg could not synthesize the e2e voiceover"
+  PRISM=("$PY" -I "$ROOT/scripts/prism.py" --root "$E2E_DIR/prism-clips")
+  for engine in casefile diorama; do
+    slug="e2e-$engine"
+    "${PRISM[@]}" new "$slug" --engine "$engine" --script "$E2E_DIR/script.txt" --vo "$E2E_DIR/vo.wav" \
+      --title "Jejak Kereta Terakhir" >/dev/null
+    set +e
+    "${PRISM[@]}" run "$slug" >"$E2E_DIR/$engine-1.log" 2>&1
+    rc=$?
+    set -e
+    if [[ "$rc" -ne 3 ]]; then
+      cat "$E2E_DIR/$engine-1.log" >&2
+      fail "$engine: expected exit 3 (plan needed), got $rc"
+    fi
+    if ! "${PRISM[@]}" run "$slug" --accept-draft >"$E2E_DIR/$engine-2.log" 2>&1; then
+      cat "$E2E_DIR/$engine-2.log" >&2
+      fail "$engine: pipeline failed"
+    fi
+    ready="$E2E_DIR/prism-clips/$slug/ready-to-upload"
+    for f in "$slug.mp4" cover.png subtitles.srt publish-kit.md; do
+      [[ -s "$ready/$f" ]] || fail "$engine: missing deliverable $f"
+    done
+    "${PRISM[@]}" run "$slug" >"$E2E_DIR/$engine-3.log" 2>&1 || fail "$engine: resume run failed"
+    [[ "$(grep -c 'up to date, skipped' "$E2E_DIR/$engine-3.log")" -ge 5 ]] || fail "$engine: resume did not skip finished stages"
+    echo "OK: prism.py $engine -> $ready"
   done
 fi
 

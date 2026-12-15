@@ -155,6 +155,10 @@ Ask your AI agent naturally:
 ### Standalone Helper Scripts
 
 ```bash
+# One-command orchestrator: script (or your own VO) -> Casefile/Diorama MP4, cover, SRT, chapters & publish kit (resumable)
+python scripts/prism.py new my-mystery --engine casefile --script script.txt --title "Jejak Terakhir di Stasiun Tugu"
+python scripts/prism.py run my-mystery   # stops after drafting src/data/plan.json (exit 3); author it, then run again
+
 # 0. Create/manage reusable white-label channel or client Brand Kits
 python scripts/init_brand.py --slug my-channel --channel-name "My Channel" --handle "@mychannel" --platform youtube --theme citrus-pulse --source-credit
 python scripts/init_brand.py --list
@@ -236,7 +240,7 @@ prism-cut/
 │   ├── faceless-script-to-video.md           # Workflow C: zero-image Three.js 3D default, tagged script, TTS/BYO-VO & ambient BGM
 │   ├── casefile-mystery.md                   # 2.5D Mystery/Investigation documentary kit (red-string board, redacted doc, radar map, timeline)
 │   └── prism-diorama-3d.md                   # Original Prism Diorama 3D Engine (volumetric lighting, stages, ~90% token savings)
-├── dev/                                      # Self-check harness: bash dev/check.sh [--render] (CLI smoke, validator fixtures, strict tsc, stills)
+├── dev/                                      # Self-check harness: bash dev/check.sh [--render] [--e2e] (CLI smoke, validator fixtures, strict tsc, stills, prism.py end-to-end)
 ├── templates/
 │   ├── prism-3d-pack/                        # Reusable 10-variant Three.js 3D motion visuals (scaffold_3d_pack.py)
 │   ├── prism-casefile/                       # Reusable 2.5D mystery/investigation documentary engine (scaffold_casefile.py)
@@ -258,6 +262,7 @@ prism-cut/
     ├── sync_timeline.py                      # Exact cut-remapped subtitle, SRT, optional cold-open offset & word-anchored 3D sync engine
     ├── generate_tts.py                       # Tagged script -> Edge Neural TTS + word timestamps + 4-mood auto-ducked BGM
     ├── mix_bgm.py                            # Standalone 4-mood procedural BGM + FFmpeg sidechaincompress auto-ducker
+    ├── prism.py                              # One-command resumable orchestrator: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
     ├── validate_plan.py                      # Pre-render Casefile/Diorama plan validator (schema, timeline, captions, assets)
     ├── verify_render.py                      # Zero-token render QA gate (black/frozen frames, A/V sync, -14 LUFS) + 3x2 contact sheet
     └── generate_sfx.py                       # Zero-dependency offline WAV SFX synthesizer
