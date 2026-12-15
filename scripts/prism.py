@@ -901,10 +901,11 @@ def stage_source(p: Project, _args) -> str:
         cfg["workingVideo"] = "raw-reframed.mp4"
         track = read_json(p.data / "cropTrack.json")
         if cfg["cropMode"] != "center" and not track.get("opencvAvailable", True):
-            cfg["cropWarning"] = "center crop only: opencv-python is not installed"
+            cfg["cropWarning"] = "center crop only: no usable OpenCV"
             print(
-                "  WARNING: opencv-python is not installed, so the reframe is a fixed center crop. Wide or two-person "
-                "shots will cut people off: install opencv-python-headless for this Python, then `run <slug> --from source`."
+                f"  WARNING: {track.get('note', 'no usable OpenCV')} The reframe is a fixed center crop, so wide or "
+                "two-person shots will cut people off: install \"opencv-python-headless<5\" for this Python, then "
+                "`run <slug> --from source`."
             )
         else:
             cfg.pop("cropWarning", None)
@@ -991,7 +992,18 @@ def extract_cover_frame(p: Project, timeline: dict) -> str | None:
     if proc.returncode != 0 or not target.is_file():
         print(f"  cover frame not extracted ({proc.stderr.strip()[-200:]}); the cover will be type-only")
         return None
+    p.state["coverFrameSource"] = media(p.public / "raw-clean.mp4")
     return target.name
+
+
+def refresh_cover_frame(p: Project, timeline: dict) -> None:
+    """The auto-picked cover frame follows the video: re-extract it after a re-cut or re-crop (authored covers stay)."""
+    cover = read_json(p.cover_file) if p.cover_file.is_file() else {}
+    if cover.get("frameFile") != "cover-frame.jpg":
+        return
+    if p.state.get("coverFrameSource") != media(p.public / "raw-clean.mp4") or not (p.public / "cover-frame.jpg").is_file():
+        print("  video changed since the cover frame was picked: re-extracting public/cover-frame.jpg")
+        extract_cover_frame(p, timeline)
 
 
 def draft_clip_plan(p: Project, timeline: dict) -> tuple[dict, dict]:
@@ -1082,7 +1094,8 @@ def stage_clip_plan(p: Project, args) -> str:
         )
     if not p.cover_file.exists():
         raise StageError(f"missing {p.cover_file}: write the cover props JSON")
-    return fingerprint(p.plan_file, p.cover_file)
+    refresh_cover_frame(p, timeline)
+    return fingerprint(p.plan_file, p.cover_file, media(p.public / "cover-frame.jpg"))
 
 
 STAGE_FUNCS = {

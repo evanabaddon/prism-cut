@@ -109,7 +109,7 @@ Paket dokumenter anti-monoton murni Remotion 4 + SVG yang **otomatis menyesuaika
   ```
 - **Untuk Mode Long-Form URL Clipper** *(Opsional)*:
   - `yt-dlp` (`pip install -U yt-dlp`) — untuk mengambil subtitle & download segmen video langsung dari URL YouTube/podcast
-  - `opencv-python` (`pip install opencv-python`) — mengaktifkan *face tracking* halus di `smart_crop.py` *(jika tidak dipasang, otomatis fallback ke FFmpeg center/podcast-split)*
+  - `opencv-python` (`pip install "opencv-python-headless<5"`; OpenCV 5 sudah membuang Haar cascade) — mengaktifkan *face tracking* halus di `smart_crop.py` *(jika tidak dipasang, otomatis fallback ke FFmpeg center/podcast-split)*
 
 ---
 

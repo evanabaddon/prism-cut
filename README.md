@@ -109,7 +109,7 @@ Anti-monotone, pure Remotion 4 + SVG documentary kit that **auto-adapts to both 
   ```
 - **For Long-Form URL Clipper Mode** *(Optional)*:
   - `yt-dlp` (`pip install -U yt-dlp`) — enables direct YouTube/podcast URL fetching & section-only downloads
-  - `opencv-python` (`pip install opencv-python`) — unlocks active EMA face-tracking in `smart_crop.py` *(falls back cleanly to pure FFmpeg center/podcast-split if omitted)*
+  - `opencv-python` (`pip install "opencv-python-headless<5"`; OpenCV 5 dropped the Haar cascades) — unlocks active EMA face-tracking in `smart_crop.py` *(falls back cleanly to pure FFmpeg center/podcast-split if omitted)*
 - **For Faceless Script-to-Video Mode** *(Optional)*:
   - `edge-tts` (`pip install -U edge-tts`) — free Microsoft Neural voices (Indonesian, English, etc.) with exact word-level caption timestamps
 

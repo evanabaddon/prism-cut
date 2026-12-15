@@ -661,11 +661,15 @@ def main() -> int:
 
     meta = probe_video(args.video)
     opencv_available = False
+    opencv_note = "opencv-python not installed"
     try:
-        import cv2  # noqa: F401
+        import cv2
         import numpy  # noqa: F401
 
-        opencv_available = True
+        if hasattr(cv2, "CascadeClassifier"):
+            opencv_available = True
+        else:
+            opencv_note = f"OpenCV {cv2.__version__} has no Haar cascades (removed in 5.x)"
     except ImportError:
         opencv_available = False
 
@@ -698,8 +702,8 @@ def main() -> int:
             selected_mode = analysis["recommendedMode"]
     elif selected_mode in ("auto", "face-track") and not opencv_available:
         track_data["note"] = (
-            "opencv-python not installed; fell back to center crop. "
-            "Install 'pip install opencv-python' for active-speaker tracking."
+            f"{opencv_note}; fell back to center crop. "
+            "Install 'pip install \"opencv-python-headless<5\"' for active-speaker tracking."
         )
         selected_mode = "center"
 
