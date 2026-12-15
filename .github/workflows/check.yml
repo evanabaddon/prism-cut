@@ -20,18 +20,18 @@ jobs:
     env:
       REMOTION_GL: swangle
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
       - name: Cache shared Remotion runtime
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/prism-clips/_runtime
           key: prism-runtime-${{ runner.os }}-${{ hashFiles('scripts/setup_runtime.py') }}
@@ -52,7 +52,7 @@ jobs:
 
       - name: Upload rendered stills
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: render-stills
           path: dev/out/
