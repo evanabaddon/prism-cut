@@ -49,7 +49,7 @@ RUNTIME_PACKAGE_JSON = {
         "react-dom": "^19.0.0",
         "remotion": "^4.0.0",
         "three": "^0.175.0",
-        "zod": "^3.23.0",
+        "zod": "^4.0.0",
     },
     "devDependencies": {
         "@types/react": "^19.0.0",
@@ -64,10 +64,47 @@ def is_runtime_ready(runtime_dir: Path) -> bool:
     return (nm / "remotion").exists() and (nm / "@remotion" / "cli").exists()
 
 
+def read_package_json(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def required_zod_version(runtime_dir: Path) -> str | None:
+    """Exact zod version the installed Remotion expects (pinned by @remotion/studio)."""
+    studio = read_package_json(runtime_dir / "node_modules" / "@remotion" / "studio" / "package.json")
+    return studio.get("dependencies", {}).get("zod")
+
+
+def installed_zod_version(runtime_dir: Path) -> str | None:
+    return read_package_json(runtime_dir / "node_modules" / "zod" / "package.json").get("version")
+
+
+def sync_zod(runtime_dir: Path) -> int:
+    """Pin zod to the exact version Remotion requires, silencing the 'Version mismatch' warning on every render."""
+    required = required_zod_version(runtime_dir)
+    if not required:
+        print("WARN: could not read the zod version required by @remotion/studio; leaving zod as installed.", file=sys.stderr)
+        return 0
+    installed = installed_zod_version(runtime_dir)
+    if installed == required:
+        return 0
+    print(f"Aligning zod {installed or '(missing)'} -> {required} (exact version required by Remotion) ...")
+    npm_cmd = "npm.cmd" if platform.system() == "Windows" else "npm"
+    proc = subprocess.run(
+        [npm_cmd, "install", f"zod@{required}", "--save-exact", "--no-audit", "--no-fund"],
+        cwd=str(runtime_dir),
+    )
+    if proc.returncode != 0:
+        print(f"ERROR: npm install zod@{required} failed.", file=sys.stderr)
+    return proc.returncode
+
+
 def init_runtime(runtime_dir: Path) -> int:
     if is_runtime_ready(runtime_dir):
         print(f"Shared runtime already ready at: {runtime_dir}")
-        return 0
+        return sync_zod(runtime_dir)
 
     runtime_dir.mkdir(parents=True, exist_ok=True)
     pkg_path = runtime_dir / "package.json"
@@ -82,7 +119,7 @@ def init_runtime(runtime_dir: Path) -> int:
         return proc.returncode
 
     print(f"Shared runtime installed successfully at: {runtime_dir}")
-    return 0
+    return sync_zod(runtime_dir)
 
 
 def remove_existing_link_or_dir(target: Path) -> None:
@@ -101,10 +138,9 @@ def remove_existing_link_or_dir(target: Path) -> None:
 
 
 def link_project(project_dir: Path, runtime_dir: Path, force: bool = False) -> int:
-    if not is_runtime_ready(runtime_dir):
-        rc = init_runtime(runtime_dir)
-        if rc != 0:
-            return rc
+    rc = init_runtime(runtime_dir)
+    if rc != 0:
+        return rc
 
     project_dir = project_dir.resolve()
     project_dir.mkdir(parents=True, exist_ok=True)
@@ -186,6 +222,8 @@ def main() -> int:
                     "ready": ready,
                     "hasThreeJs": has_three,
                     "nodeModules": str(runtime_dir / "node_modules"),
+                    "zodInstalled": installed_zod_version(runtime_dir),
+                    "zodRequired": required_zod_version(runtime_dir),
                 },
                 indent=2,
             )

@@ -194,4 +194,4 @@ Load `remotion-markup` and `remotion-interactivity`:
        ├── raw-archive/            # Raw downloaded clips & full episode transcripts
        └── remotion-project/       # Lightweight source (~50 KB, node_modules linked to ../_runtime)
    ```
-6. **Maintaining this skill**: after editing anything in `templates/` or `scripts/`, run `bash "<SKILL_DIR>/dev/check.sh"` (CLI smoke, validator fixtures, scaffold, strict `tsc` over every template) and `bash "<SKILL_DIR>/dev/check.sh" --render` to render one still per engine, aspect ratio and cover style into `dev/out/`.
+6. **Maintaining this skill**: after editing anything in `templates/` or `scripts/`, run `bash "<SKILL_DIR>/dev/check.sh"` (CLI smoke, validator fixtures, scaffold, strict `tsc` over every template) and `bash "<SKILL_DIR>/dev/check.sh" --render` to render one still per engine, aspect ratio and cover style into `dev/out/`. CI (`.github/workflows/check.yml`) runs the same `--render` check on every push to `main` and every PR (`REMOTION_GL=swangle` for GPU-less runners). `setup_runtime.py --init`/`--link` also pins `zod` to the exact version the installed Remotion requires.

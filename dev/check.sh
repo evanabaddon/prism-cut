@@ -5,6 +5,7 @@
 # Usage:
 #   bash dev/check.sh            # fast: CLI + validator + scaffold + tsc
 #   bash dev/check.sh --render   # also render stills to dev/out/
+#   REMOTION_GL=swangle bash dev/check.sh --render   # GPU-less Linux/CI (software WebGL for Three.js)
 set -euo pipefail
 
 DEV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,7 +68,8 @@ else
     id="${comp%%:*}"
     frame="${comp##*:}"
     rm -f "out/$id.png"
-    if ! npx remotion still src/index.ts "$id" "out/$id.png" --frame="$frame" --log=error >"out/$id.log" 2>&1 \
+    if ! npx remotion still src/index.ts "$id" "out/$id.png" --frame="$frame" --log=error \
+      ${REMOTION_GL:+--gl="$REMOTION_GL"} >"out/$id.log" 2>&1 \
       || [[ ! -s "out/$id.png" ]]; then
       cat "out/$id.log" >&2
       fail "render $id"
