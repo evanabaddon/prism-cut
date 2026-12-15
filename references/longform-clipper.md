@@ -14,7 +14,7 @@ Never download a full 2-hour 4K video just to clip one 45-second moment:
    ```bash
    python "<SKILL_DIR>/scripts/fetch_media.py" "<YOUTUBE_URL>" --subs-only --sub-langs "id,en" --out-dir "public/source" --filename "episode"
    ```
-   *(If no subtitles exist on the video, run with `--audio-only` and transcribe via `remotion-captions`.)*
+   *(If no subtitles exist on the video, run with `--audio-only` and transcribe locally with `python "<SKILL_DIR>/scripts/transcribe.py" "public/source/episode.m4a" --language id --out "public/source/episode.captions.json"`, then pass that JSON to `score_highlights.py`.)*
 2. **Stage 2 — Score & Pick Highlights (Section 2 below):**
    Run `python "<SKILL_DIR>/scripts/score_highlights.py" "public/source/episode.id.srt" --top 8 --out "src/data/highlight-candidates.json"` first: it shortlists sentence-aligned 30–65s windows (hook / payoff / standalone / share signals, rolling auto-subs merged) with ready `section` strings for Stage 3. Score only that shortlist with the rubric below and present the top 3–5 candidate clips to the user (or pick the #1 highest-scoring clip automatically).
 3. **Stage 3 — Download ONLY the Winning Clip Window in HD:**
@@ -75,7 +75,7 @@ python "<SKILL_DIR>/scripts/smart_crop.py" "public/raw.mp4" --mode auto --out-tr
   style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: `${cxPct}% 50%` }}
   ```
 - **Two Speakers (`podcast-split`)**: Automatically detects 2 simultaneous speakers (or force with `--mode podcast-split`) and renders a crisp `1080x1920` top/bottom split-screen with an 8px dark divider—keeping both host and guest visible while captions sit cleanly across the lower third!
-- **Built-In Zero-Drift CFR Normalization**: `smart_crop.py` automatically normalizes output video to **constant `30fps` (`-r 30 -vsync cfr -g 30`)** with **`setpts=PTS-STARTPTS` / `asetpts=PTS-STARTPTS`** so Remotion seeking and Whisper timestamps align to `0.000s` with zero VFR drift.
+- **Built-In Zero-Drift CFR Normalization**: `smart_crop.py` automatically normalizes output video to **constant `30fps` (`-r 30 -fps_mode cfr -g 30`; `-fps_mode` replaces `-vsync`, which FFmpeg 9 removed)** with **`setpts=PTS-STARTPTS` / `asetpts=PTS-STARTPTS`** so Remotion seeking and Whisper timestamps align to `0.000s` with zero VFR drift.
 
 ---
 

@@ -158,6 +158,11 @@ Ask your AI agent naturally:
 # One-command orchestrator: script (or your own VO) -> Casefile/Diorama MP4, cover, SRT, chapters & publish kit (resumable)
 python scripts/prism.py new my-mystery --engine casefile --script script.txt --title "Jejak Terakhir di Stasiun Tugu"
 python scripts/prism.py run my-mystery   # stops after drafting src/data/plan.json (exit 3); author it, then run again
+# Workflow A/B through the same orchestrator: your footage or a podcast URL -> reframed, cleaned, cut, captioned clip
+python scripts/prism.py new podcast-ep12 --engine clip --url "<YOUTUBE_URL>" --language id
+python scripts/prism.py new talk-01 --engine clip --source raw-talk.mp4 --keywords "gratis,3 langkah"
+# Local word-level transcription (whisper.cpp or openai-whisper) -> Remotion Caption[] JSON + SRT
+python scripts/transcribe.py public/raw-clean.mp4 --language id --out src/data/captions.json --srt out/subtitles.srt
 
 # 0. Create/manage reusable white-label channel or client Brand Kits
 python scripts/init_brand.py --slug my-channel --channel-name "My Channel" --handle "@mychannel" --platform youtube --theme citrus-pulse --source-credit
@@ -262,6 +267,7 @@ prism-cut/
     ├── sync_timeline.py                      # Exact cut-remapped subtitle, SRT, optional cold-open offset & word-anchored 3D sync engine
     ├── generate_tts.py                       # Tagged script -> Edge Neural TTS + word timestamps + 4-mood auto-ducked BGM
     ├── mix_bgm.py                            # Standalone 4-mood procedural BGM + FFmpeg sidechaincompress auto-ducker
+    ├── transcribe.py                         # Local word-level Whisper transcription (whisper.cpp / openai-whisper) -> Caption[] JSON + SRT
     ├── score_highlights.py                   # Zero-token Workflow B pre-filter: shortlists 30-65s windows from long .srt/.vtt (rolling auto-subs OK)
     ├── prism.py                              # One-command resumable orchestrator: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
     ├── validate_plan.py                      # Pre-render Casefile/Diorama plan validator (schema, timeline, captions, assets)

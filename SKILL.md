@@ -70,13 +70,23 @@ Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md
 
 ## Workflow B: Long-Form / Podcast Viral Clipper *(Run first if input is a URL or long 16:9 video)*
 
-Follow [Long-Form Clipper Guide](./references/longform-clipper.md) in full:
+**Fast path: `scripts/prism.py --engine clip` (preferred)**: runs every deterministic step of Workflows B and A and stops only where judgment is needed.
+```bash
+python "<SKILL_DIR>/scripts/prism.py" new <slug> --engine clip --url "<URL>" --language id [--section 00:14:22-00:15:14] [--keywords "AI,gratis"] [--aspect 9:16]
+python "<SKILL_DIR>/scripts/prism.py" new <slug> --engine clip --source raw-talk.mp4 --language id      # Workflow A: your own footage
+python "<SKILL_DIR>/scripts/prism.py" run <slug>
+```
+- `source` (URL only): subtitles, or audio + `transcribe.py` when none exist, then `score_highlights.py` prints the shortlist and exits 3. Write `src/data/highlights.json` (rank 1 = the clip) and run again; it downloads only that section. Any source whose aspect differs from `--aspect` goes through `smart_crop.py` (`--crop-mode`).
+- `clean` (`enhance_audio.py` -14 LUFS + `detect_cuts.py`) and `captions` (`transcribe.py` on `raw-clean.mp4` -> `process_captions.py` -> `sync_timeline.py`, honoring `--keywords` / `--anchor`) need no tokens.
+- `compose` exits 3 until `src/Root.tsx` registers `Story` and `Cover` (optional `Thumbnail`), built per Step 6 below from `src/data/timeline-synced.json`. Then strict `tsc`, render, `verify_render.py` QA and `ready-to-upload/` (mp4, cover, edited SRT, publish kit with the source credit) follow automatically.
+
+Manual steps (what the clip engine runs), per the [Long-Form Clipper Guide](./references/longform-clipper.md):
 
 1. **Stage 1 — Fast Metadata & Subtitles Fetch** *(saves bandwidth — skips downloading full 4K video)*:
    ```bash
    python "<SKILL_DIR>/scripts/fetch_media.py" "<URL>" --subs-only --sub-langs "id,en" --out-dir "public/source" --filename "episode"
    ```
-   *(If no subtitles exist, use `--audio-only` and transcribe with `remotion-captions`.)*
+   *(If no subtitles exist, use `--audio-only` and transcribe locally: `python "<SKILL_DIR>/scripts/transcribe.py" "public/source/episode.m4a" --language id --out "public/source/episode.captions.json"`.)*
 2. **Stage 2 — AI Viral Highlight Scoring (`0–100`)**:
    First shortlist with the zero-token pre-filter (never read a full long transcript into context):
    ```bash
@@ -97,6 +107,8 @@ Follow [Long-Form Clipper Guide](./references/longform-clipper.md) in full:
 ---
 
 ## Workflow A: Direct Short-Form Hybrid Editing
+
+*Fast path: `prism.py new <slug> --engine clip --source <video>` automates Steps 2–5 and the render/QA/deliver half of Step 7 (see Workflow B); you author the Step 6 composition.*
 
 ### Step 1: Intake, Brand Kit, Format, Theme & Template Selection
 
@@ -141,7 +153,7 @@ composition's **Zod schema (`defaultProps`)** for live editing in Remotion Studi
 
 ### Step 4: Transcribe Final Clip, Sync Cuts & Word-Anchor 3D/Visual Cues *(Zero-Drift Sync Law!)*
 
-1. **NEVER reuse Stage-1 YouTube `.srt` timings for final captions or 3D cues** (yt-dlp `--download-sections` can shift start keyframes by 0.5–2.5s!). Always transcribe the **final normalized 30fps CFR `public/raw-clean.mp4`** via `remotion-captions` (`transcribe-captions.md`) with word-level timestamps.
+1. **NEVER reuse Stage-1 YouTube `.srt` timings for final captions or 3D cues** (yt-dlp `--download-sections` can shift start keyframes by 0.5–2.5s!). Always transcribe the **final normalized 30fps CFR `public/raw-clean.mp4`** with word-level timestamps: `python "<SKILL_DIR>/scripts/transcribe.py" "public/raw-clean.mp4" --language id --out "src/data/captions.json"` (local whisper.cpp via `WHISPER_CPP_MODEL`, else the openai-whisper CLI; `--prompt` spells names and jargon correctly).
 2. Clean ID/EN filler words and auto-highlight numbers/currencies/keywords:
    ```bash
    python "<SKILL_DIR>/scripts/process_captions.py" "src/data/captions.json" --lang both --keywords "AI,gratis" --out "src/data/captions-enriched.json"

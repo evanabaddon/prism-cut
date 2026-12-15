@@ -146,6 +146,41 @@ TXT
       echo "OK: score_highlights.py shortlisted the e2e transcript"
     fi
   done
+
+  # Clip engine (Workflow A) needs real speech + local Whisper: macOS `say` and the openai-whisper CLI.
+  if command -v say >/dev/null 2>&1 && command -v whisper >/dev/null 2>&1; then
+    CLIP_DIR="$E2E_DIR/clip-src"
+    mkdir -p "$CLIP_DIR"
+    say -o "$CLIP_DIR/a.aiff" "Ada tiga langkah sederhana supaya video kamu lebih rapi."
+    say -o "$CLIP_DIR/b.aiff" "Pertama, potong jeda yang terlalu panjang."
+    ffmpeg -loglevel error -y -i "$CLIP_DIR/a.aiff" -f lavfi -t 1.6 -i anullsrc=r=22050:cl=mono -i "$CLIP_DIR/b.aiff" \
+      -filter_complex "[0][1][2]concat=n=3:v=0:a=1[a]" -map "[a]" "$CLIP_DIR/speech.wav"
+    dur="$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$CLIP_DIR/speech.wav")"
+    ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=30" -i "$CLIP_DIR/speech.wav" -t "$dur" \
+      -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$CLIP_DIR/talk.mp4"
+    "${PRISM[@]}" new e2e-clip --engine clip --source "$CLIP_DIR/talk.mp4" --title "Tiga Langkah" \
+      --whisper-model tiny >/dev/null
+    set +e
+    "${PRISM[@]}" run e2e-clip >"$E2E_DIR/clip-1.log" 2>&1
+    rc=$?
+    set -e
+    if [[ "$rc" -ne 3 ]] || ! grep -q "INPUT NEEDED \[compose\]" "$E2E_DIR/clip-1.log"; then
+      cat "$E2E_DIR/clip-1.log" >&2
+      fail "clip: expected exit 3 at compose, got $rc"
+    fi
+    clip_rp="$E2E_DIR/prism-clips/e2e-clip/remotion-project"
+    cp "$DEV_DIR/fixtures/clip/Root.tsx" "$clip_rp/src/Root.tsx"
+    if ! "${PRISM[@]}" run e2e-clip >"$E2E_DIR/clip-2.log" 2>&1; then
+      cat "$E2E_DIR/clip-2.log" >&2
+      fail "clip: pipeline failed"
+    fi
+    for f in e2e-clip.mp4 cover.png subtitles.srt publish-kit.md; do
+      [[ -s "$E2E_DIR/prism-clips/e2e-clip/ready-to-upload/$f" ]] || fail "clip: missing deliverable $f"
+    done
+    echo "OK: prism.py clip -> reframed, cleaned, cut, transcribed, rendered"
+  else
+    echo "SKIP: clip e2e needs macOS 'say' and the 'whisper' CLI (pipx install openai-whisper)"
+  fi
 fi
 
 printf '\nALL CHECKS PASSED\n'

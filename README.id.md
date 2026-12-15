@@ -157,6 +157,11 @@ Cukup beri perintah natural ke agen AI kamu:
 # Orchestrator satu perintah: naskah (atau VO sendiri) -> MP4 Casefile/Diorama, cover, SRT, chapter & publish kit (bisa dilanjutkan)
 python scripts/prism.py new kasus-saya --engine casefile --script naskah.txt --title "Jejak Terakhir di Stasiun Tugu"
 python scripts/prism.py run kasus-saya   # berhenti setelah membuat draft src/data/plan.json (exit 3); isi plan-nya, lalu jalankan lagi
+# Workflow A/B lewat orchestrator yang sama: video sendiri atau URL podcast -> klip yang di-reframe, dibersihkan, dipotong, diberi caption
+python scripts/prism.py new podcast-ep12 --engine clip --url "<YOUTUBE_URL>" --language id
+python scripts/prism.py new talk-01 --engine clip --source raw-talk.mp4 --keywords "gratis,3 langkah"
+# Transkripsi lokal per kata (whisper.cpp atau openai-whisper) -> Caption[] JSON Remotion + SRT
+python scripts/transcribe.py public/raw-clean.mp4 --language id --out src/data/captions.json --srt out/subtitles.srt
 
 # 0. Buat/kelola Brand Kit white-label per channel atau klien agensi
 python scripts/init_brand.py --slug channel-saya --channel-name "Channel Saya" --handle "@channelsaya" --platform youtube --theme citrus-pulse --source-credit
@@ -261,6 +266,7 @@ prism-cut/
     ├── sync_timeline.py                      # Sinkronisasi presisi subtitle, SRT, offset cold-open opsional & cue visual/3D berbasis kata
     ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + 4 mood BGM auto-ducking
     ├── mix_bgm.py                            # Generator BGM 4 mood & auto-ducker FFmpeg sidechaincompress lintas workflow
+    ├── transcribe.py                         # Transkripsi Whisper lokal per kata (whisper.cpp / openai-whisper) -> Caption[] JSON + SRT
     ├── score_highlights.py                   # Pra-filter Workflow B 0-token: memilih kandidat jendela 30-65 detik dari .srt/.vtt panjang (auto-sub bergulir OK)
     ├── prism.py                              # Orchestrator satu perintah yang bisa dilanjutkan: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
     ├── validate_plan.py                      # Validator plan Casefile/Diorama pra-render (skema, timeline, caption, aset)
