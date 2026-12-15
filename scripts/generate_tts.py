@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import wave
+from array import array
 from pathlib import Path
 
 BEAT_DIRECTIVE = {
@@ -333,52 +334,186 @@ def generate_ambient_pad_wav(
         wf.writeframes(bytes(pcm))
 
 
-def duck_bgm_against_voice(
-    bgm_wav: Path,
-    voice_wav: Path,
-    out_wav: Path,
-    threshold: float = 0.025,
-    ratio: float = 7.0,
-    attack_ms: int = 35,
-    release_ms: int = 420,
-) -> None:
-    """Apply FFmpeg sidechaincompress so BGM ducks automatically under speech and swells in pauses."""
-    filter_complex = (
-        "[0:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=mono[bgm];"
-        "[1:a]highpass=f=100,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=mono[key];"
-        f"[bgm][key]sidechaincompress=threshold={threshold}:ratio={ratio}:"
-        f"attack={attack_ms}:release={release_ms}:makeup=1:knee=3[ducked]"
-    )
-    tmp_out = out_wav.with_suffix(".ducking.tmp.wav")
-    proc = run_cmd(
-        [
-            "ffmpeg",
-            "-y",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-i",
-            str(bgm_wav),
-            "-i",
-            str(voice_wav),
-            "-filter_complex",
-            filter_complex,
-            "-map",
-            "[ducked]",
-            "-ar",
-            "48000",
-            "-ac",
-            "1",
-            "-c:a",
-            "pcm_s16le",
-            str(tmp_out),
-        ]
+BED_LUFS = -20.0
+DUCK_DB = -8.0
+ENV_RATE = 100  # gain-envelope frames per second
+
+
+def decode_mono_s16(path: Path, sr: int) -> array:
+    """Decode any audio/video file's first audio stream to mono signed-16 PCM samples."""
+    proc = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr),
+         "-f", "s16le", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
     if proc.returncode != 0:
-        if tmp_out.exists():
-            tmp_out.unlink()
-        raise RuntimeError(f"FFmpeg sidechaincompress ducking failed: {proc.stderr}")
-    tmp_out.replace(out_wav)
+        raise RuntimeError(f"could not decode audio from {path}: {proc.stderr.decode(errors='replace')[-400:]}")
+    samples = array("h")
+    samples.frombytes(proc.stdout[: len(proc.stdout) // 2 * 2])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    return samples
+
+
+def measure_lufs(path: Path) -> float | None:
+    proc = run_cmd(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"])
+    found = re.findall(r"I:\s+(-?[0-9.]+) LUFS", proc.stderr)
+    value = float(found[-1]) if found else None
+    return value if value is not None and value > -70 else None
+
+
+def speech_gain_envelope(
+    voice: Path,
+    n_frames: int,
+    duck_db: float = DUCK_DB,
+    hold_sec: float = 0.6,
+    lookahead_sec: float = 0.15,
+    attack_sec: float = 0.12,
+    release_sec: float = 0.55,
+) -> list[float]:
+    """Per-10ms BGM gain in dB: steady `duck_db` while a sentence is spoken, 0 dB in real pauses.
+
+    Gaps shorter than `hold_sec` (between words) stay ducked, so the bed never pumps on every word;
+    the dip starts `lookahead_sec` before speech and eases with one-pole attack/release curves.
+    """
+    sr = 16000
+    hop = sr // ENV_RATE
+    pcm = decode_mono_s16(voice, sr)
+    levels = []
+    for i in range(0, len(pcm) - hop + 1, hop):
+        chunk = pcm[i:i + hop]
+        power = sum(s * s for s in chunk) / (hop * 32768.0 * 32768.0)
+        levels.append(10.0 * math.log10(power + 1e-12))
+    levels = (levels + [-120.0] * n_frames)[:n_frames]
+    loud = sorted(levels)[int(0.95 * (len(levels) - 1))] if levels else -120.0
+    threshold = max(-55.0, loud - 24.0)
+    active = [lv > threshold for lv in levels]
+
+    def runs(flags: list[bool], value: bool) -> list[tuple[int, int]]:
+        out, i = [], 0
+        while i < len(flags):
+            if flags[i] == value:
+                j = i
+                while j < len(flags) and flags[j] == value:
+                    j += 1
+                out.append((i, j))
+                i = j
+            else:
+                i += 1
+        return out
+
+    hold = int(hold_sec * ENV_RATE)
+    for a, b in runs(active, False):
+        if 0 < a and b < len(active) and b - a < hold:
+            active[a:b] = [True] * (b - a)
+    for a, b in runs(active, True):
+        if b - a < 8:
+            active[a:b] = [False] * (b - a)
+    look = int(lookahead_sec * ENV_RATE)
+    tail = int(0.1 * ENV_RATE)
+    padded = active[:]
+    for a, b in runs(active, True):
+        lo, hi = max(0, a - look), min(len(active), b + tail)
+        padded[lo:hi] = [True] * (hi - lo)
+
+    k_attack = 1.0 - math.exp(-1.0 / (attack_sec * ENV_RATE))
+    k_release = 1.0 - math.exp(-1.0 / (release_sec * ENV_RATE))
+    gain, current = [], 0.0
+    for is_speech in padded:
+        target = duck_db if is_speech else 0.0
+        current += (target - current) * (k_attack if target < current else k_release)
+        gain.append(current)
+    return gain
+
+
+def loop_track_wav(track: Path, duration_sec: float, out_wav: Path, crossfade_sec: float = 2.0) -> None:
+    """Exact-length music bed from a short track: trims head/tail silence (incl. MP3 encoder padding)
+    and joins repeats with equal-power crossfades, so the loop seam never drops to silence."""
+    with tempfile.TemporaryDirectory() as tmp:
+        trimmed = Path(tmp) / "trimmed.wav"
+        trim_af = (
+            "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.02,areverse,"
+            "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.02,areverse"
+        )
+        proc = run_cmd(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(track), "-vn", "-af", trim_af,
+                        "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(trimmed)])
+        if proc.returncode != 0:
+            raise RuntimeError(f"could not read BGM track {track}: {proc.stderr[-400:]}")
+        length = probe_duration_sec(trimmed)
+        if length < 1.0:
+            raise RuntimeError(f"BGM track {track} has under 1s of audible audio")
+        fade = min(crossfade_sec, length / 4)
+        copies = 1 if length >= duration_sec else math.ceil((duration_sec - fade) / (length - fade)) + 1
+        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
+        for _ in range(copies):
+            cmd += ["-i", str(trimmed)]
+        if copies == 1:
+            graph, label = "[0:a]anull[out]", "[out]"
+        else:
+            parts, prev = [], "[0:a]"
+            for i in range(1, copies):
+                label = f"[x{i}]"
+                parts.append(f"{prev}[{i}:a]acrossfade=d={fade:.3f}:c1=qsin:c2=qsin{label}")
+                prev = label
+            graph = ";".join(parts)
+        cmd += ["-filter_complex", graph, "-map", label, "-t", f"{duration_sec:.3f}",
+                "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(out_wav)]
+        proc = run_cmd(cmd)
+        if proc.returncode != 0:
+            raise RuntimeError(f"BGM loop crossfade failed: {proc.stderr[-600:]}")
+
+
+def finish_bgm_bed(
+    bgm_wav: Path,
+    out_wav: Path,
+    duration_sec: float,
+    voice: Path | None = None,
+    level_lufs: float = BED_LUFS,
+    duck_db: float = DUCK_DB,
+    fade_in_sec: float = 1.0,
+    fade_out_sec: float = 1.5,
+) -> dict:
+    """Level the bed to `level_lufs` (its loudness in pauses), apply the speech-gated duck envelope and
+    end fades, and write an exact-length 48 kHz stereo WAV meant to play at volume 1.0 under -14 LUFS speech."""
+    measured = measure_lufs(bgm_wav)
+    if measured is None:
+        raise RuntimeError(f"BGM {bgm_wav} is silent; nothing to level")
+    n_frames = max(1, math.ceil(duration_sec * ENV_RATE))
+    gain_db = speech_gain_envelope(voice, n_frames, duck_db) if voice else [0.0] * n_frames
+    fin, fout = max(1, int(fade_in_sec * ENV_RATE)), max(1, int(fade_out_sec * ENV_RATE))
+    frames = []
+    for i, db in enumerate(gain_db):
+        fade = min(1.0, i / fin, max(0.0, (n_frames - 1 - i) / fout))
+        frames.append(10 ** (db / 20.0) * fade)
+    step = 10  # 100 Hz envelope -> 1 kHz WAV, linearly interpolated between frames
+    env = array("h")
+    for i, cur in enumerate(frames):
+        nxt = frames[min(i + 1, n_frames - 1)]
+        env.extend(int(32767 * (cur + (nxt - cur) * s / step)) for s in range(step))
+    if sys.byteorder == "big":
+        env.byteswap()
+    with tempfile.TemporaryDirectory() as tmp:
+        env_wav = Path(tmp) / "env.wav"
+        with wave.open(str(env_wav), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(ENV_RATE * step)
+            wf.writeframes(env.tobytes())
+        graph = (
+            f"[0:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,"
+            f"volume={level_lufs - measured:.2f}dB,apad,atrim=0:{duration_sec:.3f}[b];"
+            f"[1:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,"
+            f"apad,atrim=0:{duration_sec:.3f}[e];"
+            "[b][e]amultiply,alimiter=limit=0.89:level=disabled[out]"
+        )
+        tmp_out = Path(tmp) / "bed.wav"
+        proc = run_cmd(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(bgm_wav), "-i", str(env_wav),
+                        "-filter_complex", graph, "-map", "[out]", "-ar", "48000", "-c:a", "pcm_s16le", str(tmp_out)])
+        if proc.returncode != 0:
+            raise RuntimeError(f"BGM bed render failed: {proc.stderr[-600:]}")
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        tmp_out.replace(out_wav)
+    return {"levelLufs": level_lufs, "duckDb": duck_db if voice else 0.0, "sourceLufs": round(measured, 2)}
 
 
 def format_srt_time(ms: int) -> str:
@@ -664,12 +799,17 @@ async def build_all(args: argparse.Namespace) -> int:
 
     ambient_path = None
     bgm_ducked = False
+    bed: dict = {}
     if args.generate_ambient_bgm or args.duck_bgm:
         ambient_path = args.out_dir / "ambient-pad.wav"
-        generate_ambient_pad_wav(ambient_path, total_sec, mood=args.bgm_mood)
-        if args.duck_bgm:
-            duck_bgm_against_voice(ambient_path, narration_out, ambient_path)
-            bgm_ducked = True
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_pad = Path(tmp) / "pad.wav"
+            generate_ambient_pad_wav(raw_pad, total_sec, mood=args.bgm_mood)
+            bed = finish_bgm_bed(
+                raw_pad, ambient_path, total_sec, voice=narration_out if args.duck_bgm else None,
+                level_lufs=args.bgm_lufs, duck_db=args.duck_db,
+            )
+        bgm_ducked = args.duck_bgm
 
     storyboard = {
         "voice": args.voice,
@@ -680,6 +820,8 @@ async def build_all(args: argparse.Namespace) -> int:
         "ambientBgmFile": "audio/ambient-pad.wav" if ambient_path else None,
         "bgmMood": args.bgm_mood if ambient_path else None,
         "bgmDucked": bgm_ducked,
+        "bgmLevelLufs": bed.get("levelLufs"),
+        "bgmDuckDb": bed.get("duckDb"),
         "sceneCount": len(storyboard_scenes),
         "scenes": storyboard_scenes,
         "captions": all_words,
@@ -769,8 +911,12 @@ def main() -> int:
     parser.add_argument(
         "--duck-bgm",
         action="store_true",
-        help="Apply FFmpeg sidechaincompress auto-ducking against narration.wav (BGM dips under speech & swells in pauses)",
+        help="Duck the BGM under narration.wav: a steady dip while each sentence is spoken, back up in real pauses",
     )
+    parser.add_argument("--bgm-lufs", type=float, default=BED_LUFS,
+                        help=f"BGM bed loudness in pauses, played at volume 1.0 (default: {BED_LUFS:g}; -24 = quieter, -17 = louder)")
+    parser.add_argument("--duck-db", type=float, default=DUCK_DB,
+                        help=f"Extra BGM dip while speech plays, in dB (default: {DUCK_DB:g})")
     args = parser.parse_args()
     if not args.script.exists():
         print(f"Error: script file not found: {args.script}", file=sys.stderr)

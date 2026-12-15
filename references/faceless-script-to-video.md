@@ -58,12 +58,13 @@ python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" \
 ```
 *(In Option B, for millisecond-exact sync on custom VO, also transcribe `narration.wav` locally: `python "<SKILL_DIR>/scripts/transcribe.py" "public/audio/narration.wav" --out "src/data/captions.json"`.)*
 
-**4 Copyright-Free Procedural BGM Moods (`--bgm-mood`) + FFmpeg Sidechain Auto-Ducking (`--duck-bgm`)**:
+**4 Copyright-Free Procedural BGM Moods (`--bgm-mood`) + Speech-Gated Auto-Ducking (`--duck-bgm`)**:
 - `warm-piano` *(default)*: Warm felt electric piano & lush pad (`Am7 → Fmaj7 → Cmaj7 → G6`) — reflective/motivation stories.
 - `tense-pulse`: Dark cinematic drone + 80 BPM low heartbeat pulse (`Dm → Bb → Gm → A7`) — suspense, plot twists, politics/news.
 - `hopeful-dawn`: Uplifting shimmer pad + gentle pentatonic bell sparkles (`Cmaj9 → Gmaj7 → Am9 → Fmaj7`) — growth & breakthrough arcs.
 - `documentary-minimal`: Crisp 96 BPM plucked marimba/kalimba pulse over a neutral bed — clean under fast narration or explainers.
-- Adding `--duck-bgm` runs FFmpeg `sidechaincompress` keying off `narration.wav`, so BGM automatically dips beneath speech and swells naturally during dramatic pauses.
+- Adding `--duck-bgm` dips the BGM a steady `--duck-db` (default -8 dB) while each sentence is spoken and lets it rise in real pauses; gaps between words stay ducked, so the bed never pumps. The bed is leveled to `--bgm-lufs` (default -20 LUFS) and the engines play it at `bgmVolume` 1.
+- Own music: `python "<SKILL_DIR>/scripts/mix_bgm.py" --voice public/audio/narration.wav --bgm track.mp3 --out public/audio/ambient-pad.wav` (silence-trimmed, crossfaded loops, same leveling and ducking).
 
 Outputs:
 - `public/audio/narration.wav` (`-14 LUFS`, gentle warm vocal compression)

@@ -1,6 +1,6 @@
 // Minimal agent-authored composition used by dev/check.sh --e2e to drive the prism.py clip engine.
 import React from "react";
-import { AbsoluteFill, Composition, OffthreadVideo, Sequence, Still, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Audio, Composition, OffthreadVideo, Sequence, Still, staticFile, useCurrentFrame } from "remotion";
 import timeline from "./data/timeline-synced.json";
 
 type Word = { text: string; startFrame: number; endFrame: number };
@@ -29,6 +29,7 @@ const Story: React.FC = () => (
         <OffthreadVideo src={staticFile("raw-clean.mp4")} trimBefore={seg.trimBeforeFrames} />
       </Sequence>
     ))}
+    <Audio src={staticFile("audio/bgm-bed.wav")} />
     <Captions />
   </AbsoluteFill>
 );

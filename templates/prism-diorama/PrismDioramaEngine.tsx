@@ -482,6 +482,7 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
   openingTitle,
   narrationFile,
   ambientBgmFile,
+  bgmVolume = 1,
   brandHandle,
   accentColor = "#F59E0B",
   highlightKeywords = [],
@@ -570,7 +571,7 @@ export const PrismDioramaStory: React.FC<DioramaVideoPlan> = ({
 
       {narrationFile ? <Audio src={staticFile(narrationFile)} volume={1.0} /> : null}
       {ambientBgmFile ? (
-        <Audio src={staticFile(ambientBgmFile)} volume={0.18} />
+        <Audio src={staticFile(ambientBgmFile)} volume={bgmVolume} />
       ) : null}
       {twistScene ? (
         <Sequence from={Math.max(0, twistScene.startFrame - 6)} durationInFrames={36}>

@@ -5,19 +5,25 @@ Zero-Token Automated Video & Audio QA Gate + 3x2 Contact Sheet Generator for Pri
 Runs locally via FFmpeg/FFprobe (0 LLM tokens!) across Workflow A, B, and C renders:
   1. Stream & A/V sync parity check (resolution, FPS, audio/video duration diff).
   2. Black-frame / blank-screen detection (`blackdetect`).
-  3. Frozen-frame detection (`freezedetect` >= 2.5s).
-  4. Broadcast loudness & clipping audit (`loudnorm`: target -14 LUFS, true peak < -0.5 dBTP).
-  5. Generates ONE 3x2 (6-frame) contact sheet PNG (`--contact-sheet`) so the agent
+  3. Frozen-frame detection (`freezedetect` >= 2.8s), with timestamps.
+  4. Broadcast loudness & clipping audit (`loudnorm`: target -14 LUFS, true peak < -0.3 dBTP).
+  5. Dead-air detection (`silencedetect` >= 2.5s below -45 dB): dropped VO, missing BGM.
+  6. Spec gate (--expect-size / --expect-fps / --expect-duration): wrong composition or truncated render.
+  7. Still gate (--still cover.png[:WxH]): missing, wrong size, or blank one-colour covers.
+  8. Generates ONE 3x2 (6-frame) contact sheet PNG (`--contact-sheet`) so the agent
      only inspects 1 image instead of 6 (6x vision token savings!).
 
 Usage:
     python scripts/verify_render.py path/to/video.mp4 \
       --contact-sheet path/to/qa-contact-sheet.png \
-      --out-json path/to/qa-report.json
+      --out-json path/to/qa-report.json \
+      --expect-size 1080x1920 --expect-fps 30 --expect-duration 58.2 \
+      --still out/cover.png:1080x1920 --still out/thumbnail.png:1280x720
 """
 
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
@@ -90,41 +96,31 @@ def probe_streams(video_path: Path) -> dict:
     }
 
 
-def check_visual_defects(video_path: Path, min_black_sec: float = 0.4, min_freeze_sec: float = 2.8) -> dict:
+def check_visual_defects(video_path: Path, duration_sec: float, min_black_sec: float = 0.4, min_freeze_sec: float = 2.8) -> dict:
     vf = f"blackdetect=d={min_black_sec}:pix_th=0.08,freezedetect=n=-50dB:d={min_freeze_sec}"
-    cmd = [
-        "ffmpeg",
-        "-hide_banner",
-        "-i",
-        str(video_path),
-        "-vf",
-        vf,
-        "-an",
-        "-f",
-        "null",
-        "-",
-    ]
-    proc = run_cmd(cmd)
+    proc = run_cmd(["ffmpeg", "-hide_banner", "-i", str(video_path), "-vf", vf, "-an", "-f", "null", "-"])
     black_events = []
-    freeze_events = []
-
+    freeze_events: list[dict] = []
     for line in proc.stderr.splitlines():
-        mb = re.search(
-            r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)",
-            line,
-        )
+        mb = re.search(r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)", line)
         if mb:
-            black_events.append(
-                {
-                    "startSec": round(float(mb.group(1)), 2),
-                    "endSec": round(float(mb.group(2)), 2),
-                    "durationSec": round(float(mb.group(3)), 2),
-                }
-            )
-        mf = re.search(r"freeze_duration:\s*([0-9.]+)", line)
-        if mf:
-            freeze_events.append({"durationSec": round(float(mf.group(1)), 2)})
-
+            black_events.append({
+                "startSec": round(float(mb.group(1)), 2),
+                "endSec": round(float(mb.group(2)), 2),
+                "durationSec": round(float(mb.group(3)), 2),
+            })
+        fs = re.search(r"freeze_start:\s*([0-9.]+)", line)
+        if fs:
+            freeze_events.append({"startSec": round(float(fs.group(1)), 2)})
+        fd = re.search(r"freeze_duration:\s*([0-9.]+)", line)
+        if fd and freeze_events:
+            freeze_events[-1]["durationSec"] = round(float(fd.group(1)), 2)
+        fe = re.search(r"freeze_end:\s*([0-9.]+)", line)
+        if fe and freeze_events:
+            freeze_events[-1]["endSec"] = round(float(fe.group(1)), 2)
+    for f in freeze_events:
+        f.setdefault("endSec", round(duration_sec, 2))
+        f.setdefault("durationSec", round(f["endSec"] - f["startSec"], 2))
     return {
         "blackFramesCount": len(black_events),
         "blackEvents": black_events,
@@ -133,33 +129,72 @@ def check_visual_defects(video_path: Path, min_black_sec: float = 0.4, min_freez
     }
 
 
-def check_audio_loudness(video_path: Path) -> dict:
-    cmd = [
-        "ffmpeg",
-        "-hide_banner",
-        "-i",
-        str(video_path),
-        "-vn",
-        "-af",
-        "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json",
-        "-f",
-        "null",
-        "-",
-    ]
-    proc = run_cmd(cmd)
-    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", proc.stderr, re.DOTALL)
-    if not m:
-        return {"measured": False}
-    info = json.loads(m.group(0))
-    lufs = float(info.get("input_i", -99.0))
-    tp = float(info.get("input_tp", 0.0))
-    lra = float(info.get("input_lra", 0.0))
-    return {
-        "measured": True,
-        "integratedLufs": round(lufs, 2),
-        "truePeakDbtp": round(tp, 2),
-        "loudnessRangeLu": round(lra, 2),
+def check_audio(video_path: Path, duration_sec: float, silence_db: float = -45.0, min_silence_sec: float = 2.5) -> dict:
+    """One decode pass: dead-air spans (silencedetect) + integrated loudness / true peak (loudnorm)."""
+    af = f"silencedetect=n={silence_db}dB:d={min_silence_sec},loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json"
+    proc = run_cmd(["ffmpeg", "-hide_banner", "-i", str(video_path), "-vn", "-af", af, "-f", "null", "-"])
+    silences: list[dict] = []
+    for line in proc.stderr.splitlines():
+        ms = re.search(r"silence_start:\s*(-?[0-9.]+)", line)
+        if ms:
+            silences.append({"startSec": round(max(0.0, float(ms.group(1))), 2)})
+        me = re.search(r"silence_end:\s*([0-9.]+)", line)
+        if me and silences:
+            silences[-1]["endSec"] = round(float(me.group(1)), 2)
+    for s in silences:
+        s.setdefault("endSec", round(duration_sec, 2))
+        s["durationSec"] = round(s["endSec"] - s["startSec"], 2)
+    report: dict = {
+        "measured": False,
+        "silenceEvents": silences,
+        "silentSec": round(sum(s["durationSec"] for s in silences), 2),
     }
+    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", proc.stderr, re.DOTALL)
+    if m:
+        info = json.loads(m.group(0))
+        lufs = float(info.get("input_i", -99.0))
+        if not math.isfinite(lufs):
+            return report
+        report.update({
+            "measured": True,
+            "integratedLufs": round(lufs, 2),
+            "truePeakDbtp": round(float(info.get("input_tp", 0.0)), 2),
+            "loudnessRangeLu": round(float(info.get("input_lra", 0.0)), 2),
+        })
+    return report
+
+
+def parse_size(value: str) -> tuple[int, int]:
+    m = re.fullmatch(r"(\d+)x(\d+)", value.strip())
+    if not m:
+        raise argparse.ArgumentTypeError(f"expected WIDTHxHEIGHT like 1080x1920, got {value!r}")
+    return int(m.group(1)), int(m.group(2))
+
+
+def parse_still(value: str) -> tuple[Path, tuple[int, int] | None]:
+    path, sep, size = value.rpartition(":")
+    if sep and re.fullmatch(r"\d+x\d+", size):
+        return Path(path), parse_size(size)
+    return Path(value), None
+
+
+def check_still(path: Path, expect: tuple[int, int] | None) -> dict:
+    """Size + luma spread of a cover/thumbnail PNG; a spread under 10 means one flat colour."""
+    result: dict = {"file": str(path), "exists": path.is_file()}
+    if not result["exists"]:
+        return result
+    probe = run_cmd(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                     "-of", "json", str(path)])
+    streams = json.loads(probe.stdout or "{}").get("streams") or [{}]
+    result["width"], result["height"] = int(streams[0].get("width", 0)), int(streams[0].get("height", 0))
+    if expect:
+        result["expected"] = f"{expect[0]}x{expect[1]}"
+    stats = run_cmd(["ffmpeg", "-hide_banner", "-i", str(path), "-vf", "signalstats,metadata=print", "-f", "null", "-"])
+    lo = re.search(r"lavfi\.signalstats\.YMIN=([0-9.]+)", stats.stderr)
+    hi = re.search(r"lavfi\.signalstats\.YMAX=([0-9.]+)", stats.stderr)
+    if lo and hi:
+        result["lumaSpread"] = round(float(hi.group(1)) - float(lo.group(1)), 1)
+    return result
 
 
 def build_contact_sheet(video_path: Path, duration_sec: float, out_png: Path, tile_w: int = 360) -> None:
@@ -180,17 +215,7 @@ def build_contact_sheet(video_path: Path, duration_sec: float, out_png: Path, ti
     filter_parts.append("[v3][v4][v5]hstack=inputs=3[bot]")
     filter_parts.append("[top][bot]vstack=inputs=2[grid]")
 
-    cmd.extend(
-        [
-            "-filter_complex",
-            ";".join(filter_parts),
-            "-map",
-            "[grid]",
-            "-frames:v",
-            "1",
-            str(out_png),
-        ]
-    )
+    cmd.extend(["-filter_complex", ";".join(filter_parts), "-map", "[grid]", "-frames:v", "1", str(out_png)])
     proc = run_cmd(cmd)
     if proc.returncode != 0:
         raise RuntimeError(f"Contact sheet generation failed:\n{proc.stderr[-600:]}")
@@ -201,24 +226,19 @@ def main() -> int:
         description="Zero-token automated video/audio QA gate + 3x2 visual contact sheet generator."
     )
     parser.add_argument("video", type=Path, help="Rendered MP4 file to inspect")
-    parser.add_argument(
-        "--contact-sheet",
-        type=Path,
-        default=None,
-        help="Optional path to save 3x2 (6-frame) QA contact sheet PNG",
-    )
-    parser.add_argument(
-        "--out-json",
-        type=Path,
-        default=None,
-        help="Optional path to save full JSON QA report",
-    )
-    parser.add_argument(
-        "--target-lufs",
-        type=float,
-        default=-14.0,
-        help="Target broadcast loudness in LUFS (default: -14.0)",
-    )
+    parser.add_argument("--contact-sheet", type=Path, default=None,
+                        help="Optional path to save 3x2 (6-frame) QA contact sheet PNG")
+    parser.add_argument("--out-json", type=Path, default=None, help="Optional path to save full JSON QA report")
+    parser.add_argument("--target-lufs", type=float, default=-14.0, help="Target broadcast loudness in LUFS (default: -14.0)")
+    parser.add_argument("--expect-size", type=parse_size, help="Required WIDTHxHEIGHT, e.g. 1080x1920")
+    parser.add_argument("--expect-fps", type=float, help="Required frame rate, e.g. 30")
+    parser.add_argument("--expect-duration", type=float, help="Required duration in seconds (composition length)")
+    parser.add_argument("--duration-tolerance", type=float, default=0.15,
+                        help="Allowed --expect-duration difference in seconds (default: 0.15)")
+    parser.add_argument("--still", type=parse_still, action="append", default=[], metavar="PNG[:WxH]",
+                        help="Cover/thumbnail to gate: must exist, match WxH when given, and not be one flat colour (repeatable)")
+    parser.add_argument("--max-silence", type=float, default=2.5,
+                        help="Warn on dead air at least this long, in seconds (default: 2.5)")
     args = parser.parse_args()
 
     if not args.video.exists():
@@ -226,8 +246,12 @@ def main() -> int:
         return 1
 
     stream_info = probe_streams(args.video)
-    visual_qa = check_visual_defects(args.video)
-    audio_qa = check_audio_loudness(args.video) if stream_info["hasAudio"] else {"measured": False}
+    visual_qa = check_visual_defects(args.video, stream_info["videoDurationSec"])
+    audio_qa = (
+        check_audio(args.video, stream_info["audioDurationSec"], min_silence_sec=args.max_silence)
+        if stream_info["hasAudio"] else {"measured": False, "silenceEvents": [], "silentSec": 0.0}
+    )
+    stills = [check_still(path, size) for path, size in args.still]
 
     issues: list[str] = []
     warnings: list[str] = []
@@ -238,10 +262,27 @@ def main() -> int:
         warnings.append("Video has no audio stream.")
     if stream_info["avDurationDiffMs"] > 250:
         warnings.append(f"A/V duration mismatch is {stream_info['avDurationDiffMs']}ms (>250ms).")
+    if args.expect_size and (stream_info["width"], stream_info["height"]) != args.expect_size:
+        issues.append(
+            f"Rendered {stream_info['width']}x{stream_info['height']}, expected {args.expect_size[0]}x{args.expect_size[1]}."
+        )
+    if args.expect_fps and abs(stream_info["fps"] - args.expect_fps) > 0.01:
+        issues.append(f"Rendered at {stream_info['fps']} fps, expected {args.expect_fps:g}.")
+    if args.expect_duration is not None and abs(stream_info["videoDurationSec"] - args.expect_duration) > args.duration_tolerance:
+        issues.append(
+            f"Video is {stream_info['videoDurationSec']}s, expected {args.expect_duration:g}s "
+            f"(±{args.duration_tolerance:g}s): truncated render or wrong composition length."
+        )
     if visual_qa["blackFramesCount"] > 0:
         issues.append(f"Detected {visual_qa['blackFramesCount']} black-screen segment(s): {visual_qa['blackEvents']}")
     if visual_qa["frozenSegmentsCount"] > 0:
-        warnings.append(f"Detected {visual_qa['frozenSegmentsCount']} frozen-frame segment(s) >= 2.8s.")
+        warnings.append(f"Detected {visual_qa['frozenSegmentsCount']} frozen-frame segment(s) >= 2.8s: {visual_qa['freezeEvents']}")
+    if audio_qa["silenceEvents"]:
+        audio_len = stream_info["audioDurationSec"] or stream_info["durationSec"]
+        if audio_len and audio_qa["silentSec"] >= 0.5 * audio_len:
+            issues.append(f"Audio is silent for {audio_qa['silentSec']}s of {audio_len}s: missing narration or muted mix.")
+        else:
+            warnings.append(f"Dead air >= {args.max_silence:g}s at: {audio_qa['silenceEvents']}")
     if audio_qa.get("measured"):
         lufs = audio_qa["integratedLufs"]
         tp = audio_qa["truePeakDbtp"]
@@ -249,6 +290,15 @@ def main() -> int:
             warnings.append(f"Loudness {lufs} LUFS deviates >2.5 LU from target {args.target_lufs} LUFS.")
         if tp > -0.3:
             warnings.append(f"Audio true peak {tp} dBTP is near/above clipping (-0.3 dBTP).")
+    for still in stills:
+        name = Path(still["file"]).name
+        if not still["exists"]:
+            issues.append(f"Still {still['file']} is missing.")
+            continue
+        if still.get("expected") and f"{still['width']}x{still['height']}" != still["expected"]:
+            issues.append(f"Still {name} is {still['width']}x{still['height']}, expected {still['expected']}.")
+        if still.get("lumaSpread", 255) < 10:
+            issues.append(f"Still {name} is one flat colour (luma spread {still['lumaSpread']}): blank cover.")
 
     if args.contact_sheet:
         build_contact_sheet(args.video, stream_info["durationSec"], args.contact_sheet)
@@ -259,6 +309,7 @@ def main() -> int:
         "streams": stream_info,
         "visualQa": visual_qa,
         "audioQa": audio_qa,
+        "stills": stills,
         "issues": issues,
         "warnings": warnings,
         "contactSheet": str(args.contact_sheet) if args.contact_sheet else None,

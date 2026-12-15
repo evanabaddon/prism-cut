@@ -147,6 +147,26 @@ TXT
     fi
   done
 
+  "${PRISM[@]}" history | grep -q "e2e-casefile" || fail "prism.py history does not list the delivered episode"
+  "${PRISM[@]}" new e2e-casefile-2 --engine casefile --script "$E2E_DIR/script.txt" --vo "$E2E_DIR/vo.wav" \
+    --title "Jejak Kedua" >/dev/null
+  set +e
+  "${PRISM[@]}" run e2e-casefile-2 --until plan >"$E2E_DIR/casefile-rotation.log" 2>&1
+  rc=$?
+  set -e
+  [[ "$rc" -eq 3 ]] || { cat "$E2E_DIR/casefile-rotation.log" >&2; fail "casefile-2: expected exit 3 at plan, got $rc"; }
+  "$PY" - "$E2E_DIR/prism-clips" <<'PYCHECK' || fail "second episode draft reused the first episode's look"
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+def looks(slug):
+    data = root / slug / "remotion-project" / "src" / "data"
+    return (json.loads((data / "plan.json").read_text())["visualStyle"], json.loads((data / "cover.json").read_text())["coverStyle"])
+first, second = looks("e2e-casefile"), looks("e2e-casefile-2")
+print(f"OK: ledger rotation {first} -> {second}")
+sys.exit(0 if first[0] != second[0] and first[1] != second[1] else 1)
+PYCHECK
+
   # Clip engine (Workflow A) needs real speech + local Whisper: macOS `say` and the openai-whisper CLI.
   if command -v say >/dev/null 2>&1 && command -v whisper >/dev/null 2>&1; then
     CLIP_DIR="$E2E_DIR/clip-src"
@@ -159,7 +179,7 @@ TXT
     ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=30" -i "$CLIP_DIR/speech.wav" -t "$dur" \
       -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$CLIP_DIR/talk.mp4"
     "${PRISM[@]}" new e2e-clip --engine clip --source "$CLIP_DIR/talk.mp4" --title "Tiga Langkah" \
-      --whisper-model tiny >/dev/null
+      --whisper-model tiny --bgm-mood documentary-minimal >/dev/null
     set +e
     "${PRISM[@]}" run e2e-clip >"$E2E_DIR/clip-1.log" 2>&1
     rc=$?

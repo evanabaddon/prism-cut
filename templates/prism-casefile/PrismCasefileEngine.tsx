@@ -366,6 +366,7 @@ export const PrismCasefileStory: React.FC<CasefileVideoPlan> = ({
   caseDateline,
   narrationFile,
   ambientBgmFile,
+  bgmVolume = 1,
   brandHandle,
   accentColor,
   secondaryColor,
@@ -493,7 +494,7 @@ export const PrismCasefileStory: React.FC<CasefileVideoPlan> = ({
       />
 
       {narrationFile ? <Audio src={staticFile(narrationFile)} volume={1.0} /> : null}
-      {ambientBgmFile ? <Audio src={staticFile(ambientBgmFile)} volume={0.18} /> : null}
+      {ambientBgmFile ? <Audio src={staticFile(ambientBgmFile)} volume={bgmVolume} /> : null}
 
       {enableSfx
         ? scenes.map((sc, idx) => {

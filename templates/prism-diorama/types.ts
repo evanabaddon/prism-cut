@@ -86,6 +86,8 @@ export interface DioramaVideoPlan {
   openingTitle: string;
   narrationFile: string;
   ambientBgmFile?: string | null;
+  /** BGM gain. Beds from generate_tts.py / mix_bgm.py are pre-leveled and pre-ducked: keep 1 (default). */
+  bgmVolume?: number;
   brandHandle?: string;
   accentColor?: string;
   highlightKeywords?: string[];
