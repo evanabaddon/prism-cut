@@ -171,7 +171,7 @@ component.
 | Key takeaway / number hit | `ding.wav` | `https://remotion.media/ding.wav` | `0.24` |
 | B-roll cutaway transition | `whoosh.wav` | `https://remotion.media/whip.wav` | `0.28` |
 | Subtle UI / bullet tick | `click.wav` | `https://remotion.media/mouse-click.wav` | `0.22` |
-| Background music (optional) | `public/bgm.mp3` | — | `0.08` – `0.12` (ducked under voice) |
+| Background music (optional) | `public/audio/bgm-bed.wav` from `mix_bgm.py` | — | `1.0`, played once (pre-leveled, pre-ducked, exact length; never `loop`) |
 
 > **Audio Tail Rule**: Never shorten an SFX `<Sequence>` shorter than the natural
 > WAV duration (typically 0.25s–0.6s) or it will click/truncate abruptly. Put

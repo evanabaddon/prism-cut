@@ -127,7 +127,8 @@ CASEFILE_SCENE = {
 }
 CASEFILE_PLAN = {
     "openingTitle": (STR, True), "visualStyle": (CASEFILE_STYLES, False), "caseDateline": (STR, False),
-    "narrationFile": (STR, True), "ambientBgmFile": (NULLABLE_STR, False), "brandHandle": (STR, False),
+    "narrationFile": (STR, True), "ambientBgmFile": (NULLABLE_STR, False), "bgmVolume": (NUM, False),
+    "brandHandle": (STR, False),
     "accentColor": (STR, False), "secondaryColor": (STR, False), "highlightKeywords": (STR_LIST, False),
     "enableSfx": (BOOL, False), "scenes": (("list", CASEFILE_SCENE), True), "captions": (("list", WORD), True),
 }
@@ -146,6 +147,7 @@ DIORAMA_SCENE = {
 }
 DIORAMA_PLAN = {
     "openingTitle": (STR, True), "narrationFile": (STR, True), "ambientBgmFile": (NULLABLE_STR, False),
+    "bgmVolume": (NUM, False),
     "brandHandle": (STR, False), "accentColor": (STR, False), "highlightKeywords": (STR_LIST, False),
     "autoSplitLongBeats": (BOOL, False), "cinematicDof": (BOOL, False),
     "scenes": (("list", DIORAMA_SCENE), True), "captions": (("list", WORD), True),
@@ -479,6 +481,9 @@ def main() -> int:
 
     check_timeline(plan.get("scenes"), total_frames, rep)
     check_captions(plan.get("captions"), duration_s, rep)
+    bgm_volume = plan.get("bgmVolume")
+    if is_number(bgm_volume) and not 0 <= bgm_volume <= 2:
+        rep.error("plan.bgmVolume", f"{bgm_volume} is outside 0-2 (beds are pre-leveled: keep 1)")
     if args.public_dir:
         if not args.public_dir.is_dir():
             rep.error("--public-dir", f"directory not found: {args.public_dir}")

@@ -39,8 +39,9 @@ python "<SKILL_DIR>/scripts/prism.py" run <slug>    # setup -> audio -> plan: wr
 #   Author ONLY the scene visuals in src/data/plan.json (keep startFrame/durationInFrames) and src/data/cover.json. Captions stay in src/data/captions.json: never read or paste them.
 python "<SKILL_DIR>/scripts/prism.py" run <slug>    # validate (validate_plan.py + strict tsc) -> render -> qa (verify_render.py) -> deliver (ready-to-upload/)
 python "<SKILL_DIR>/scripts/prism.py" status <slug> # stage table; `run <slug> --from render` forces a rerun from a stage
+python "<SKILL_DIR>/scripts/prism.py" history        # delivered episodes from prism-clips/_ledger.json (looks used, sections clipped)
 ```
-- Stages rerun only when their inputs change (edit the cover -> only render + deliver rerun). An untouched draft is refused unless `--accept-draft`. The draft rotates `visualStyle` / `coverStyle` / first diorama stage away from the previous episode of the same engine, but you still author story-specific scenes.
+- Stages rerun only when their inputs change (edit the cover -> only render + deliver rerun). An untouched draft is refused unless `--accept-draft`. Every delivery is logged in `prism-clips/_ledger.json`; the draft picks the `visualStyle` / `coverStyle` / first and cover diorama stage used longest ago by that engine (it survives deleted project folders), and clips from an already-clipped URL exclude those sections from the shortlist, but you still author story-specific scenes.
 - Exit codes: `0` done, `3` plan needed, `1` failed (the failing stage and command are printed; `prism.json` records them).
 - `deliver` writes `<slug>.mp4`, `cover.png` (+ `thumbnail.png` for 16:9), `subtitles.srt`, `chapters.txt` (only scenes with `chapterTitle` or a `chapter-title` scene) and a factual `publish-kit.md` whose Titles / Description / Pinned comment / Hashtags sections you fill in.
 
@@ -53,7 +54,7 @@ Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md
    python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" --vo-file "my-vo.wav" --fps 30 --generate-ambient-bgm --bgm-mood tense-pulse --duck-bgm --out-dir "public/audio"
    ```
    - Automatically strips `[tag]` markers from speech & captions (never display `[intrigue]`/`[twist]` on screen!) while using them for dramatic pause timing & scene choreography.
-   - `--duck-bgm` runs FFmpeg `sidechaincompress` keying off `narration.wav` so BGM dips cleanly under voice and swells in pauses. *(For Workflow A/B talking-head or podcast clips, use `scripts/mix_bgm.py --voice raw-clean.mp4 --mood documentary-minimal --out public/audio/bgm-ducked.wav`.)*
+   - `--duck-bgm` gates the BGM off `narration.wav`: a steady dip while each sentence is spoken (short gaps between words stay ducked, so no pumping), back up in real pauses. *(For Workflow A/B clips, duck against the edited timeline: `scripts/mix_bgm.py --voice public/raw-clean.mp4 --timeline src/data/timeline-synced.json --mood documentary-minimal --out public/audio/bgm-bed.wav`; `prism.py --engine clip --bgm-mood <mood>` or `--bgm track.mp3` does this for you.)*
 2. **Prepare Visuals (Default: Zero-Image `prism-diorama` 3D Engine — Ultra Token-Efficient & Anti-Repetitive!)**:
    - **Visual Modes (Zero AI Images, ~90% Token Savings)**:
      - **`prism-diorama` *(3D Storytelling Default)***: Run `python "<SKILL_DIR>/scripts/scaffold_diorama.py" "remotion-project/src"` (see [Prism Diorama 3D Guide](./references/prism-diorama-3d.md)) — **10 architectural miniature stages**, **7 lighting presets**, **8 camera rigs**, `autoSplitLongBeats`, optional `cinematicDof` bokeh, and declarative character variety (`outfit`, `hairStyle`, `accessory`).
@@ -180,7 +181,7 @@ composition's **Zod schema (`defaultProps`)** for live editing in Remotion Studi
 ```bash
 python "<SKILL_DIR>/scripts/generate_sfx.py" --out-dir "public/sfx"
 ```
-Generates `pop.wav`, `bloop.wav`, `whoosh.wav`, `ding.wav`, `click.wav`, plus 3 investigative SFX (`boom.wav`, `shutter.wav`, `typewriter.wav`). Keep SFX at `volume={0.18}`–`0.35` and BGM at `volume={0.08}`–`0.18`.
+Generates `pop.wav`, `bloop.wav`, `whoosh.wav`, `ding.wav`, `click.wav`, plus 3 investigative SFX (`boom.wav`, `shutter.wav`, `typewriter.wav`). Keep SFX at `volume={0.18}`–`0.35`. BGM is a pre-rendered bed: `generate_tts.py --duck-bgm` or `mix_bgm.py` writes it leveled (`-20 LUFS` in pauses, `-8 dB` under speech, tune with `--bgm-lufs` / `--level-lufs` and `--duck-db`) at the exact composition length. Play it **once from frame 0 at `volume={1}`** (engines: `bgmVolume`, default 1). Never `<Audio loop>` a BGM file and never add your own fades: loop seams and the pad's built-in fades leave silent gaps; pass your own track as `mix_bgm.py --bgm track.mp3`, which trims its silence and crossfades the repeats.
 
 ### Step 6: Build the Editable Hybrid Composition
 
@@ -206,9 +207,10 @@ Load `remotion-markup` and `remotion-interactivity`:
 4. **Zero-Token Post-Render QA & 3×2 Contact Sheet (`scripts/verify_render.py`)**:
    - After rendering any MP4 (Workflow A, B, or C), run:
      ```bash
-     python "<SKILL_DIR>/scripts/verify_render.py" "out/video.mp4" --contact-sheet "out/qa-contact-sheet.png"
+     python "<SKILL_DIR>/scripts/verify_render.py" "out/video.mp4" --contact-sheet "out/qa-contact-sheet.png" \
+       --expect-size 1080x1920 --expect-fps 30 --expect-duration 58.2 --still out/cover.png:1080x1920
      ```
-   - Automatically verifies black frames, frozen frames, A/V duration parity, and `-14 LUFS` loudness/true-peak at **0 LLM tokens**, and tiles 6 evenly-spaced frames into ONE **3×2 contact sheet PNG** (6× fewer vision tokens than inspecting 6 separate PNGs!). Inspect `qa-contact-sheet.png` once, then delete it before handing over `ready-to-upload/`.
+   - Automatically verifies black frames, frozen frames (with timestamps), dead air ≥2.5s (FAIL when over half the audio is silent), A/V duration parity, `-14 LUFS` loudness/true-peak, the expected size/fps/length, and that every `--still` exists, has its size and is not one flat colour, at **0 LLM tokens** (`prism.py` passes all of these), and tiles 6 evenly-spaced frames into ONE **3×2 contact sheet PNG** (6× fewer vision tokens than inspecting 6 separate PNGs!). Inspect `qa-contact-sheet.png` once, then delete it before handing over `ready-to-upload/`.
 5. **Multi-Content Folder Convention (Drive/Publish Ready)**: Organize every video project cleanly under `prism-clips/<content-slug>/` (e.g. `prism-clips/tirta-x-aloy/`) sharing ONE single `prism-clips/_runtime/` (0 MB duplicate `node_modules`!) so multiple contents never mix and `ready-to-upload/` can be uploaded straight to Google Drive:
    ```text
    prism-clips/

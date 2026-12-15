@@ -65,6 +65,7 @@ CROP_MODES = ("auto", "face-track", "podcast-split", "center")
 VIDEO_EXTS = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
 AUDIO_EXTS = (".m4a", ".mp3", ".opus", ".webm", ".wav", ".aac", ".ogg")
 FPS = 30
+LEDGER_NAME = "_ledger.json"
 ROOT_TEMPLATE_VERSION = "1"
 
 EXIT_OK = 0
@@ -280,44 +281,87 @@ TSCONFIG = {
 
 # ---------------------------------------------------------------- draft plan (story engines)
 
-def previous_episode_choices(project: Project) -> dict:
-    """visualStyle / coverStyle / first stage of the most recent other episode of the same engine."""
-    latest: tuple[str, Path] | None = None
-    for state_file in project.dir.parent.glob("*/prism.json"):
-        if state_file.parent == project.dir:
-            continue
+def read_ledger(root: Path) -> list[dict]:
+    path = root / LEDGER_NAME
+    if not path.is_file():
+        return []
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise StageError(f"{path} is not valid JSON (line {exc.lineno}): fix or delete it")
+    return [e for e in doc.get("episodes", []) if isinstance(e, dict) and e.get("slug")]
+
+
+def episode_record(p: Project) -> dict:
+    """What an episode used, so later drafts rotate away from it and clips skip already-cut sections."""
+    rec = {
+        "slug": p.slug,
+        "engine": p.engine,
+        "aspect": p.state.get("aspect"),
+        "title": p.state.get("title"),
+        "at": p.state.get("createdAt", ""),
+    }
+    if p.engine == "clip":
+        rec["url"] = p.state.get("url")
+        meta = p.raw / "episode.meta.json"
+        if meta.is_file():
+            try:
+                rec["sourceId"] = json.loads(meta.read_text(encoding="utf-8")).get("id")
+            except json.JSONDecodeError:
+                pass
         try:
-            other = json.loads(state_file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if other.get("engine") != project.engine:
-            continue
-        created = other.get("createdAt", "")
-        if latest is None or created > latest[0]:
-            latest = (created, state_file.parent)
-    if latest is None:
-        return {}
-    data_dir = latest[1] / "remotion-project" / "src" / "data"
-    choices: dict = {}
+            rec["section"] = chosen_section(p)
+        except StageError:
+            rec["section"] = None
+        return rec
     for name in ("plan.json", "cover.json"):
         try:
-            doc = json.loads((data_dir / name).read_text(encoding="utf-8"))
+            doc = json.loads((p.data / name).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        for key in ("visualStyle", "coverStyle", "stage"):
-            if isinstance(doc.get(key), str):
-                choices[key] = doc[key]
+        if name == "cover.json":
+            for key in ("coverStyle", "stage"):
+                if isinstance(doc.get(key), str):
+                    rec["coverStage" if key == "stage" else key] = doc[key]
+            continue
+        if isinstance(doc.get("visualStyle"), str):
+            rec["visualStyle"] = doc["visualStyle"]
         scenes = doc.get("scenes")
         if isinstance(scenes, list) and scenes and isinstance(scenes[0], dict) and "stage" in scenes[0]:
-            choices["firstStage"] = scenes[0]["stage"]
-    return choices
+            rec["firstStage"] = scenes[0]["stage"]
+    return rec
 
 
-def pick_fresh(options: tuple[str, ...], avoid: str | None) -> str:
-    for option in options:
-        if option != avoid:
-            return option
-    return options[0]
+def record_episode(p: Project) -> None:
+    root = p.dir.parent
+    rec = episode_record(p)
+    rec["at"] = now_iso()
+    episodes = [e for e in read_ledger(root) if e["slug"] != p.slug] + [rec]
+    write_json(root / LEDGER_NAME, {"version": 1, "episodes": episodes})
+
+
+def episode_history(project: Project) -> list[dict]:
+    """Other episodes of the same engine, newest first: the ledger, plus undelivered project folders."""
+    root = project.dir.parent
+    found = {e["slug"]: e for e in read_ledger(root)}
+    for state_file in root.glob("*/prism.json"):
+        slug = state_file.parent.name
+        if slug in found:
+            continue
+        other = Project(root, slug)
+        try:
+            other.load()
+        except (StageError, json.JSONDecodeError):
+            continue
+        if other.state.get("engine") in ENGINES:
+            found[slug] = episode_record(other)
+    others = [e for e in found.values() if e["slug"] != project.slug and e.get("engine") == project.engine]
+    return sorted(others, key=lambda e: e.get("at", ""), reverse=True)
+
+
+def pick_fresh(options: tuple[str, ...], used: list) -> str:
+    """The option never used, else the one used longest ago (`used` is newest first)."""
+    return max(options, key=lambda o: used.index(o) if o in used else len(used))
 
 
 def short_text(text: str, limit: int) -> str:
@@ -340,7 +384,8 @@ def normalized_timings(storyboard: dict) -> list[tuple[int, int]]:
 def draft_plan(project: Project, storyboard: dict) -> tuple[dict, dict]:
     cfg = project.state
     title = cfg["title"]
-    prev = previous_episode_choices(project)
+    history = episode_history(project)
+    used = lambda key: [e.get(key) for e in history if e.get(key)]
     timings = normalized_timings(storyboard)
     words = title.split()
     head, tail = (" ".join(words[:-2]), " ".join(words[-2:])) if len(words) > 2 else (title, "")
@@ -358,14 +403,14 @@ def draft_plan(project: Project, storyboard: dict) -> tuple[dict, dict]:
             scenes.append({"beatTag": sc["beatTag"], "startFrame": start, "durationInFrames": dur, "data": data})
         plan = {
             "openingTitle": title,
-            "visualStyle": pick_fresh(CASEFILE_STYLES, prev.get("visualStyle")),
+            "visualStyle": pick_fresh(CASEFILE_STYLES, used("visualStyle")),
             "narrationFile": storyboard["narrationFile"],
             "ambientBgmFile": storyboard.get("ambientBgmFile"),
             "enableSfx": True,
             "scenes": scenes,
         }
         cover = {
-            "coverStyle": pick_fresh(CASEFILE_COVERS, prev.get("coverStyle")),
+            "coverStyle": pick_fresh(CASEFILE_COVERS, used("coverStyle")),
             "visualStyle": plan["visualStyle"],
             "headline": head,
             "highlightTail": tail,
@@ -374,7 +419,8 @@ def draft_plan(project: Project, storyboard: dict) -> tuple[dict, dict]:
         return plan, cover
 
     rotation = list(DIORAMA_ROTATION)
-    while rotation[0][0] == prev.get("firstStage") and len(rotation) > 1:
+    first = pick_fresh(tuple(r[0] for r in rotation), used("firstStage"))
+    while rotation[0][0] != first:
         rotation.append(rotation.pop(0))
     scenes = []
     for idx, (sc, (start, dur)) in enumerate(zip(storyboard["scenes"], timings)):
@@ -396,12 +442,13 @@ def draft_plan(project: Project, storyboard: dict) -> tuple[dict, dict]:
         "ambientBgmFile": storyboard.get("ambientBgmFile"),
         "scenes": scenes,
     }
-    cover_stage = rotation[1 % len(rotation)]
+    cover_name = pick_fresh(tuple(r[0] for r in rotation[1:]), used("coverStage"))
+    cover_stage = next(r for r in rotation if r[0] == cover_name)
     cover = {
         "headline": head,
         "highlightTail": tail,
         "subline": subline,
-        "stage": cover_stage[0] if cover_stage[0] != prev.get("stage") else rotation[0][0],
+        "stage": cover_stage[0],
         "lighting": cover_stage[1],
         "characters": scenes[0]["characters"],
     }
@@ -501,14 +548,29 @@ def stage_render(p: Project, _args) -> str:
 
 
 def stage_qa(p: Project, _args) -> str:
-    video = p.out / "video.mp4"
-    fp = fingerprint(video)
+    video, cover, thumb = p.out / "video.mp4", p.out / "cover.png", p.out / "thumbnail.png"
+    fp = fingerprint(media(video), cover, thumb if thumb.exists() else "no-thumbnail", SCRIPTS / "verify_render.py")
     if skip(p, "qa", fp):
         return fp
+    w, h = ASPECTS[p.state["aspect"]]
+    cmd = py(
+        "verify_render.py", video, "--contact-sheet", p.out / "qa-contact-sheet.png", "--out-json", p.out / "qa.json",
+        "--expect-size", f"{w}x{h}", "--expect-fps", FPS,
+    )
+    if p.engine == "clip":
+        cmd += ["--still", str(cover)]
+    else:
+        plan = read_json(p.plan_file)
+        frames = max(sc["startFrame"] + sc["durationInFrames"] for sc in plan["scenes"])
+        cmd += ["--expect-duration", f"{frames / FPS:.3f}", "--still", f"{cover}:{w}x{h}"]
+    if thumb.exists():
+        cmd += ["--still", f"{thumb}:1280x720"]
     try:
-        run(py("verify_render.py", video, "--contact-sheet", p.out / "qa-contact-sheet.png", "--out-json", p.out / "qa.json"))
+        run(cmd)
     except StageError:
-        raise StageError(f"render QA found issues: see {p.out / 'qa.json'} and {p.out / 'qa-contact-sheet.png'}")
+        report = read_json(p.out / "qa.json") if (p.out / "qa.json").is_file() else {}
+        found = "; ".join(report.get("issues", [])) or "see qa.json"
+        raise StageError(f"render QA failed: {found} ({p.out / 'qa-contact-sheet.png'})")
     print(f"  Inspect once: {p.out / 'qa-contact-sheet.png'}")
     return fp
 
@@ -587,6 +649,7 @@ def stage_deliver(p: Project, _args) -> str:
     if not kit.exists():
         kit.write_text(publish_kit(p, title, has_chapters, credits) + "\n", encoding="utf-8")
         print(f"  Publish kit facts written: {kit} (fill Titles/Description/Pinned comment/Hashtags)")
+    record_episode(p)
     print(f"  Ready to upload: {p.ready}")
     return fp
 
@@ -597,15 +660,22 @@ def stage_audio(p: Project, _args) -> str:
     cfg = p.state
     script = p.dir / "script.txt"
     vo = p.dir / cfg["vo"] if cfg.get("vo") else None
-    fp = fingerprint(script, vo or "tts", cfg["voice"], cfg["rate"], cfg["bgmMood"], SCRIPTS / "generate_tts.py")
+    track = p.dir / cfg["bgmTrack"] if cfg.get("bgmTrack") else None
+    fp = fingerprint(
+        script, vo or "tts", cfg["voice"], cfg["rate"], cfg["bgmMood"], cfg.get("bgmLufs"), media(track) if track else "pad",
+        SCRIPTS / "generate_tts.py", SCRIPTS / "mix_bgm.py",
+    )
     if skip(p, "audio", fp):
         return fp
     cmd = py(
         "generate_tts.py", script, "--out-dir", p.audio, "--fps", FPS,
-        "--generate-ambient-bgm", "--bgm-mood", cfg["bgmMood"], "--duck-bgm",
+        "--generate-ambient-bgm", "--bgm-mood", cfg["bgmMood"], "--duck-bgm", "--bgm-lufs", cfg.get("bgmLufs", -20.0),
     )
     cmd += ["--vo-file", str(vo)] if vo else ["--voice", cfg["voice"], "--rate", str(cfg["rate"])]
     run(cmd)
+    if track:
+        run(py("mix_bgm.py", "--voice", p.audio / "narration.wav", "--bgm", track,
+               "--level-lufs", cfg.get("bgmLufs", -20.0), "--out", p.audio / "ambient-pad.wav"))
     storyboard = read_json(p.storyboard_file)
     write_json(p.captions_file, storyboard["captions"])
     return fp
@@ -670,7 +740,19 @@ def shortlist_highlights(p: Project) -> None:
         transcript = p.raw / "episode.captions.json"
         run(py("transcribe.py", audio, "--language", p.state["language"], "--model", p.state.get("whisperModel", "small"),
                "--out", transcript))
-    run(py("score_highlights.py", transcript, "--top", 8, "--out", candidates))
+    source_id = None
+    meta = p.raw / "episode.meta.json"
+    if meta.is_file():
+        source_id = read_json(meta).get("id")
+    done = [
+        e for e in episode_history(p)
+        if e.get("section") and ((source_id and e.get("sourceId") == source_id) or e.get("url") == p.state["url"])
+    ]
+    cmd = py("score_highlights.py", transcript, "--top", 8, "--out", candidates)
+    for e in done:
+        cmd += ["--exclude", e["section"]]
+        print(f"  already clipped from this source: {e['section']} ({e['slug']})")
+    run(cmd)
 
 
 def stage_source(p: Project, _args) -> str:
@@ -733,8 +815,14 @@ def stage_clean(p: Project, _args) -> str:
 def stage_captions(p: Project, _args) -> str:
     cfg = p.state
     clean = p.public / "raw-clean.mp4"
-    fp = fingerprint(media(clean), p.data / "cuts.json", cfg["language"], cfg.get("keywords"), cfg.get("anchors"), cfg.get("whisperModel"))
-    if skip(p, "captions", fp, outputs=[p.data / "timeline-synced.json"]):
+    track = p.dir / cfg["bgmTrack"] if cfg.get("bgmTrack") else None
+    bed = p.audio / "bgm-bed.wav"
+    fp = fingerprint(
+        media(clean), p.data / "cuts.json", cfg["language"], cfg.get("keywords"), cfg.get("anchors"), cfg.get("whisperModel"),
+        cfg.get("bgmMood"), cfg.get("bgmLufs"), media(track) if track else None, SCRIPTS / "mix_bgm.py",
+    )
+    wants_bed = bool(track or cfg.get("bgmMood"))
+    if skip(p, "captions", fp, outputs=[p.data / "timeline-synced.json"] + ([bed] if wants_bed else [])):
         return fp
     run(py("transcribe.py", clean, "--language", cfg["language"], "--model", cfg.get("whisperModel", "small"),
            "--out", p.captions_file))
@@ -750,6 +838,13 @@ def stage_captions(p: Project, _args) -> str:
     for anchor in cfg.get("anchors") or []:
         sync += ["--anchor", anchor]
     run(sync)
+    if wants_bed:
+        mix = py("mix_bgm.py", "--voice", clean, "--timeline", p.data / "timeline-synced.json",
+                 "--level-lufs", cfg.get("bgmLufs", -20.0), "--out", bed)
+        mix += ["--bgm", track] if track else ["--mood", cfg["bgmMood"]]
+        run(mix)
+    elif bed.exists():
+        bed.unlink()
     return fp
 
 
@@ -761,7 +856,10 @@ def stage_compose(p: Project, _args) -> str:
             f"Write src/Root.tsx registering <Composition id=\"Story\" fps={{{FPS}}} width={{{w}}} height={{{h}}}> and "
             f"<Still id=\"Cover\"> (optional <Still id=\"Thumbnail\" width={{1280}} height={{720}}>); missing: {', '.join(missing)}. "
             "Inputs ready: public/raw-clean.mp4, src/data/timeline-synced.json (cut segments + remapped captions + anchors), "
-            "src/data/cuts.json, src/data/cropTrack.json (when reframed), out/subtitles.srt, public/sfx/, src/prism3d/. "
+            "src/data/cuts.json, src/data/cropTrack.json (when reframed), out/subtitles.srt, public/sfx/, src/prism3d/"
+            + (", public/audio/bgm-bed.wav (play ONCE from frame 0 at volume 1, no loop: it is already leveled, "
+               "ducked and as long as the edited timeline)" if (p.audio / "bgm-bed.wav").exists() else "")
+            + ". "
             "Follow SKILL.md Workflow A Step 6 (OffthreadVideo per segment, PrismCaptions, Human-Craft guardrails)."
         )
     return fingerprint(p.src)
@@ -843,8 +941,18 @@ def cmd_new(args) -> int:
             "vo": None,
         })
 
+    if args.bgm and not args.bgm.is_file():
+        return fail(f"BGM track not found: {args.bgm}")
+    state["bgmLufs"] = args.bgm_lufs
+    state["bgmTrack"] = None
+    if args.engine == "clip":
+        state["bgmMood"] = args.bgm_mood
+
     p.dir.mkdir(parents=True, exist_ok=True)
     p.raw.mkdir(exist_ok=True)
+    if args.bgm:
+        state["bgmTrack"] = f"raw-archive/bgm{args.bgm.suffix.lower()}"
+        shutil.copy2(args.bgm, p.dir / state["bgmTrack"])
     if args.engine == "clip":
         if args.source:
             state["source"] = f"raw-archive/source{args.source.suffix.lower()}"
@@ -928,6 +1036,27 @@ def cmd_status(args) -> int:
     return EXIT_OK
 
 
+def cmd_history(args) -> int:
+    root = Path(args.root).resolve()
+    try:
+        episodes = read_ledger(root)
+    except StageError as exc:
+        return fail(str(exc))
+    if args.engine:
+        episodes = [e for e in episodes if e.get("engine") == args.engine]
+    episodes = sorted(episodes, key=lambda e: e.get("at", ""), reverse=True)[: args.limit]
+    if not episodes:
+        print(f"No delivered episodes in {root / LEDGER_NAME}")
+        return EXIT_OK
+    for e in episodes:
+        if e["engine"] == "clip":
+            looks = " ".join(x for x in (e.get("sourceId") or e.get("url") or "local", e.get("section") or "") if x)
+        else:
+            looks = " / ".join(x for x in (e.get("visualStyle"), e.get("coverStyle"), e.get("firstStage"), e.get("coverStage")) if x)
+        print(f"{e.get('at', '')[:10]}  {e['engine']:<8} {e.get('aspect', ''):<5} {e['slug']:<24} {looks}")
+    return EXIT_OK
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Prism Cut orchestrator: resumable new/run/status for Casefile & Diorama story videos (Workflow C) "
@@ -943,12 +1072,17 @@ def main() -> int:
     new.add_argument("--title", help="Title for covers and the publish kit (default: from slug)")
     new.add_argument("--aspect", choices=tuple(ASPECTS), default="9:16",
                      help="9:16 (default); casefile also 16:9; clip also 4:5, 1:1, 16:9")
+    music = new.add_argument_group("background music (pre-leveled, ducked under speech, never looped with gaps)")
+    music.add_argument("--bgm-mood", choices=BGM_MOODS,
+                       help="Procedural BGM mood (story default: tense-pulse casefile / warm-piano diorama; clip: none unless set)")
+    music.add_argument("--bgm", type=Path, help="Your own music track instead, looped seamlessly with crossfades")
+    music.add_argument("--bgm-lufs", type=float, default=-20.0,
+                       help="BGM loudness in pauses under -14 LUFS speech (default: -20; -24 quieter, -17 louder)")
     story = new.add_argument_group("casefile / diorama")
     story.add_argument("--script", type=Path, help="Plain or [tag]-ged script .txt")
     story.add_argument("--vo", type=Path, help="Your recorded voiceover (.wav/.mp3); skips Edge TTS")
     story.add_argument("--voice", default="id-ID-ArdiNeural", help="Edge TTS voice (default: id-ID-ArdiNeural)")
     story.add_argument("--rate", type=int, default=-6, help="Edge TTS rate delta in percent (default: -6)")
-    story.add_argument("--bgm-mood", choices=BGM_MOODS, help="BGM mood (default: tense-pulse for casefile, warm-piano for diorama)")
     clip = new.add_argument_group("clip")
     clip.add_argument("--source", type=Path, help="Workflow A: your raw talking-head video")
     clip.add_argument("--url", help="Workflow B: YouTube/podcast URL (subtitles -> shortlist -> section-only download)")
@@ -971,6 +1105,11 @@ def main() -> int:
     status = sub.add_parser("status", help="Show stage status.")
     status.add_argument("slug")
     status.set_defaults(func=cmd_status)
+
+    hist = sub.add_parser("history", help="List delivered episodes (style rotation + already-clipped sections).")
+    hist.add_argument("--engine", choices=tuple(ENGINES))
+    hist.add_argument("--limit", type=int, default=20)
+    hist.set_defaults(func=cmd_history)
 
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True)

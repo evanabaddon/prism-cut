@@ -249,6 +249,25 @@ def candidate_windows(units: list[dict], punctuated: bool, min_sec: float, max_s
     return windows
 
 
+def parse_clock(value: str) -> float:
+    """'HH:MM:SS(.mmm)', 'MM:SS' or plain seconds -> milliseconds."""
+    secs = 0.0
+    for part in value.strip().split(":"):
+        secs = secs * 60 + float(part)
+    return secs * 1000
+
+
+def parse_range(value: str) -> tuple[float, float]:
+    start, sep, end = value.partition("-")
+    try:
+        lo, hi = parse_clock(start), parse_clock(end)
+    except ValueError:
+        lo, hi = 0.0, -1.0
+    if not sep or hi <= lo:
+        raise argparse.ArgumentTypeError(f"expected START-END like 00:14:22-00:15:14, got {value!r}")
+    return lo, hi
+
+
 def pick_top(windows: list[dict], top: int) -> list[dict]:
     chosen: list[dict] = []
     for w in sorted(windows, key=lambda x: (-x["score"], x["startMs"])):
@@ -270,6 +289,8 @@ def main() -> int:
     parser.add_argument("--pad-sec", type=float, default=0.4, help="Padding added around each --section (default: 0.4)")
     parser.add_argument("--out", type=Path, help="Write the shortlist JSON here (e.g. src/data/highlight-candidates.json)")
     parser.add_argument("--no-text", action="store_true", help="Print only the ranked table, not each window's text")
+    parser.add_argument("--exclude", type=parse_range, action="append", default=[], metavar="START-END",
+                        help="Skip windows overlapping this already-clipped range (repeatable)")
     args = parser.parse_args()
 
     if args.top < 1:
@@ -295,6 +316,14 @@ def main() -> int:
         span = (words[-1]["end"] - words[0]["start"]) / 1000
         print(f"ERROR: no {args.min_sec:g}-{args.max_sec:g}s window fits a {span:.0f}s transcript", file=sys.stderr)
         return 1
+
+    if args.exclude:
+        kept = [w for w in windows if all(w["endMs"] <= lo or w["startMs"] >= hi for lo, hi in args.exclude)]
+        print(f"excluded {len(windows) - len(kept)} windows overlapping {len(args.exclude)} already-clipped range(s)")
+        windows = kept
+        if not windows:
+            print("ERROR: every window overlaps an excluded range", file=sys.stderr)
+            return 1
 
     chosen = pick_top(windows, args.top)
     pad = args.pad_sec * 1000
