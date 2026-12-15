@@ -892,12 +892,22 @@ def stage_source(p: Project, _args) -> str:
     same_shape = abs(src_w / src_h - target_w / target_h) < 0.02
     if same_shape:
         cfg["workingVideo"] = source.name
+        cfg.pop("cropWarning", None)
     else:
         run(py(
             "smart_crop.py", source, "--mode", cfg["cropMode"], "--width", target_w, "--height", target_h,
             "--out-video", p.public / "raw-reframed.mp4", "--out-track", p.data / "cropTrack.json",
         ))
         cfg["workingVideo"] = "raw-reframed.mp4"
+        track = read_json(p.data / "cropTrack.json")
+        if cfg["cropMode"] != "center" and not track.get("opencvAvailable", True):
+            cfg["cropWarning"] = "center crop only: opencv-python is not installed"
+            print(
+                "  WARNING: opencv-python is not installed, so the reframe is a fixed center crop. Wide or two-person "
+                "shots will cut people off: install opencv-python-headless for this Python, then `run <slug> --from source`."
+            )
+        else:
+            cfg.pop("cropWarning", None)
     print(f"  working video: public/{cfg['workingVideo']} ({src_w}x{src_h} -> {target_w}x{target_h})")
     return fp
 
@@ -1428,7 +1438,7 @@ def cmd_batch(args) -> int:
         cp.load()
         stage = next((s for s in cp.stages if cp.state.get("stages", {}).get(s, {}).get("status") in ("needs-input", "failed")), None)
         label = {EXIT_OK: "done", EXIT_NEEDS_INPUT: "input needed", EXIT_FAIL: "failed"}.get(rc, f"exit {rc}")
-        results.append((child, section, label, stage or ""))
+        results.append((child, section, label, stage or cp.state.get("cropWarning", "")))
 
     print(f"\nBATCH {state['slug']}:")
     for child, section, label, where in results:
