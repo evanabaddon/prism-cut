@@ -6,13 +6,20 @@ Supports two-stage long-form clipping so you never have to download a 2-hour
 4K video just to find one viral 45-second clip:
   Stage 1 (--subs-only): Fetch video metadata + auto/manual subtitles in seconds.
   Stage 2 (--section START-END): Download ONLY the chosen highlight window in HD.
+
+YouTube's "confirm you're not a bot" / HTTP 429 gates are retried with backoff. If they persist, export
+PRISM_YTDLP_COOKIES_FROM_BROWSER=chrome (or firefox, safari, ...) or PRISM_YTDLP_COOKIES=/path/cookies.txt
+to let yt-dlp use a signed-in session.
 """
 
 import argparse
 import json
+import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -31,26 +38,72 @@ def ensure_yt_dlp() -> str:
     return exe
 
 
-def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(
+def run_cmd(cmd: list[str], timeout_sec: float | None = None) -> subprocess.CompletedProcess:
+    """Run in its own process group so a timeout also kills the ffmpeg that yt-dlp spawns."""
+    proc = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
         encoding="utf-8",
         errors="replace",
+        start_new_session=True,
     )
+    try:
+        out, err = proc.communicate(timeout=timeout_sec)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        out, err = proc.communicate()
+        err = f"{err}\nSTALLED: no result after {timeout_sec:.0f}s"
+        return subprocess.CompletedProcess(cmd, 124, out, err)
+    return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
+TRANSIENT_MARKERS = ("not a bot", "HTTP Error 429", "Too Many Requests", "STALLED:")
+STEP_TIMEOUT_SEC = 180
+DOWNLOAD_TIMEOUT_SEC = 900
+RETRY_WAITS_SEC = (20, 60, 120)
 
 
 def base_ytdlp_flags() -> list[str]:
-    flags = ["--no-playlist"]
+    flags = ["--no-playlist", "--socket-timeout", "30"]
     if shutil.which("node"):
         flags.extend(["--js-runtimes", "node", "--remote-components", "ejs:github"])
+    if os.environ.get("PRISM_YTDLP_COOKIES_FROM_BROWSER"):
+        flags.extend(["--cookies-from-browser", os.environ["PRISM_YTDLP_COOKIES_FROM_BROWSER"]])
+    elif os.environ.get("PRISM_YTDLP_COOKIES"):
+        flags.extend(["--cookies", os.environ["PRISM_YTDLP_COOKIES"]])
     return flags
 
 
+def is_transient(stderr: str) -> bool:
+    return any(marker in stderr for marker in TRANSIENT_MARKERS)
+
+
+def run_ytdlp(cmd: list[str], timeout_sec: float = STEP_TIMEOUT_SEC) -> subprocess.CompletedProcess:
+    """yt-dlp with backoff on YouTube's bot check / rate limit / stalled streams, which come and go per request."""
+    proc = run_cmd(cmd, timeout_sec)
+    for wait in RETRY_WAITS_SEC:
+        if proc.returncode == 0 or not is_transient(proc.stderr):
+            break
+        reason = "stalled" if "STALLED:" in proc.stderr else "hit YouTube's bot check / rate limit"
+        print(f"yt-dlp {reason}; retrying in {wait}s", file=sys.stderr)
+        time.sleep(wait)
+        proc = run_cmd(cmd, timeout_sec)
+    if proc.returncode != 0 and is_transient(proc.stderr) and not (
+        os.environ.get("PRISM_YTDLP_COOKIES_FROM_BROWSER") or os.environ.get("PRISM_YTDLP_COOKIES")
+    ):
+        print(
+            "YouTube keeps asking to confirm you're not a bot. Rerun with a signed-in session, e.g.\n"
+            "  export PRISM_YTDLP_COOKIES_FROM_BROWSER=chrome   # or firefox, safari, brave, edge\n"
+            "  export PRISM_YTDLP_COOKIES=/path/to/cookies.txt   # Netscape cookies file",
+            file=sys.stderr,
+        )
+    return proc
+
+
 def fetch_metadata(yt_dlp: str, url: str) -> dict:
-    proc = run_cmd([yt_dlp, "--dump-single-json", *base_ytdlp_flags(), url])
+    proc = run_ytdlp([yt_dlp, "--dump-single-json", *base_ytdlp_flags(), url])
     if proc.returncode != 0:
         raise RuntimeError(f"yt-dlp metadata fetch failed:\n{proc.stderr[-600:]}")
     raw = json.loads(proc.stdout)
@@ -123,23 +176,33 @@ def main() -> int:
     out_template = str(args.out_dir / f"{args.filename}.%(ext)s")
 
     if args.subs_only:
-        cmd = [
-            yt_dlp,
-            *base_ytdlp_flags(),
-            "--skip-download",
-            "--write-subs",
-            "--write-auto-subs",
-            "--sub-langs",
-            args.sub_langs,
-            "--sub-format",
-            "srt/vtt/best",
-            "--convert-subs",
-            "srt",
-            "--ignore-errors",
-            "-o",
-            out_template,
-            args.url,
-        ]
+        langs = [lang.strip() for lang in args.sub_langs.split(",") if lang.strip()]
+        proc = None
+        for lang in langs:
+            proc = run_ytdlp([
+                yt_dlp,
+                *base_ytdlp_flags(),
+                "--skip-download",
+                "--write-subs",
+                "--write-auto-subs",
+                "--sub-langs",
+                lang,
+                "--sub-format",
+                "srt/vtt/best",
+                "--convert-subs",
+                "srt",
+                "-o",
+                out_template,
+                args.url,
+            ])
+            if any(args.out_dir.glob(f"{args.filename}.{lang}*.srt")):
+                break
+            if proc.returncode != 0:
+                print(f"yt-dlp found no '{lang}' subtitles:\n{proc.stderr[-400:]}", file=sys.stderr)
+        if proc is not None and proc.returncode != 0 and not any(args.out_dir.glob(f"{args.filename}.*.srt")):
+            if is_transient(proc.stderr):
+                return proc.returncode
+        cmd = None
     elif args.audio_only:
         cmd = [
             yt_dlp,
@@ -172,16 +235,21 @@ def main() -> int:
                     "--download-sections",
                     f"*{args.section.strip()}",
                     "--force-keyframes-at-cuts",
+                    "--downloader-args",
+                    "ffmpeg_i:-rw_timeout 30000000",
                     "--postprocessor-args",
                     "ffmpeg:-fflags +genpts -avoid_negative_ts make_zero",
                 ]
             )
         cmd.append(args.url)
 
-    proc = run_cmd(cmd)
-    if proc.returncode != 0:
-        print(f"yt-dlp failed:\n{proc.stderr[-800:]}", file=sys.stderr)
-        return proc.returncode
+    if cmd is not None:
+        for stale in args.out_dir.glob(f"{args.filename}.*.part"):
+            stale.unlink()
+        proc = run_ytdlp(cmd, DOWNLOAD_TIMEOUT_SEC)
+        if proc.returncode != 0:
+            print(f"yt-dlp failed:\n{proc.stderr[-800:]}", file=sys.stderr)
+            return proc.returncode
 
     created = sorted(
         str(p) for p in args.out_dir.glob(f"{args.filename}.*") if p.is_file()

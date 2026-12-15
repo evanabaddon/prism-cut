@@ -892,12 +892,23 @@ def stage_source(p: Project, _args) -> str:
     same_shape = abs(src_w / src_h - target_w / target_h) < 0.02
     if same_shape:
         cfg["workingVideo"] = source.name
+        cfg.pop("cropWarning", None)
     else:
         run(py(
             "smart_crop.py", source, "--mode", cfg["cropMode"], "--width", target_w, "--height", target_h,
             "--out-video", p.public / "raw-reframed.mp4", "--out-track", p.data / "cropTrack.json",
         ))
         cfg["workingVideo"] = "raw-reframed.mp4"
+        track = read_json(p.data / "cropTrack.json")
+        if cfg["cropMode"] != "center" and not track.get("opencvAvailable", True):
+            cfg["cropWarning"] = "center crop only: no usable OpenCV"
+            print(
+                f"  WARNING: {track.get('note', 'no usable OpenCV')} The reframe is a fixed center crop, so wide or "
+                "two-person shots will cut people off: install \"opencv-python-headless<5\" for this Python, then "
+                "`run <slug> --from source`."
+            )
+        else:
+            cfg.pop("cropWarning", None)
     print(f"  working video: public/{cfg['workingVideo']} ({src_w}x{src_h} -> {target_w}x{target_h})")
     return fp
 
@@ -981,7 +992,18 @@ def extract_cover_frame(p: Project, timeline: dict) -> str | None:
     if proc.returncode != 0 or not target.is_file():
         print(f"  cover frame not extracted ({proc.stderr.strip()[-200:]}); the cover will be type-only")
         return None
+    p.state["coverFrameSource"] = media(p.public / "raw-clean.mp4")
     return target.name
+
+
+def refresh_cover_frame(p: Project, timeline: dict) -> None:
+    """The auto-picked cover frame follows the video: re-extract it after a re-cut or re-crop (authored covers stay)."""
+    cover = read_json(p.cover_file) if p.cover_file.is_file() else {}
+    if cover.get("frameFile") != "cover-frame.jpg":
+        return
+    if p.state.get("coverFrameSource") != media(p.public / "raw-clean.mp4") or not (p.public / "cover-frame.jpg").is_file():
+        print("  video changed since the cover frame was picked: re-extracting public/cover-frame.jpg")
+        extract_cover_frame(p, timeline)
 
 
 def draft_clip_plan(p: Project, timeline: dict) -> tuple[dict, dict]:
@@ -1072,7 +1094,8 @@ def stage_clip_plan(p: Project, args) -> str:
         )
     if not p.cover_file.exists():
         raise StageError(f"missing {p.cover_file}: write the cover props JSON")
-    return fingerprint(p.plan_file, p.cover_file)
+    refresh_cover_frame(p, timeline)
+    return fingerprint(p.plan_file, p.cover_file, media(p.public / "cover-frame.jpg"))
 
 
 STAGE_FUNCS = {
@@ -1428,7 +1451,7 @@ def cmd_batch(args) -> int:
         cp.load()
         stage = next((s for s in cp.stages if cp.state.get("stages", {}).get(s, {}).get("status") in ("needs-input", "failed")), None)
         label = {EXIT_OK: "done", EXIT_NEEDS_INPUT: "input needed", EXIT_FAIL: "failed"}.get(rc, f"exit {rc}")
-        results.append((child, section, label, stage or ""))
+        results.append((child, section, label, stage or cp.state.get("cropWarning", "")))
 
     print(f"\nBATCH {state['slug']}:")
     for child, section, label, where in results:

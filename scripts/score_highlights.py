@@ -100,8 +100,15 @@ def clean(text: str) -> str:
 
 def build_words(cues: list[tuple[int, int, str]]) -> list[dict]:
     """Merge cues into one word stream; rolling auto-sub duplicates are removed via suffix/prefix overlap."""
+    # Rolling auto-subs keep a line on screen until it scrolls away: a cue's words are spoken between its own
+    # start and the next cue's start, not until its (much later) end.
+    cues = sorted(cues, key=lambda c: c[0])
+    spoken = [
+        (start, min(end, nxt[0]) if nxt and nxt[0] > start else end, text)
+        for (start, end, text), nxt in zip(cues, [*cues[1:], None])
+    ]
     words: list[dict] = []
-    for start, end, text in cues:
+    for start, end, text in spoken:
         tokens = clean(text).split()
         if not tokens:
             continue
@@ -115,10 +122,11 @@ def build_words(cues: list[tuple[int, int, str]]) -> list[dict]:
         new = tokens[overlap:]
         if not new:
             continue
-        span = max(1, end - start)
-        seg_start = start if not words else max(start, words[-1]["end"])
-        seg = max(1, end - seg_start) if end > seg_start else span
-        step = seg / len(new)
+        # Rolling cues overlap the previous ones: start after the stream so far, but never past the cue's own
+        # end, or every overlapping cue pushes the stream later and timestamps drift by minutes.
+        room = min(end - start, 80 * len(new))
+        seg_start = start if not words else max(start, min(words[-1]["end"], end - room))
+        step = max(1, end - seg_start) / len(new)
         for i, tok in enumerate(new):
             words.append({
                 "text": tok,
