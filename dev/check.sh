@@ -31,6 +31,28 @@ for script in "$ROOT"/scripts/*.py; do
   "$PY" -I "$script" --help >/dev/null 2>&1 || fail "$(basename "$script") --help exited non-zero"
 done
 echo "OK: $(ls "$ROOT"/scripts/*.py | wc -l | tr -d ' ') scripts"
+"$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "score_highlights.py: rolling auto-subs drift past their cues"
+import sys
+sys.path.insert(0, sys.argv[1])
+import score_highlights as sh
+# YouTube auto-subs: 2-line cues that overlap the next one, and short closers that end with the previous cue.
+cues = []
+for i in range(900):
+    start = i * 2000
+    cues.append((start, start + 4000, f"kata{i}a kata{i}b kata{i}c kata{i}d"))
+    cues.append((start + 1500, start + 4000, f"tutup{i}"))
+words = sh.build_words(cues)
+last_end = max(c[1] for c in cues)
+drift = words[-1]["end"] - last_end
+if drift > 0 or any(w["end"] > last_end for w in words):
+    print(f"words end {drift / 1000:.0f}s after the last cue", file=sys.stderr)
+    sys.exit(1)
+late = max(w["start"] - int(w["text"][4:-1]) * 2000 for w in words if w["text"].startswith("kata") and w["text"].endswith("a"))
+if late > 1:
+    print(f"a cue's first word lands {late:.0f} ms after the cue starts (rolling cues end when they scroll away)", file=sys.stderr)
+    sys.exit(1)
+print(f"OK: score_highlights.py keeps rolling auto-sub timing ({len(cues)} cues, no drift)")
+PYCHECK
 
 step "2/7 Fixtures: 9s silent narration, hero photo, 12s talking-head clip + cover frame"
 mkdir -p "$DEV_DIR/public/audio"
