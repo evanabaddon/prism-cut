@@ -1,0 +1,23 @@
+{
+  "videoFile": "clip/talk.mp4",
+  "themePreset": "violet-neon",
+  "layoutTemplate": "split-broll",
+  "hookTitle": "3 langkah biar videomu rapi",
+  "callouts": [
+    {
+      "cueId": "missing",
+      "headline": "Langkah empat"
+    },
+    {
+      "startFrame": 400,
+      "durationInFrames": 60,
+      "headline": "Lewat batas"
+    }
+  ],
+  "channelHandle": "@contohkanal",
+  "sourceCreditText": "Source: Podcast Contoh",
+  "ctaText": "Simpan buat nanti",
+  "bgmFile": null,
+  "enableSfx": true,
+  "wordsPerPage": 9
+}

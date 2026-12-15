@@ -32,7 +32,7 @@ for script in "$ROOT"/scripts/*.py; do
 done
 echo "OK: $(ls "$ROOT"/scripts/*.py | wc -l | tr -d ' ') scripts"
 
-step "2/7 Fixtures: 9s silent narration + hero photo"
+step "2/7 Fixtures: 9s silent narration, hero photo, 12s talking-head clip + cover frame"
 mkdir -p "$DEV_DIR/public/audio"
 "$PY" -I - "$DEV_DIR/public/audio/narration.wav" <<'PYEOF'
 import sys, wave
@@ -54,13 +54,27 @@ png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 
 open(sys.argv[1], "wb").write(png)
 PYEOF
 echo "OK: dev/public/evidence/hero.png"
+mkdir -p "$DEV_DIR/public/clip"
+if [[ ! -s "$DEV_DIR/public/clip/talk.mp4" ]]; then
+  ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1080x1920:rate=30" -f lavfi -i "sine=frequency=220:sample_rate=48000" \
+    -t 12 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$DEV_DIR/public/clip/talk.mp4" \
+    || fail "ffmpeg could not synthesize the clip fixture"
+fi
+ffmpeg -loglevel error -y -ss 2 -i "$DEV_DIR/public/clip/talk.mp4" -frames:v 1 "$DEV_DIR/public/clip/cover-frame.jpg" \
+  || fail "ffmpeg could not extract the clip cover frame"
+echo "OK: dev/public/clip/talk.mp4 + cover-frame.jpg"
+"$PY" -I "$ROOT/scripts/generate_sfx.py" --out-dir "$DEV_DIR/public/sfx" >/dev/null || fail "generate_sfx.py failed"
+echo "OK: dev/public/sfx/"
 
 step "3/7 Plan validator"
+TIMELINE=(--timeline "$DEV_DIR/fixtures/clip.timeline.json")
 for plan in "$DEV_DIR"/fixtures/*.plan.json; do
-  "$PY" -I "$ROOT/scripts/validate_plan.py" "$plan" --public-dir "$DEV_DIR/public" --strict
+  "$PY" -I "$ROOT/scripts/validate_plan.py" "$plan" --public-dir "$DEV_DIR/public" --strict \
+    $([[ "$(basename "$plan")" == clip* ]] && printf '%s ' "${TIMELINE[@]}")
 done
 for plan in "$DEV_DIR"/fixtures/invalid/*.plan.json; do
-  if "$PY" -I "$ROOT/scripts/validate_plan.py" "$plan" --public-dir "$DEV_DIR/public" >/dev/null 2>&1; then
+  if "$PY" -I "$ROOT/scripts/validate_plan.py" "$plan" --public-dir "$DEV_DIR/public" \
+    $([[ "$(basename "$plan")" == clip* ]] && printf '%s ' "${TIMELINE[@]}") >/dev/null 2>&1; then
     fail "validator accepted broken fixture $(basename "$plan")"
   fi
   echo "OK: rejected $(basename "$plan")"
@@ -70,6 +84,7 @@ step "4/7 Scaffold engines into dev/src (same path users get)"
 "$PY" -I "$ROOT/scripts/scaffold_casefile.py" "$DEV_DIR/src" --force
 "$PY" -I "$ROOT/scripts/scaffold_diorama.py" "$DEV_DIR/src" --force
 "$PY" -I "$ROOT/scripts/scaffold_3d_pack.py" "$DEV_DIR/src" --force
+"$PY" -I "$ROOT/scripts/scaffold_clip.py" "$DEV_DIR/src" --force
 
 step "5/7 Link shared runtime + strict tsc"
 "$PY" -I "$ROOT/scripts/setup_runtime.py" --link "$DEV_DIR"
@@ -84,18 +99,20 @@ if [[ "$RENDER" -eq 0 ]]; then
 else
   mkdir -p "$DEV_DIR/out"
   cd "$DEV_DIR"
-  for comp in CasefileVertical:150 CasefileWide:150 CasefileCover:0 CasefileFrontpageVertical:0 CasefileFrontpageThumb:0 CasefilePosterVertical:0 CasefilePosterThumb:0 CasefileBoardNoCards:0 DioramaVertical:60 DioramaCover:0 Visual3D:60; do
+  for comp in CasefileVertical:150 CasefileWide:150 CasefileCover:0 CasefileFrontpageVertical:0 CasefileFrontpageThumb:0 CasefilePosterVertical:0 CasefilePosterThumb:0 CasefileBoardNoCards:0 DioramaVertical:60 DioramaCover:0 Visual3D:60 ClipVertical:20 ClipVertical:160 ClipWide:200 ClipSquare:100 ClipCover:0 ClipCoverType:0 ClipThumb:0; do
     id="${comp%%:*}"
     frame="${comp##*:}"
-    rm -f "out/$id.png"
-    if ! npx remotion still src/index.ts "$id" "out/$id.png" --frame="$frame" --log=error \
-      ${REMOTION_GL:+--gl="$REMOTION_GL"} >"out/$id.log" 2>&1 \
-      || [[ ! -s "out/$id.png" ]]; then
-      cat "out/$id.log" >&2
-      fail "render $id"
+    name="$id"
+    [[ "$id" == ClipVertical ]] && name="$id-$frame"
+    rm -f "out/$name.png"
+    if ! npx remotion still src/index.ts "$id" "out/$name.png" --frame="$frame" --log=error \
+      ${REMOTION_GL:+--gl="$REMOTION_GL"} >"out/$name.log" 2>&1 \
+      || [[ ! -s "out/$name.png" ]]; then
+      cat "out/$name.log" >&2
+      fail "render $name"
     fi
-    rm -f "out/$id.log"
-    echo "OK: dev/out/$id.png"
+    rm -f "out/$name.log"
+    echo "OK: dev/out/$name.png"
   done
 fi
 
@@ -178,26 +195,30 @@ PYCHECK
     dur="$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$CLIP_DIR/speech.wav")"
     ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=30" -i "$CLIP_DIR/speech.wav" -t "$dur" \
       -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$CLIP_DIR/talk.mp4"
-    "${PRISM[@]}" new e2e-clip --engine clip --source "$CLIP_DIR/talk.mp4" --title "Tiga Langkah" \
-      --whisper-model tiny --bgm-mood documentary-minimal >/dev/null
+    "$PY" -I "$ROOT/scripts/init_brand.py" --brands-dir "$E2E_DIR/prism-clips/_brands" --slug e2e-brand \
+      --channel-name "Kanal Contoh" --handle "@kanalcontoh" --archetype podcast-hype --theme emerald-bounce \
+      --cta-text "Simpan buat nanti" >/dev/null || fail "init_brand.py failed"
+    "${PRISM[@]}" new e2e-clip --engine clip --source "$CLIP_DIR/talk.mp4" --title "Tiga Langkah Biar Rapi" \
+      --whisper-model tiny --bgm-mood documentary-minimal --brand e2e-brand >/dev/null
     set +e
     "${PRISM[@]}" run e2e-clip >"$E2E_DIR/clip-1.log" 2>&1
     rc=$?
     set -e
-    if [[ "$rc" -ne 3 ]] || ! grep -q "INPUT NEEDED \[compose\]" "$E2E_DIR/clip-1.log"; then
+    if [[ "$rc" -ne 3 ]] || ! grep -q "INPUT NEEDED \[plan\]" "$E2E_DIR/clip-1.log"; then
       cat "$E2E_DIR/clip-1.log" >&2
-      fail "clip: expected exit 3 at compose, got $rc"
+      fail "clip: expected exit 3 at plan, got $rc"
     fi
-    clip_rp="$E2E_DIR/prism-clips/e2e-clip/remotion-project"
-    cp "$DEV_DIR/fixtures/clip/Root.tsx" "$clip_rp/src/Root.tsx"
-    if ! "${PRISM[@]}" run e2e-clip >"$E2E_DIR/clip-2.log" 2>&1; then
+    clip_data="$E2E_DIR/prism-clips/e2e-clip/remotion-project/src/data"
+    grep -q '"channelHandle": "@kanalcontoh"' "$clip_data/plan.json" || fail "clip: draft ignored the brand handle"
+    grep -q '"themePreset": "emerald-bounce"' "$clip_data/plan.json" || fail "clip: draft ignored the brand theme"
+    if ! "${PRISM[@]}" run e2e-clip --accept-draft >"$E2E_DIR/clip-2.log" 2>&1; then
       cat "$E2E_DIR/clip-2.log" >&2
       fail "clip: pipeline failed"
     fi
     for f in e2e-clip.mp4 cover.png subtitles.srt publish-kit.md; do
       [[ -s "$E2E_DIR/prism-clips/e2e-clip/ready-to-upload/$f" ]] || fail "clip: missing deliverable $f"
     done
-    echo "OK: prism.py clip -> reframed, cleaned, cut, transcribed, rendered"
+    echo "OK: prism.py clip -> reframed, cleaned, cut, transcribed, drafted, rendered with the clip engine"
   else
     echo "SKIP: clip e2e needs macOS 'say' and the 'whisper' CLI (pipx install openai-whisper)"
   fi

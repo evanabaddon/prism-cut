@@ -247,12 +247,14 @@ prism-cut/
 ├── dev/                                      # Harness self-check: bash dev/check.sh [--render] [--e2e] (smoke CLI, fixture validator, tsc strict, still, prism.py end-to-end)
 ├── templates/
 │   ├── prism-3d-pack/                        # 10 varian visual 3D Three.js reusable untuk podcast/explainer (scaffold_3d_pack.py)
+│   ├── prism-clip/                           # Engine klip talking-head/podcast: segmen potong, caption per kata (3 layout x 7 tema), hook, callout, brand, CTA, cover (scaffold_clip.py)
 │   ├── prism-casefile/                       # Engine dokumenter 2.5D investigasi & misteri reusable (scaffold_casefile.py)
 │   └── prism-diorama/                        # Engine diorama 3D Three.js reusable (dipasang lewat scaffold_diorama.py)
 └── scripts/
     ├── init_brand.py                         # Manajer Brand Kit white-label multi-channel / klien
     ├── setup_runtime.py                      # Shared runtime linker sekali install (tanpa npm install ulang tiap project!)
     ├── scaffold_3d_pack.py                   # Installer 1 perintah untuk 10 varian visual 3D Three.js
+    ├── scaffold_clip.py                      # Memasang engine Prism Clip ke src/clip/ (otomatis lewat prism.py --engine clip)
     ├── scaffold_casefile.py                  # Installer 1 perintah untuk template 2.5D investigasi & misteri
     ├── scaffold_diorama.py                   # Installer 1 perintah untuk engine 3D reusable Prism Diorama
     ├── fetch_media.py                        # Downloader yt-dlp hemat kuota (subtitle & per segmen)
