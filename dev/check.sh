@@ -184,13 +184,23 @@ print(f"OK: ledger rotation {first} -> {second}")
 sys.exit(0 if first[0] != second[0] and first[1] != second[1] else 1)
 PYCHECK
 
-  # Clip engine (Workflow A) needs real speech + local Whisper: macOS `say` and the openai-whisper CLI.
-  if command -v say >/dev/null 2>&1 && command -v whisper >/dev/null 2>&1; then
+  # Clip engine (Workflow A/B) needs real speech + local Whisper: macOS `say` or espeak-ng, and the openai-whisper CLI.
+  tts() {
+    local out="$1" text="$2"
+    if command -v say >/dev/null 2>&1; then
+      say -v Damayanti -o "$out.aiff" "$text" 2>/dev/null || say -o "$out.aiff" "$text"
+      ffmpeg -loglevel error -y -i "$out.aiff" -ar 22050 -ac 1 "$out" && rm -f "$out.aiff"
+    else
+      espeak-ng -v id -s 150 -w "$out.raw.wav" "$text"
+      ffmpeg -loglevel error -y -i "$out.raw.wav" -ar 22050 -ac 1 "$out" && rm -f "$out.raw.wav"
+    fi
+  }
+  if { command -v say >/dev/null 2>&1 || command -v espeak-ng >/dev/null 2>&1; } && command -v whisper >/dev/null 2>&1; then
     CLIP_DIR="$E2E_DIR/clip-src"
     mkdir -p "$CLIP_DIR"
-    say -o "$CLIP_DIR/a.aiff" "Ada tiga langkah sederhana supaya video kamu lebih rapi."
-    say -o "$CLIP_DIR/b.aiff" "Pertama, potong jeda yang terlalu panjang."
-    ffmpeg -loglevel error -y -i "$CLIP_DIR/a.aiff" -f lavfi -t 1.6 -i anullsrc=r=22050:cl=mono -i "$CLIP_DIR/b.aiff" \
+    tts "$CLIP_DIR/a.wav" "Ada tiga langkah sederhana supaya video kamu lebih rapi."
+    tts "$CLIP_DIR/b.wav" "Pertama, potong jeda yang terlalu panjang."
+    ffmpeg -loglevel error -y -i "$CLIP_DIR/a.wav" -f lavfi -t 1.6 -i anullsrc=r=22050:cl=mono -i "$CLIP_DIR/b.wav" \
       -filter_complex "[0][1][2]concat=n=3:v=0:a=1[a]" -map "[a]" "$CLIP_DIR/speech.wav"
     dur="$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$CLIP_DIR/speech.wav")"
     ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=30" -i "$CLIP_DIR/speech.wav" -t "$dur" \
@@ -220,12 +230,10 @@ PYCHECK
     done
     echo "OK: prism.py clip -> reframed, cleaned, cut, transcribed, drafted, rendered with the clip engine"
 
-    say -v Damayanti -o "$CLIP_DIR/c.aiff" "Rahasianya sederhana. Cukup dua puluh menit saja, dan kamu bangun lebih segar." 2>/dev/null \
-      || say -o "$CLIP_DIR/c.aiff" "Rahasianya sederhana. Cukup dua puluh menit saja, dan kamu bangun lebih segar."
-    say -v Damayanti -o "$CLIP_DIR/d.aiff" "Jadi mulai besok, pasang alarm dua puluh menit dan rasakan bedanya." 2>/dev/null \
-      || say -o "$CLIP_DIR/d.aiff" "Jadi mulai besok, pasang alarm dua puluh menit dan rasakan bedanya."
-    ffmpeg -loglevel error -y -i "$CLIP_DIR/talk.mp4" -f lavfi -i "testsrc2=size=1280x720:rate=30" -i "$CLIP_DIR/c.aiff" \
-      -i "$CLIP_DIR/d.aiff" -filter_complex \
+    tts "$CLIP_DIR/c.wav" "Rahasianya sederhana. Cukup dua puluh menit saja, dan kamu bangun lebih segar."
+    tts "$CLIP_DIR/d.wav" "Jadi mulai besok, pasang alarm dua puluh menit dan rasakan bedanya."
+    ffmpeg -loglevel error -y -i "$CLIP_DIR/talk.mp4" -f lavfi -i "testsrc2=size=1280x720:rate=30" -i "$CLIP_DIR/c.wav" \
+      -i "$CLIP_DIR/d.wav" -filter_complex \
       "[0:a]aresample=48000[a0];[2:a]aresample=48000,apad=pad_dur=1.2[a1];[3:a]aresample=48000,apad=pad_dur=0.8[a2];[a0][a1][a2]concat=n=3:v=0:a=1[a]" \
       -map 1:v -map "[a]" -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac "$CLIP_DIR/long.mp4"
     set +e
@@ -258,7 +266,7 @@ PYCHECK
       || { cat "$E2E_DIR/batch-3.log" >&2; fail "batch: a second batch did not exclude the clipped sections"; }
     echo "OK: prism.py batch -> 2 clips delivered, re-batch skips their sections"
   else
-    echo "SKIP: clip e2e needs macOS 'say' and the 'whisper' CLI (pipx install openai-whisper)"
+    echo "SKIP: clip e2e needs macOS 'say' or espeak-ng, and the 'whisper' CLI (pipx install openai-whisper)"
   fi
 fi
 
