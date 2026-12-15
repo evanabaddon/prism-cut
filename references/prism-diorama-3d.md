@@ -52,6 +52,7 @@
    python scripts/scaffold_diorama.py remotion-project/src
    ```
 3. **Write ONLY a compact ~45-line `dioramaPlan.ts`** mapping each beat from `storyboard.json` to `{ stage, lighting, camera, weather, characters }` (optionally setting `cinematicDof: true` for shallow optical bokeh) and pass it to `<PrismDioramaStory {...plan} />` and `<PrismDioramaCover ... />`.
+   Then validate it: `python "<SKILL_DIR>/scripts/validate_plan.py" "src/data/plan.json" --public-dir "public"` (exit 1 = fix the reported JSON paths first).
 4. **Render with ANGLE WebGL & Verify in 1 Pass (0-Token QA + 3×2 Contact Sheet)**:
    ```bash
    npx remotion render src/index.ts MyDioramaShort out/video.mp4 --public-dir public --gl=angle --concurrency=4

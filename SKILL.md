@@ -1,18 +1,19 @@
 ---
 name: prism-cut
 description: >-
-  Hybrid video editing workflow, long-form viral podcast clipper, faceless
-  script-to-video studio, and multi-theme white-label 2D/3D motion design pack
-  built on Remotion 4, Three.js, Edge Neural TTS, and FFmpeg. Use when the
-  user asks to turn a text/tagged script into a faceless motivational or
-  storytelling Short/Reel (neural TTS voiceover, word-synced captions, AI
-  cinematic stills with Ken Burns motion, ambient pad BGM), turn a YouTube
-  URL/podcast into viral 9:16 clips (highlight scoring, yt-dlp section fetch,
-  smart face-track crop or 2-speaker podcast split, cover thumbnail & publish
-  kit), configure reusable Brand Kits, add 3D Three.js/Hybrid3DStage inserts,
-  OR edit talking-head videos (9:16, 4:5, 1:1, 16:9) with -14 LUFS voice
-  cleanup, silence & filler-word auto-cut, dynamic/bilingual captions, Text
-  Behind Subject, offline SFX, and custom color themes/templates.
+  Local-first agentic video production on Remotion 4, Three.js, Edge Neural
+  TTS and FFmpeg, in three workflows. Workflow A: polish talking-head clips
+  (9:16, 4:5, 1:1, 16:9) with -14 LUFS voice cleanup, silence/filler auto-cut,
+  dynamic or bilingual captions, Text Behind Subject and offline SFX. Workflow
+  B: turn a YouTube URL or podcast into viral 9:16 clips (highlight scoring,
+  section-only download, face-track or 2-speaker crop, cover and publish kit).
+  Workflow C: turn a plain or tagged script, or your own VO, into a faceless
+  motivational/storytelling Short with the Prism Diorama 3D engine, or into a
+  mystery, true-crime, history or documentary video with the Prism Casefile
+  engine (evidence boards, redacted documents, timelines, archival photos,
+  muted YouTube B-roll) as 9:16 Shorts or 16:9 YouTube Long with chapters and
+  1280x720 thumbnails. Also brand kits, 3D inserts, plan validation and render
+  QA.
 ---
 
 # Prism Cut — Multi-Theme Video Editor, Viral Clipper & Faceless Studio Skill
@@ -31,6 +32,18 @@ End-to-end agentic video production skill supporting **three seamless workflows*
 
 ## Workflow C: Faceless Script-to-Video *(Run if input is a text/tagged script with no raw footage)*
 
+**Fast path: `scripts/prism.py` orchestrator (preferred for Diorama & Casefile)**: one resumable command chain replaces steps 1–4 below and keeps every output in the `prism-clips/<slug>/` convention.
+```bash
+python "<SKILL_DIR>/scripts/prism.py" new <slug> --engine casefile|diorama --script script.txt [--vo my-vo.wav] --title "<story title>" [--aspect 16:9] [--bgm-mood tense-pulse]
+python "<SKILL_DIR>/scripts/prism.py" run <slug>    # setup -> audio -> plan: writes a TIMED DRAFT src/data/plan.json + cover.json, prints 1 line per scene, exits 3
+#   Author ONLY the scene visuals in src/data/plan.json (keep startFrame/durationInFrames) and src/data/cover.json. Captions stay in src/data/captions.json: never read or paste them.
+python "<SKILL_DIR>/scripts/prism.py" run <slug>    # validate (validate_plan.py + strict tsc) -> render -> qa (verify_render.py) -> deliver (ready-to-upload/)
+python "<SKILL_DIR>/scripts/prism.py" status <slug> # stage table; `run <slug> --from render` forces a rerun from a stage
+```
+- Stages rerun only when their inputs change (edit the cover -> only render + deliver rerun). An untouched draft is refused unless `--accept-draft`. The draft rotates `visualStyle` / `coverStyle` / first diorama stage away from the previous episode of the same engine, but you still author story-specific scenes.
+- Exit codes: `0` done, `3` plan needed, `1` failed (the failing stage and command are printed; `prism.json` records them).
+- `deliver` writes `<slug>.mp4`, `cover.png` (+ `thumbnail.png` for 16:9), `subtitles.srt`, `chapters.txt` (only scenes with `chapterTitle` or a `chapter-title` scene) and a factual `publish-kit.md` whose Titles / Description / Pinned comment / Hashtags sections you fill in.
+
 Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md) in full:
 
 1. **Generate Neural Voiceover (or Bring Your Own VO), Storyboard & Auto-Ducked Multi-Mood BGM** *(free `edge-tts`, zero API keys)*:
@@ -47,6 +60,8 @@ Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md
      - **`prism-casefile` *(2.5D & Cinematic Documentary Engine — v2.5 Native `9:16` Shorts & `16:9` YouTube Long!)***: Run `python "<SKILL_DIR>/scripts/scaffold_casefile.py" "remotion-project/src"` (see [Prism Casefile 2.5 Guide](./references/casefile-mystery.md)) — **auto-responsive `9:16` & `16:9`**, **4 era/mood visual styles** (`noir-crime`, `keraton-manuscript`, `cold-archive`, `sepia-folklore` with adaptive dynamic captions), **11 reusable documentary scenes** (`chapter-title`, `video-broll` for weaving muted YouTube B-roll links via `scripts/fetch_broll.py`, `fullbleed-cinema`, `photo-collage`, `split-compare`, `quote-manuscript`, `photo-dossier`, `evidence-board`, `redacted-doc`, `radar-map`, `timeline-log`), **3 distinct Cover & `1280×720` YouTube Thumbnail layouts** (`evidence-board`, `fullbleed-poster`, `archive-frontpage`), flat local-image ingest, auto YouTube `00:00` chapters & lossless chunked concat (`scripts/export_chapters.py`), `--bgm-mood tense-pulse --duck-bgm`, and offline investigation SFX. **Always rotate `visualStyle`, `coverStyle`, and scene rhythm across consecutive episodes!**
      - **Token Discipline**: NEVER rewrite the diorama or casefile engine per video! Only write a compact declarative scene plan (`dioramaPlan.ts` or `casefilePlan.ts`, ~45 lines).
      - **Anti-Clone Episode Visual Diversity Rule (CRITICAL!)**: NEVER copy-paste the previous episode's stage sequence, cover stage, or character outfit! Before authoring a new plan, check the latest episode in `prism-clips/*/` and intentionally pick **story-specific stages/scenes, a different cover composition + lighting preset, and fresh character styling** so every Short feels visually distinct.
+     - **Validate the Plan Before Rendering (0 tokens)**: Author the plan as JSON (`src/data/plan.json`, imported and typed with `as CasefileVideoPlan` / `as DioramaVideoPlan`) and run `python "<SKILL_DIR>/scripts/validate_plan.py" "src/data/plan.json" --public-dir "public"` (add `--captions src/data/vo-captions.json` when captions live in a separate file). It reports exact JSON paths for typos, invalid `kind`/`stage`/`camera` enums, broken evidence links, scene gaps/overlaps, uncovered narration tail, out-of-order captions and missing `public/` assets, and exits 1 on failure. Fix every error before `npx remotion render`.
+     - **Composition Wrapper**: Register engines through a tiny wrapper (`const Story: React.FC = () => <PrismCasefileStory {...plan} />;` then `<Composition component={Story} ... />`); passing the engine directly as `component` fails Remotion 4 typing (`Record<string, unknown>` props).
      - Alternative modes when explicitly requested: `threejs-atmospheric` (abstract geometric 3D), `cinematic-stills` (Ken Burns photos), or `kinetic-editorial`.
 3. **Compose in Remotion 4**: Pass your declarative plan to `<PrismDioramaStory />` and `<PrismDioramaCover />` — includes multi-shot damped camera rigs, cross-fades, clean editorial captions synced to `storyboard.json`, soft ambient BGM (`volume={0.14}`–`0.18`), and minimal tasteful SFX only on key turns (`[twist]`/`[punchline]`).
 4. **Export & Organize**: Render MP4 + clean `PrismCover` thumbnail + `.srt` + `publish-kit.md` into `prism-clips/<content-slug>/ready-to-upload/` following the Human-Craft Editorial Guardrails below.
@@ -55,15 +70,29 @@ Follow [Faceless Script-to-Video Guide](./references/faceless-script-to-video.md
 
 ## Workflow B: Long-Form / Podcast Viral Clipper *(Run first if input is a URL or long 16:9 video)*
 
-Follow [Long-Form Clipper Guide](./references/longform-clipper.md) in full:
+**Fast path: `scripts/prism.py --engine clip` (preferred)**: runs every deterministic step of Workflows B and A and stops only where judgment is needed.
+```bash
+python "<SKILL_DIR>/scripts/prism.py" new <slug> --engine clip --url "<URL>" --language id [--section 00:14:22-00:15:14] [--keywords "AI,gratis"] [--aspect 9:16]
+python "<SKILL_DIR>/scripts/prism.py" new <slug> --engine clip --source raw-talk.mp4 --language id      # Workflow A: your own footage
+python "<SKILL_DIR>/scripts/prism.py" run <slug>
+```
+- `source` (URL only): subtitles, or audio + `transcribe.py` when none exist, then `score_highlights.py` prints the shortlist and exits 3. Write `src/data/highlights.json` (rank 1 = the clip) and run again; it downloads only that section. Any source whose aspect differs from `--aspect` goes through `smart_crop.py` (`--crop-mode`).
+- `clean` (`enhance_audio.py` -14 LUFS + `detect_cuts.py`) and `captions` (`transcribe.py` on `raw-clean.mp4` -> `process_captions.py` -> `sync_timeline.py`, honoring `--keywords` / `--anchor`) need no tokens.
+- `compose` exits 3 until `src/Root.tsx` registers `Story` and `Cover` (optional `Thumbnail`), built per Step 6 below from `src/data/timeline-synced.json`. Then strict `tsc`, render, `verify_render.py` QA and `ready-to-upload/` (mp4, cover, edited SRT, publish kit with the source credit) follow automatically.
+
+Manual steps (what the clip engine runs), per the [Long-Form Clipper Guide](./references/longform-clipper.md):
 
 1. **Stage 1 — Fast Metadata & Subtitles Fetch** *(saves bandwidth — skips downloading full 4K video)*:
    ```bash
    python "<SKILL_DIR>/scripts/fetch_media.py" "<URL>" --subs-only --sub-langs "id,en" --out-dir "public/source" --filename "episode"
    ```
-   *(If no subtitles exist, use `--audio-only` and transcribe with `remotion-captions`.)*
+   *(If no subtitles exist, use `--audio-only` and transcribe locally: `python "<SKILL_DIR>/scripts/transcribe.py" "public/source/episode.m4a" --language id --out "public/source/episode.captions.json"`.)*
 2. **Stage 2 — AI Viral Highlight Scoring (`0–100`)**:
-   Score the transcript using the 4-factor rubric (Hook Strength, Retention, Standalone Value, Shareability) and write top 3–5 ranked clips to `src/data/highlights.json`. Present candidates to the user (or auto-select Rank #1 if asked for full autopilot).
+   First shortlist with the zero-token pre-filter (never read a full long transcript into context):
+   ```bash
+   python "<SKILL_DIR>/scripts/score_highlights.py" "public/source/episode.id.srt" --top 8 --out "src/data/highlight-candidates.json"
+   ```
+   It merges rolling YouTube auto-sub lines, cuts sentence-aligned 30–65s windows and prints a ranked table plus each window's text (typically under 10% of the transcript). Then score ONLY those candidates with the 4-factor rubric (Hook Strength, Retention, Standalone Value, Shareability) and write top 3–5 ranked clips to `src/data/highlights.json`. Present candidates to the user (or auto-select Rank #1 if asked for full autopilot).
 3. **Stage 3 — Section-Only HD Download**:
    ```bash
    python "<SKILL_DIR>/scripts/fetch_media.py" "<URL>" --section "00:14:22-00:15:14" --out-dir "public" --filename "raw"
@@ -78,6 +107,8 @@ Follow [Long-Form Clipper Guide](./references/longform-clipper.md) in full:
 ---
 
 ## Workflow A: Direct Short-Form Hybrid Editing
+
+*Fast path: `prism.py new <slug> --engine clip --source <video>` automates Steps 2–5 and the render/QA/deliver half of Step 7 (see Workflow B); you author the Step 6 composition.*
 
 ### Step 1: Intake, Brand Kit, Format, Theme & Template Selection
 
@@ -122,7 +153,7 @@ composition's **Zod schema (`defaultProps`)** for live editing in Remotion Studi
 
 ### Step 4: Transcribe Final Clip, Sync Cuts & Word-Anchor 3D/Visual Cues *(Zero-Drift Sync Law!)*
 
-1. **NEVER reuse Stage-1 YouTube `.srt` timings for final captions or 3D cues** (yt-dlp `--download-sections` can shift start keyframes by 0.5–2.5s!). Always transcribe the **final normalized 30fps CFR `public/raw-clean.mp4`** via `remotion-captions` (`transcribe-captions.md`) with word-level timestamps.
+1. **NEVER reuse Stage-1 YouTube `.srt` timings for final captions or 3D cues** (yt-dlp `--download-sections` can shift start keyframes by 0.5–2.5s!). Always transcribe the **final normalized 30fps CFR `public/raw-clean.mp4`** with word-level timestamps: `python "<SKILL_DIR>/scripts/transcribe.py" "public/raw-clean.mp4" --language id --out "src/data/captions.json"` (local whisper.cpp via `WHISPER_CPP_MODEL`, else the openai-whisper CLI; `--prompt` spells names and jargon correctly).
 2. Clean ID/EN filler words and auto-highlight numbers/currencies/keywords:
    ```bash
    python "<SKILL_DIR>/scripts/process_captions.py" "src/data/captions.json" --lang both --keywords "AI,gratis" --out "src/data/captions-enriched.json"
@@ -169,7 +200,7 @@ Load `remotion-markup` and `remotion-interactivity`:
 
 ### Step 7: Preview, Validate, Organize & Export
 
-1. Run `npx tsc --noEmit`.
+1. Run `npx tsc --noEmit` and, for Diorama/Casefile plans, `python "<SKILL_DIR>/scripts/validate_plan.py" src/data/plan.json --public-dir public`.
 2. Open `npx remotion studio` (`remotion-studio`) so the user can live-switch themes, templates, custom hex colors, and preview cuts.
 3. Only run `npx remotion render` (`remotion-render`) or `npx remotion still PrismCover out/cover.png` when the user explicitly requests export.
 4. **Zero-Token Post-Render QA & 3×2 Contact Sheet (`scripts/verify_render.py`)**:
@@ -191,3 +222,4 @@ Load `remotion-markup` and `remotion-interactivity`:
        ├── raw-archive/            # Raw downloaded clips & full episode transcripts
        └── remotion-project/       # Lightweight source (~50 KB, node_modules linked to ../_runtime)
    ```
+6. **Maintaining this skill**: after editing anything in `templates/` or `scripts/`, run `bash "<SKILL_DIR>/dev/check.sh"` (CLI smoke, validator fixtures, scaffold, strict `tsc` over every template) and `bash "<SKILL_DIR>/dev/check.sh" --render` to render one still per engine, aspect ratio and cover style into `dev/out/`. `--e2e` additionally drives `prism.py` end-to-end for both engines. CI (`.github/workflows/check.yml`) runs `--render --e2e` on every push to `main` and every PR (`REMOTION_GL=swangle` for GPU-less runners). `setup_runtime.py --init`/`--link` also pins `zod` to the exact version the installed Remotion requires.

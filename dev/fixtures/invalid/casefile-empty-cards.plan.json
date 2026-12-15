@@ -1,0 +1,13 @@
+{
+  "openingTitle": "Empty evidence: validate_plan.py must reject an evidence board without cards",
+  "narrationFile": "audio/narration.wav",
+  "scenes": [
+    {
+      "beatTag": "hook",
+      "startFrame": 0,
+      "durationInFrames": 270,
+      "data": { "kind": "evidence-board", "cards": [], "links": [] }
+    }
+  ],
+  "captions": [{ "text": "Kosong", "startMs": 0, "endMs": 600 }]
+}

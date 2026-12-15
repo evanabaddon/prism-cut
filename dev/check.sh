@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# Prism Cut self-check: CLI smoke, plan validator, scaffold, strict TypeScript over every
+# template, and optionally stills per engine/aspect and a prism.py end-to-end run.
+#
+# Usage:
+#   bash dev/check.sh                  # fast: CLI + validator + scaffold + tsc
+#   bash dev/check.sh --render         # also render stills to dev/out/
+#   bash dev/check.sh --e2e            # also run prism.py end-to-end (synthetic VO -> mp4) for both engines
+#   REMOTION_GL=swangle bash dev/check.sh --render --e2e   # GPU-less Linux/CI (software WebGL for Three.js)
+set -euo pipefail
+
+DEV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(dirname "$DEV_DIR")"
+PY="${PYTHON:-python3}"
+
+step() { printf '\n== %s\n' "$1"; }
+fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
+
+RENDER=0
+E2E=0
+for arg in "$@"; do
+  case "$arg" in
+    --render) RENDER=1 ;;
+    --e2e) E2E=1 ;;
+    *) fail "unknown option: $arg (use --render, --e2e)" ;;
+  esac
+done
+
+step "1/7 CLI smoke: every scripts/*.py --help"
+for script in "$ROOT"/scripts/*.py; do
+  "$PY" -I "$script" --help >/dev/null 2>&1 || fail "$(basename "$script") --help exited non-zero"
+done
+echo "OK: $(ls "$ROOT"/scripts/*.py | wc -l | tr -d ' ') scripts"
+
+step "2/7 Fixtures: 9s silent narration + hero photo"
+mkdir -p "$DEV_DIR/public/audio"
+"$PY" -I - "$DEV_DIR/public/audio/narration.wav" <<'PYEOF'
+import sys, wave
+with wave.open(sys.argv[1], "wb") as wf:
+    wf.setnchannels(1)
+    wf.setsampwidth(2)
+    wf.setframerate(48000)
+    wf.writeframes(b"\x00\x00" * 48000 * 9)
+PYEOF
+echo "OK: dev/public/audio/narration.wav"
+mkdir -p "$DEV_DIR/public/evidence"
+"$PY" -I - "$DEV_DIR/public/evidence/hero.png" <<'PYEOF'
+import struct, sys, zlib
+w, h = 320, 240
+rows = b"".join(b"\x00" + bytes(v for x in range(w) for v in (40 + x * 120 // w, 34 + y * 60 // h, 28)) for y in range(h))
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PYEOF
+echo "OK: dev/public/evidence/hero.png"
+
+step "3/7 Plan validator"
+for plan in "$DEV_DIR"/fixtures/*.plan.json; do
+  "$PY" -I "$ROOT/scripts/validate_plan.py" "$plan" --public-dir "$DEV_DIR/public" --strict
+done
+for plan in "$DEV_DIR"/fixtures/invalid/*.plan.json; do
+  if "$PY" -I "$ROOT/scripts/validate_plan.py" "$plan" --public-dir "$DEV_DIR/public" >/dev/null 2>&1; then
+    fail "validator accepted broken fixture $(basename "$plan")"
+  fi
+  echo "OK: rejected $(basename "$plan")"
+done
+
+step "4/7 Scaffold engines into dev/src (same path users get)"
+"$PY" -I "$ROOT/scripts/scaffold_casefile.py" "$DEV_DIR/src" --force
+"$PY" -I "$ROOT/scripts/scaffold_diorama.py" "$DEV_DIR/src" --force
+"$PY" -I "$ROOT/scripts/scaffold_3d_pack.py" "$DEV_DIR/src" --force
+
+step "5/7 Link shared runtime + strict tsc"
+"$PY" -I "$ROOT/scripts/setup_runtime.py" --link "$DEV_DIR"
+TSC="$DEV_DIR/node_modules/.bin/tsc"
+[[ -x "$TSC" ]] || fail "tsc not found in shared runtime ($TSC)"
+"$TSC" --noEmit -p "$DEV_DIR/tsconfig.json"
+echo "OK: templates typecheck (strict)"
+
+step "6/7 Render stills"
+if [[ "$RENDER" -eq 0 ]]; then
+  echo "SKIP: pass --render to render one still per composition into dev/out/"
+else
+  mkdir -p "$DEV_DIR/out"
+  cd "$DEV_DIR"
+  for comp in CasefileVertical:150 CasefileWide:150 CasefileCover:0 CasefileFrontpageVertical:0 CasefileFrontpageThumb:0 CasefilePosterVertical:0 CasefilePosterThumb:0 CasefileBoardNoCards:0 DioramaVertical:60 DioramaCover:0 Visual3D:60; do
+    id="${comp%%:*}"
+    frame="${comp##*:}"
+    rm -f "out/$id.png"
+    if ! npx remotion still src/index.ts "$id" "out/$id.png" --frame="$frame" --log=error \
+      ${REMOTION_GL:+--gl="$REMOTION_GL"} >"out/$id.log" 2>&1 \
+      || [[ ! -s "out/$id.png" ]]; then
+      cat "out/$id.log" >&2
+      fail "render $id"
+    fi
+    rm -f "out/$id.log"
+    echo "OK: dev/out/$id.png"
+  done
+fi
+
+step "7/7 prism.py end-to-end"
+if [[ "$E2E" -eq 0 ]]; then
+  echo "SKIP: pass --e2e to run new -> run (draft guard) -> run --accept-draft for both engines"
+else
+  E2E_DIR="$DEV_DIR/out/e2e"
+  rm -rf "$E2E_DIR"
+  mkdir -p "$E2E_DIR"
+  cat >"$E2E_DIR/script.txt" <<'TXT'
+[intrigue]
+Malam itu stasiun sepi.
+[twist]
+Kereta terakhir sudah berangkat.
+[punchline]
+Tidak ada yang tahu ke mana dia pergi.
+TXT
+  ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=180:duration=8" \
+    -af "volume=0.3,tremolo=f=4:d=0.8" "$E2E_DIR/vo.wav" || fail "ffmpeg could not synthesize the e2e voiceover"
+  PRISM=("$PY" -I "$ROOT/scripts/prism.py" --root "$E2E_DIR/prism-clips")
+  for engine in casefile diorama; do
+    slug="e2e-$engine"
+    "${PRISM[@]}" new "$slug" --engine "$engine" --script "$E2E_DIR/script.txt" --vo "$E2E_DIR/vo.wav" \
+      --title "Jejak Kereta Terakhir" >/dev/null
+    set +e
+    "${PRISM[@]}" run "$slug" >"$E2E_DIR/$engine-1.log" 2>&1
+    rc=$?
+    set -e
+    if [[ "$rc" -ne 3 ]]; then
+      cat "$E2E_DIR/$engine-1.log" >&2
+      fail "$engine: expected exit 3 (plan needed), got $rc"
+    fi
+    if ! "${PRISM[@]}" run "$slug" --accept-draft >"$E2E_DIR/$engine-2.log" 2>&1; then
+      cat "$E2E_DIR/$engine-2.log" >&2
+      fail "$engine: pipeline failed"
+    fi
+    ready="$E2E_DIR/prism-clips/$slug/ready-to-upload"
+    for f in "$slug.mp4" cover.png subtitles.srt publish-kit.md; do
+      [[ -s "$ready/$f" ]] || fail "$engine: missing deliverable $f"
+    done
+    "${PRISM[@]}" run "$slug" >"$E2E_DIR/$engine-3.log" 2>&1 || fail "$engine: resume run failed"
+    [[ "$(grep -c 'up to date, skipped' "$E2E_DIR/$engine-3.log")" -ge 5 ]] || fail "$engine: resume did not skip finished stages"
+    echo "OK: prism.py $engine -> $ready"
+    if [[ "$engine" == casefile ]]; then
+      "$PY" -I "$ROOT/scripts/score_highlights.py" "$ready/subtitles.srt" --min-sec 2 --max-sec 6 --top 2 --no-text \
+        | grep -q "^#1 " || fail "score_highlights.py found no window in the e2e transcript"
+      echo "OK: score_highlights.py shortlisted the e2e transcript"
+    fi
+  done
+
+  # Clip engine (Workflow A) needs real speech + local Whisper: macOS `say` and the openai-whisper CLI.
+  if command -v say >/dev/null 2>&1 && command -v whisper >/dev/null 2>&1; then
+    CLIP_DIR="$E2E_DIR/clip-src"
+    mkdir -p "$CLIP_DIR"
+    say -o "$CLIP_DIR/a.aiff" "Ada tiga langkah sederhana supaya video kamu lebih rapi."
+    say -o "$CLIP_DIR/b.aiff" "Pertama, potong jeda yang terlalu panjang."
+    ffmpeg -loglevel error -y -i "$CLIP_DIR/a.aiff" -f lavfi -t 1.6 -i anullsrc=r=22050:cl=mono -i "$CLIP_DIR/b.aiff" \
+      -filter_complex "[0][1][2]concat=n=3:v=0:a=1[a]" -map "[a]" "$CLIP_DIR/speech.wav"
+    dur="$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$CLIP_DIR/speech.wav")"
+    ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=30" -i "$CLIP_DIR/speech.wav" -t "$dur" \
+      -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$CLIP_DIR/talk.mp4"
+    "${PRISM[@]}" new e2e-clip --engine clip --source "$CLIP_DIR/talk.mp4" --title "Tiga Langkah" \
+      --whisper-model tiny >/dev/null
+    set +e
+    "${PRISM[@]}" run e2e-clip >"$E2E_DIR/clip-1.log" 2>&1
+    rc=$?
+    set -e
+    if [[ "$rc" -ne 3 ]] || ! grep -q "INPUT NEEDED \[compose\]" "$E2E_DIR/clip-1.log"; then
+      cat "$E2E_DIR/clip-1.log" >&2
+      fail "clip: expected exit 3 at compose, got $rc"
+    fi
+    clip_rp="$E2E_DIR/prism-clips/e2e-clip/remotion-project"
+    cp "$DEV_DIR/fixtures/clip/Root.tsx" "$clip_rp/src/Root.tsx"
+    if ! "${PRISM[@]}" run e2e-clip >"$E2E_DIR/clip-2.log" 2>&1; then
+      cat "$E2E_DIR/clip-2.log" >&2
+      fail "clip: pipeline failed"
+    fi
+    for f in e2e-clip.mp4 cover.png subtitles.srt publish-kit.md; do
+      [[ -s "$E2E_DIR/prism-clips/e2e-clip/ready-to-upload/$f" ]] || fail "clip: missing deliverable $f"
+    done
+    echo "OK: prism.py clip -> reframed, cleaned, cut, transcribed, rendered"
+  else
+    echo "SKIP: clip e2e needs macOS 'say' and the 'whisper' CLI (pipx install openai-whisper)"
+  fi
+fi
+
+printf '\nALL CHECKS PASSED\n'

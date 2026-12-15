@@ -33,15 +33,26 @@ def export_chapters(scenes_path: Path, fps: int, out_path: Path | None) -> int:
         print("Error: expected a JSON array of scenes or an object with a 'scenes' list.", file=sys.stderr)
         return 1
 
+    def is_chapter_marker(sc: object) -> bool:
+        if not isinstance(sc, dict):
+            return False
+        data_obj = sc.get("data")
+        return bool(str(sc.get("chapterTitle", "")).strip()) or (
+            isinstance(data_obj, dict) and data_obj.get("kind") == "chapter-title"
+        )
+
+    explicit_markers = any(is_chapter_marker(sc) for sc in scenes)
     lines: list[str] = []
     seen_ts: set[str] = set()
     for idx, sc in enumerate(scenes):
+        if explicit_markers and idx > 0 and not is_chapter_marker(sc):
+            continue
         if not isinstance(sc, dict):
             continue
         start_frame = int(sc.get("startFrame", 0))
         sec = start_frame / max(1, fps)
         ts = "00:00" if idx == 0 else format_yt_timestamp(sec)
-        # Prefer explicit chapterTitle, or chapter-title scene title, or readable beatTag
+        # Prefer explicit chapterTitle, then chapter-title scene title, then scene heading
         title = str(sc.get("chapterTitle", "")).strip()
         if not title and isinstance(sc.get("data"), dict):
             d = sc["data"]
@@ -52,9 +63,9 @@ def export_chapters(scenes_path: Path, fps: int, out_path: Path | None) -> int:
             else:
                 title = str(d.get("headline") or d.get("heading") or d.get("subject") or "").strip()
         if not title:
-            title = str(sc.get("beatTag", f"Bagian {idx + 1}")).replace("-", " ").title()
+            # Never fall back to beatTag: it holds internal labels (hook, twist, punchline).
+            title = f"Bagian {len(lines) + 1}"
 
-        # Skip non-chapter scenes if explicit chapter markers exist (except 00:00 Intro)
         if ts in seen_ts:
             continue
         seen_ts.add(ts)

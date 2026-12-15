@@ -155,6 +155,15 @@ Ask your AI agent naturally:
 ### Standalone Helper Scripts
 
 ```bash
+# One-command orchestrator: script (or your own VO) -> Casefile/Diorama MP4, cover, SRT, chapters & publish kit (resumable)
+python scripts/prism.py new my-mystery --engine casefile --script script.txt --title "Jejak Terakhir di Stasiun Tugu"
+python scripts/prism.py run my-mystery   # stops after drafting src/data/plan.json (exit 3); author it, then run again
+# Workflow A/B through the same orchestrator: your footage or a podcast URL -> reframed, cleaned, cut, captioned clip
+python scripts/prism.py new podcast-ep12 --engine clip --url "<YOUTUBE_URL>" --language id
+python scripts/prism.py new talk-01 --engine clip --source raw-talk.mp4 --keywords "gratis,3 langkah"
+# Local word-level transcription (whisper.cpp or openai-whisper) -> Remotion Caption[] JSON + SRT
+python scripts/transcribe.py public/raw-clean.mp4 --language id --out src/data/captions.json --srt out/subtitles.srt
+
 # 0. Create/manage reusable white-label channel or client Brand Kits
 python scripts/init_brand.py --slug my-channel --channel-name "My Channel" --handle "@mychannel" --platform youtube --theme citrus-pulse --source-credit
 python scripts/init_brand.py --list
@@ -204,6 +213,9 @@ python scripts/scaffold_casefile.py prism-clips/my-mystery/remotion-project/src
 python scripts/fetch_broll.py --url "<YOUTUBE_URL>" --section "00:01:12-00:01:24" --name broll-01 --size 1920x1080 --out-dir public/broll
 python scripts/export_chapters.py --scenes src/data/chapters.json --fps 30 --out ready-to-upload/chapters.txt
 
+# 10d. Validate a Casefile/Diorama plan JSON before rendering (schema, gaps/overlaps, captions, missing public/ assets)
+python scripts/validate_plan.py prism-clips/my-mystery/remotion-project/src/data/plan.json --public-dir prism-clips/my-mystery/remotion-project/public
+
 # 11. Zero-token Automated Render QA Gate (black/frozen frames, A/V sync, -14 LUFS) + 3x2 Contact Sheet PNG
 python scripts/verify_render.py out/video.mp4 --contact-sheet out/qa-contact-sheet.png
 ```
@@ -233,6 +245,7 @@ prism-cut/
 │   ├── faceless-script-to-video.md           # Workflow C: zero-image Three.js 3D default, tagged script, TTS/BYO-VO & ambient BGM
 │   ├── casefile-mystery.md                   # 2.5D Mystery/Investigation documentary kit (red-string board, redacted doc, radar map, timeline)
 │   └── prism-diorama-3d.md                   # Original Prism Diorama 3D Engine (volumetric lighting, stages, ~90% token savings)
+├── dev/                                      # Self-check harness: bash dev/check.sh [--render] [--e2e] (CLI smoke, validator fixtures, strict tsc, stills, prism.py end-to-end)
 ├── templates/
 │   ├── prism-3d-pack/                        # Reusable 10-variant Three.js 3D motion visuals (scaffold_3d_pack.py)
 │   ├── prism-casefile/                       # Reusable 2.5D mystery/investigation documentary engine (scaffold_casefile.py)
@@ -254,6 +267,10 @@ prism-cut/
     ├── sync_timeline.py                      # Exact cut-remapped subtitle, SRT, optional cold-open offset & word-anchored 3D sync engine
     ├── generate_tts.py                       # Tagged script -> Edge Neural TTS + word timestamps + 4-mood auto-ducked BGM
     ├── mix_bgm.py                            # Standalone 4-mood procedural BGM + FFmpeg sidechaincompress auto-ducker
+    ├── transcribe.py                         # Local word-level Whisper transcription (whisper.cpp / openai-whisper) -> Caption[] JSON + SRT
+    ├── score_highlights.py                   # Zero-token Workflow B pre-filter: shortlists 30-65s windows from long .srt/.vtt (rolling auto-subs OK)
+    ├── prism.py                              # One-command resumable orchestrator: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
+    ├── validate_plan.py                      # Pre-render Casefile/Diorama plan validator (schema, timeline, captions, assets)
     ├── verify_render.py                      # Zero-token render QA gate (black/frozen frames, A/V sync, -14 LUFS) + 3x2 contact sheet
     └── generate_sfx.py                       # Zero-dependency offline WAV SFX synthesizer
 ```

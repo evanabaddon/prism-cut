@@ -154,6 +154,15 @@ Cukup beri perintah natural ke agen AI kamu:
 ### Menjalankan Script Bantu Secara Terpisah
 
 ```bash
+# Orchestrator satu perintah: naskah (atau VO sendiri) -> MP4 Casefile/Diorama, cover, SRT, chapter & publish kit (bisa dilanjutkan)
+python scripts/prism.py new kasus-saya --engine casefile --script naskah.txt --title "Jejak Terakhir di Stasiun Tugu"
+python scripts/prism.py run kasus-saya   # berhenti setelah membuat draft src/data/plan.json (exit 3); isi plan-nya, lalu jalankan lagi
+# Workflow A/B lewat orchestrator yang sama: video sendiri atau URL podcast -> klip yang di-reframe, dibersihkan, dipotong, diberi caption
+python scripts/prism.py new podcast-ep12 --engine clip --url "<YOUTUBE_URL>" --language id
+python scripts/prism.py new talk-01 --engine clip --source raw-talk.mp4 --keywords "gratis,3 langkah"
+# Transkripsi lokal per kata (whisper.cpp atau openai-whisper) -> Caption[] JSON Remotion + SRT
+python scripts/transcribe.py public/raw-clean.mp4 --language id --out src/data/captions.json --srt out/subtitles.srt
+
 # 0. Buat/kelola Brand Kit white-label per channel atau klien agensi
 python scripts/init_brand.py --slug channel-saya --channel-name "Channel Saya" --handle "@channelsaya" --platform youtube --theme citrus-pulse --source-credit
 python scripts/init_brand.py --list
@@ -203,6 +212,9 @@ python scripts/scaffold_casefile.py prism-clips/kasus-saya/remotion-project/src
 python scripts/fetch_broll.py --url "<YOUTUBE_URL>" --section "00:01:12-00:01:24" --name broll-01 --size 1920x1080 --out-dir public/broll
 python scripts/export_chapters.py --scenes src/data/chapters.json --fps 30 --out ready-to-upload/chapters.txt
 
+# 10d. Validasi plan JSON Casefile/Diorama sebelum render (skema, gap/overlap scene, caption, aset public/ yang hilang)
+python scripts/validate_plan.py prism-clips/kasus-saya/remotion-project/src/data/plan.json --public-dir prism-clips/kasus-saya/remotion-project/public
+
 # 11. QA otomatis pasca-render 0-token (black/frozen frame, sinkron A/V, -14 LUFS) + Contact Sheet 3x2 PNG
 python scripts/verify_render.py out/video.mp4 --contact-sheet out/qa-contact-sheet.png
 ```
@@ -232,6 +244,7 @@ prism-cut/
 │   ├── faceless-script-to-video.md           # Workflow C: default Three.js 3D tanpa gambar, parser skrip bertag, TTS/BYO-VO & ambient BGM
 │   ├── casefile-mystery.md                   # Paket dokumenter 2.5D Investigasi & Misteri (papan benang merah, dokumen sensor, radar, timeline)
 │   └── prism-diorama-3d.md                   # Engine 3D Orisinal Prism Diorama (cahaya volumetrik, panggung miniatur, hemat ~90% token)
+├── dev/                                      # Harness self-check: bash dev/check.sh [--render] [--e2e] (smoke CLI, fixture validator, tsc strict, still, prism.py end-to-end)
 ├── templates/
 │   ├── prism-3d-pack/                        # 10 varian visual 3D Three.js reusable untuk podcast/explainer (scaffold_3d_pack.py)
 │   ├── prism-casefile/                       # Engine dokumenter 2.5D investigasi & misteri reusable (scaffold_casefile.py)
@@ -253,6 +266,10 @@ prism-cut/
     ├── sync_timeline.py                      # Sinkronisasi presisi subtitle, SRT, offset cold-open opsional & cue visual/3D berbasis kata
     ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + 4 mood BGM auto-ducking
     ├── mix_bgm.py                            # Generator BGM 4 mood & auto-ducker FFmpeg sidechaincompress lintas workflow
+    ├── transcribe.py                         # Transkripsi Whisper lokal per kata (whisper.cpp / openai-whisper) -> Caption[] JSON + SRT
+    ├── score_highlights.py                   # Pra-filter Workflow B 0-token: memilih kandidat jendela 30-65 detik dari .srt/.vtt panjang (auto-sub bergulir OK)
+    ├── prism.py                              # Orchestrator satu perintah yang bisa dilanjutkan: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
+    ├── validate_plan.py                      # Validator plan Casefile/Diorama pra-render (skema, timeline, caption, aset)
     ├── verify_render.py                      # QA otomatis pasca-render 0-token (black/frozen frame, A/V sync, -14 LUFS) + contact sheet 3x2
     └── generate_sfx.py                       # Synthesizer SFX WAV offline tanpa dependensi eksternal
 ```

@@ -1,0 +1,67 @@
+{
+  "openingTitle": "Jejak Terakhir di Stasiun Tugu",
+  "visualStyle": "cold-archive",
+  "caseDateline": "YOGYAKARTA • 14 NOV 1998",
+  "narrationFile": "audio/narration.wav",
+  "ambientBgmFile": null,
+  "brandHandle": "@arsipmalam",
+  "highlightKeywords": ["stasiun", "02:14"],
+  "enableSfx": false,
+  "scenes": [
+    {
+      "beatTag": "hook",
+      "chapterTitle": "Malam Itu",
+      "startFrame": 0,
+      "durationInFrames": 90,
+      "data": {
+        "kind": "evidence-board",
+        "heading": "PAPAN BUKTI",
+        "cards": [
+          { "id": "saksi", "label": "Saksi #2", "tag": "02:14 WIB", "icon": "person", "x": 28, "y": 30, "rotate": -4 },
+          { "id": "tiket", "label": "Tiket Kereta", "icon": "document", "x": 70, "y": 38, "rotate": 5, "highlight": true },
+          { "id": "peron", "label": "Peron 3", "icon": "location", "x": 46, "y": 70 }
+        ],
+        "links": [["saksi", "tiket"], ["tiket", "peron"]]
+      }
+    },
+    {
+      "beatTag": "reveal",
+      "startFrame": 90,
+      "durationInFrames": 90,
+      "data": {
+        "kind": "redacted-doc",
+        "docRef": "BAP/112/XI/1998",
+        "dateLabel": "15 NOV 1998",
+        "subject": "Keterangan petugas peron",
+        "lines": [
+          { "before": "Terakhir terlihat pukul", "focus": "02.14", "after": "menuju peron 3.", "mode": "unredact" },
+          { "focus": "Tidak ada rekaman CCTV", "mode": "highlight" }
+        ],
+        "stamp": "RAHASIA"
+      }
+    },
+    {
+      "beatTag": "timeline",
+      "startFrame": 180,
+      "durationInFrames": 90,
+      "data": {
+        "kind": "timeline-log",
+        "heading": "Kronologi",
+        "entries": [
+          { "time": "23:40", "title": "Tiba di stasiun", "detail": "Membeli tiket tujuan Solo." },
+          { "time": "02:14", "title": "Terakhir terlihat", "detail": "Berjalan ke peron 3.", "critical": true }
+        ]
+      }
+    }
+  ],
+  "captions": [
+    { "text": "Malam", "startMs": 200, "endMs": 600 },
+    { "text": "itu", "startMs": 600, "endMs": 900 },
+    { "text": "stasiun", "startMs": 900, "endMs": 1500 },
+    { "text": "sepi.", "startMs": 1500, "endMs": 2100 },
+    { "text": "Pukul", "startMs": 3200, "endMs": 3600 },
+    { "text": "02:14", "startMs": 3600, "endMs": 4400 },
+    { "text": "dia", "startMs": 6200, "endMs": 6500 },
+    { "text": "menghilang.", "startMs": 6500, "endMs": 7600 }
+  ]
+}

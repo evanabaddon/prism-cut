@@ -18,6 +18,7 @@
    - `evidence-board` — 3-card red-string corkboard with pushpins
    - `fullbleed-poster` — Netflix-style full-bleed cinema hero photograph + centered serif monument title
    - `archive-frontpage` — Classic aged newspaper/manuscript front page with masthead rule & framed hero photo
+   - Content rule: `evidence-board` needs story `cards` and `archive-frontpage` needs `heroImageSrc`; without them the cover falls back to `fullbleed-poster` (the engine never invents evidence labels or empty photo frames). Scene lists (`cards`, `lines`, `pins`, `entries`, `photos`) must not be empty: `validate_plan.py` rejects them.
 3. **Vary Opening & Mid-Story Scene Grammar (Pick from 9 Scene Types!)**:
    - Never open every video with `photo-dossier` -> `evidence-board` -> `timeline-log` -> `redacted-doc`! Mix `fullbleed-cinema`, `photo-collage`, `quote-manuscript`, and `split-compare` so every episode has its own documentary pacing.
 
@@ -60,6 +61,7 @@
    ```
 4. **Author Compact `casefilePlan.ts`, Render & Automated QA**:
    - Set a fresh `visualStyle` + `coverStyle` distinct from the previous episode, pass to `<PrismCasefileStory {...plan} />` and `<PrismCasefileCover {...cover} />`.
+   - Before rendering, run `python "<SKILL_DIR>/scripts/validate_plan.py" "src/data/plan.json" --public-dir "public"` and fix every reported JSON path.
    - After rendering, run `python "<SKILL_DIR>/scripts/verify_render.py" "out/video.mp4" --contact-sheet "out/qa-contact-sheet.png"`.
 
 ---

@@ -56,7 +56,7 @@ python "<SKILL_DIR>/scripts/generate_tts.py" "script.txt" \
   --vo-file "ide-01/vo.mp3" --fps 30 \
   --generate-ambient-bgm --bgm-mood tense-pulse --duck-bgm --out-dir "public/audio"
 ```
-*(In Option B, for millisecond-exact sync on custom VO, also transcribe `narration.wav` with Whisper via `remotion-captions`.)*
+*(In Option B, for millisecond-exact sync on custom VO, also transcribe `narration.wav` locally: `python "<SKILL_DIR>/scripts/transcribe.py" "public/audio/narration.wav" --out "src/data/captions.json"`.)*
 
 **4 Copyright-Free Procedural BGM Moods (`--bgm-mood`) + FFmpeg Sidechain Auto-Ducking (`--duck-bgm`)**:
 - `warm-piano` *(default)*: Warm felt electric piano & lush pad (`Am7 → Fmaj7 → Cmaj7 → G6`) — reflective/motivation stories.

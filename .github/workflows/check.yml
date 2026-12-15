@@ -1,0 +1,59 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      REMOTION_GL: swangle
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Cache shared Remotion runtime
+        uses: actions/cache@v6
+        with:
+          path: ~/prism-clips/_runtime
+          key: prism-runtime-${{ runner.os }}-${{ hashFiles('scripts/setup_runtime.py') }}
+
+      - name: Install Chrome Headless Shell libraries + FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libnss3 libdbus-1-3 libatk1.0-0 libasound2t64 libxrandr2 libxkbcommon-dev \
+            libxfixes3 libxcomposite1 libxdamage1 libgbm-dev libcups2 libcairo2 \
+            libpango-1.0-0 libatk-bridge2.0-0 ffmpeg
+
+      - name: Install shared runtime
+        run: python scripts/setup_runtime.py --init
+
+      - name: Self-check (CLI, validator, scaffold, strict tsc, stills, prism.py e2e)
+        run: bash dev/check.sh --render --e2e
+
+      - name: Upload rendered stills
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: render-stills
+          path: dev/out/
+          if-no-files-found: ignore
