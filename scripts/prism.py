@@ -30,9 +30,11 @@ Usage:
     python scripts/prism.py new jejak-tugu --engine casefile --script script.txt --title "Jejak Terakhir di Stasiun Tugu"
     python scripts/prism.py new tips-diet --engine clip --source talk.mp4 --language id --keywords "gratis,3 langkah"
     python scripts/prism.py new podcast-ep12 --engine clip --url "https://youtu.be/..." --language id
-    python scripts/prism.py run <slug>            # exit 3 = author the plan / pick the highlight / write Root.tsx
+    python scripts/prism.py batch podcast-ep12 --url "https://youtu.be/..." --count 3   # one project per pick
+    python scripts/prism.py run <slug>            # exit 3 = author the plan / pick the highlight
     python scripts/prism.py run <slug> --from render
     python scripts/prism.py status <slug>
+    python scripts/prism.py history
 """
 
 import argparse
@@ -336,6 +338,8 @@ def episode_record(p: Project) -> dict:
     }
     if p.engine == "clip":
         rec["url"] = p.state.get("url")
+        if p.state.get("sourceId"):
+            rec["sourceId"] = p.state["sourceId"]
         meta = p.raw / "episode.meta.json"
         if meta.is_file():
             try:
@@ -378,9 +382,8 @@ def record_episode(p: Project) -> None:
     write_json(root / LEDGER_NAME, {"version": 1, "episodes": episodes})
 
 
-def episode_history(project: Project) -> list[dict]:
-    """Other episodes of the same engine, newest first: the ledger, plus undelivered project folders."""
-    root = project.dir.parent
+def all_episodes(root: Path) -> list[dict]:
+    """Every episode under root, newest first: the ledger, plus undelivered project folders."""
     found = {e["slug"]: e for e in read_ledger(root)}
     for state_file in root.glob("*/prism.json"):
         slug = state_file.parent.name
@@ -393,8 +396,34 @@ def episode_history(project: Project) -> list[dict]:
             continue
         if other.state.get("engine") in ENGINES:
             found[slug] = episode_record(other)
-    others = [e for e in found.values() if e["slug"] != project.slug and e.get("engine") == project.engine]
-    return sorted(others, key=lambda e: e.get("at", ""), reverse=True)
+    return sorted(found.values(), key=lambda e: e.get("at", ""), reverse=True)
+
+
+def episode_history(project: Project) -> list[dict]:
+    """Other episodes of the same engine, newest first."""
+    return [
+        e for e in all_episodes(project.dir.parent)
+        if e["slug"] != project.slug and e.get("engine") == project.engine
+    ]
+
+
+def clipped_sections(root: Path, source_id: str | None, url: str | None, skip_slug: str | None = None) -> list[dict]:
+    """Episodes already cut from the same source (matched by video id, URL or local-file fingerprint)."""
+    return [
+        e for e in all_episodes(root)
+        if e.get("engine") == "clip" and e.get("section") and e["slug"] != skip_slug
+        and ((source_id and e.get("sourceId") == source_id) or (url and e.get("url") == url))
+    ]
+
+
+def source_fingerprint(path: Path) -> str:
+    """Stable id for a local recording without hashing gigabytes: size + first and last 4 MiB."""
+    h = hashlib.sha256(str(path.stat().st_size).encode())
+    with path.open("rb") as fh:
+        h.update(fh.read(4 << 20))
+        fh.seek(max(0, path.stat().st_size - (4 << 20)))
+        h.update(fh.read())
+    return "local-" + h.hexdigest()[:16]
 
 
 def pick_fresh(options: tuple[str, ...], used: list) -> str:
@@ -779,37 +808,51 @@ def chosen_section(p: Project) -> str | None:
     return f"{top['startTime']}-{top['endTime']}"
 
 
-def shortlist_highlights(p: Project) -> None:
-    """Workflow B stage 1-2: subtitles (or audio + local transcription) -> pre-filter shortlist."""
-    candidates = p.data / "highlight-candidates.json"
-    transcript = next(iter(sorted(p.raw.glob("episode*.srt"), key=lambda f: (p.state["language"] not in f.name, f.name))), None)
+def find_transcript(raw: Path, language: str) -> Path | None:
+    subs = sorted(raw.glob("episode*.srt"), key=lambda f: (language not in f.name, f.name))
+    if subs:
+        return subs[0]
+    captions = raw / "episode.captions.json"
+    return captions if captions.is_file() else None
+
+
+def build_shortlist(
+    raw: Path, out: Path, language: str, whisper_model: str, *, url: str | None = None, source: Path | None = None,
+    root: Path, skip_slug: str | None = None, top: int = 8, min_sec: float = 30.0, max_sec: float = 65.0,
+) -> str | None:
+    """Workflow B stage 1-2: transcript once (subtitles, or audio/recording + transcribe.py), then the
+    score_highlights.py shortlist minus sections already cut from this source. Returns the source id."""
+    raw.mkdir(parents=True, exist_ok=True)
+    transcript = find_transcript(raw, language)
+    if transcript is None and url:
+        run(py("fetch_media.py", url, "--subs-only", "--sub-langs", f"{language},en", "--out-dir", raw, "--filename", "episode"))
+        transcript = find_transcript(raw, language)
     if transcript is None:
-        run(py("fetch_media.py", p.state["url"], "--subs-only", "--sub-langs", f"{p.state['language']},en",
-               "--out-dir", p.raw, "--filename", "episode"))
-        transcript = next(iter(sorted(p.raw.glob("episode*.srt"), key=lambda f: (p.state["language"] not in f.name, f.name))), None)
-    if transcript is None:
-        audio = next((f for f in sorted(p.raw.glob("episode.*")) if f.suffix.lower() in AUDIO_EXTS), None)
+        audio = source
         if audio is None:
-            run(py("fetch_media.py", p.state["url"], "--audio-only", "--out-dir", p.raw, "--filename", "episode"))
-            audio = next((f for f in sorted(p.raw.glob("episode.*")) if f.suffix.lower() in AUDIO_EXTS), None)
-        if audio is None:
-            raise StageError("no subtitles and no audio could be fetched for this URL")
-        transcript = p.raw / "episode.captions.json"
-        run(py("transcribe.py", audio, "--language", p.state["language"], "--model", p.state.get("whisperModel", "small"),
-               "--out", transcript))
-    source_id = None
-    meta = p.raw / "episode.meta.json"
-    if meta.is_file():
-        source_id = read_json(meta).get("id")
-    done = [
-        e for e in episode_history(p)
-        if e.get("section") and ((source_id and e.get("sourceId") == source_id) or e.get("url") == p.state["url"])
-    ]
-    cmd = py("score_highlights.py", transcript, "--top", 8, "--out", candidates)
-    for e in done:
+            audio = next((f for f in sorted(raw.glob("episode.*")) if f.suffix.lower() in AUDIO_EXTS), None)
+            if audio is None:
+                run(py("fetch_media.py", url, "--audio-only", "--out-dir", raw, "--filename", "episode"))
+                audio = next((f for f in sorted(raw.glob("episode.*")) if f.suffix.lower() in AUDIO_EXTS), None)
+            if audio is None:
+                raise StageError("no subtitles and no audio could be fetched for this URL")
+        transcript = raw / "episode.captions.json"
+        run(py("transcribe.py", audio, "--language", language, "--model", whisper_model, "--out", transcript))
+    meta = raw / "episode.meta.json"
+    source_id = read_json(meta).get("id") if meta.is_file() else (source_fingerprint(source) if source else None)
+    cmd = py("score_highlights.py", transcript, "--top", top, "--min-sec", min_sec, "--max-sec", max_sec, "--out", out)
+    for e in clipped_sections(root, source_id, url, skip_slug):
         cmd += ["--exclude", e["section"]]
         print(f"  already clipped from this source: {e['section']} ({e['slug']})")
     run(cmd)
+    return source_id
+
+
+def shortlist_highlights(p: Project) -> None:
+    build_shortlist(
+        p.raw, p.data / "highlight-candidates.json", p.state["language"], p.state.get("whisperModel", "small"),
+        url=p.state["url"], root=p.dir.parent, skip_slug=p.slug,
+    )
 
 
 def stage_source(p: Project, _args) -> str:
@@ -1230,7 +1273,172 @@ def cmd_history(args) -> int:
     return EXIT_OK
 
 
-def main() -> int:
+BATCH_FILE = "batch.json"
+BATCH_PASSTHROUGH = (
+    ("brand", "--brand"), ("aspect", "--aspect"), ("bgm_mood", "--bgm-mood"), ("bgm", "--bgm"), ("bgm_lufs", "--bgm-lufs"),
+    ("language", "--language"), ("keywords", "--keywords"), ("crop_mode", "--crop-mode"), ("whisper_model", "--whisper-model"),
+)
+
+
+def clock_sec(value: object) -> float:
+    """'HH:MM:SS(.mmm)', 'MM:SS' or seconds -> seconds."""
+    secs = 0.0
+    for part in str(value).strip().split(":"):
+        secs = secs * 60 + float(part)
+    return secs
+
+
+def batch_picks(path: Path, count: int) -> list[dict]:
+    """The first `count` ranked picks from highlights.json, checked for times and overlaps."""
+    ranked = read_json(path)
+    if not isinstance(ranked, list) or not ranked:
+        raise StageError(f"{path} must be a non-empty ranked list")
+    picks = []
+    for i, entry in enumerate(ranked[:count]):
+        try:
+            start, end = clock_sec(entry["startTime"]), clock_sec(entry["endTime"])
+        except (KeyError, TypeError, ValueError):
+            raise StageError(f"{path}[{i}] needs startTime and endTime (HH:MM:SS.mmm)")
+        if end - start < 3:
+            raise StageError(f"{path}[{i}] is {end - start:.1f}s long; a clip needs at least 3s")
+        for other in picks:
+            if start < other["_end"] and other["_start"] < end:
+                raise StageError(f"{path}[{i}] overlaps pick #{other['_rank']}: choose non-overlapping windows")
+        picks.append({**entry, "_start": start, "_end": end, "_rank": i + 1})
+    return picks
+
+
+def cut_recording(source: Path, start: float, end: float, out: Path) -> None:
+    pad = 0.25
+    proc = subprocess.run(
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, start - pad):.3f}", "-to", f"{end + pad:.3f}",
+         "-i", str(source), "-c:v", "libx264", "-crf", "17", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "192k", str(out)],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        raise StageError(f"could not cut {source.name} {start:.2f}-{end:.2f}s: {proc.stderr.strip()[-300:]}")
+
+
+def dispatch(argv: list[str]) -> int:
+    args = build_parser().parse_args([str(a) for a in argv])
+    return args.func(args)
+
+
+def cmd_batch(args) -> int:
+    root = Path(args.root)
+    ep = (root / args.slug).resolve()
+    state_file = ep / BATCH_FILE
+    raw = ep / "raw-archive"
+    if state_file.is_file():
+        state = json.loads(state_file.read_text(encoding="utf-8"))
+        print(f"Resuming batch {args.slug} ({state['count']} clips from {state.get('url') or state.get('source')})")
+    else:
+        if bool(args.url) == bool(args.source):
+            return fail("batch needs exactly one of --url <link> or --source <long recording>")
+        if args.source and not args.source.is_file():
+            return fail(f"source recording not found: {args.source}")
+        if args.count < 1:
+            return fail("--count must be >= 1")
+        if (ep / "prism.json").exists():
+            return fail(f"{ep} is a single-video project; pick another batch slug")
+        if args.bgm and not args.bgm.is_file():
+            return fail(f"BGM track not found: {args.bgm}")
+        raw.mkdir(parents=True, exist_ok=True)
+        child_args: list[str] = []
+        for attr, flag in BATCH_PASSTHROUGH:
+            value = getattr(args, attr)
+            if value is not None:
+                child_args += [flag, str(Path(value).resolve()) if attr == "bgm" else str(value)]
+        state = {
+            "kind": "batch", "slug": args.slug, "url": args.url, "source": None, "count": args.count,
+            "title": args.title or args.slug.replace("-", " ").title(), "language": args.language,
+            "whisperModel": args.whisper_model, "minSec": args.min_sec, "maxSec": args.max_sec,
+            "childArgs": child_args, "createdAt": now_iso(),
+        }
+        if args.source:
+            state["source"] = f"raw-archive/source{args.source.suffix.lower()}"
+            shutil.copy2(args.source, ep / state["source"])
+        write_json(state_file, state)
+
+    source = ep / state["source"] if state.get("source") else None
+    highlights = ep / "highlights.json"
+    if not highlights.is_file():
+        print("\n== shortlist")
+        try:
+            state["sourceId"] = build_shortlist(
+                raw, ep / "highlight-candidates.json", state["language"], state["whisperModel"],
+                url=state.get("url"), source=source, root=root,
+                top=max(8, 2 * state["count"]), min_sec=state["minSec"], max_sec=state["maxSec"],
+            )
+        except StageError as exc:
+            return fail(str(exc))
+        write_json(state_file, state)
+        print(
+            f"\nINPUT NEEDED [batch]: score ONLY the shortlist above with the 4-factor rubric and write {highlights} "
+            f"as a ranked list of up to {state['count']} non-overlapping picks (startTime/endTime HH:MM:SS.mmm, "
+            "suggestedHookTitle, viralReason); each pick becomes its own clip project. Then run batch again."
+        )
+        return EXIT_NEEDS_INPUT
+
+    try:
+        picks = batch_picks(highlights, state["count"])
+    except StageError as exc:
+        return fail(str(exc))
+    results = []
+    for pick in picks:
+        child = f"{state['slug']}-{pick['_rank']:02d}"
+        cp = Project(root, child)
+        section = f"{pick['startTime']}-{pick['endTime']}"
+        if not cp.state_file.is_file():
+            print(f"\n#### {child}: {section}")
+            title = str(pick.get("suggestedHookTitle") or "").strip() or f"{state['title']} #{pick['_rank']}"
+            argv = ["--root", root, "new", child, "--engine", "clip", "--title", title, *state["childArgs"]]
+            cut = None
+            if state.get("url"):
+                argv += ["--url", state["url"], "--section", section]
+            else:
+                cut = raw / f"pick-{pick['_rank']:02d}.mp4"
+                try:
+                    cut_recording(source, pick["_start"], pick["_end"], cut)
+                except StageError as exc:
+                    results.append((child, section, "failed", str(exc)))
+                    continue
+                argv += ["--source", cut]
+            if dispatch(argv) != EXIT_OK:
+                results.append((child, section, "failed", "new"))
+                continue
+            if cut is not None:
+                cut.unlink()
+            cp.load()
+            cp.state.update({"section": section, "sourceId": state.get("sourceId"), "batch": state["slug"]})
+            cp.save()
+            clean_pick = {k: v for k, v in pick.items() if not k.startswith("_")}
+            write_json(cp.data / "highlights.json", [clean_pick])
+            if (raw / "episode.meta.json").is_file():
+                shutil.copy2(raw / "episode.meta.json", cp.raw / "episode.meta.json")
+        else:
+            print(f"\n#### {child}: resume")
+        run_argv = ["--root", root, "run", child]
+        if args.until:
+            run_argv += ["--until", args.until]
+        if args.accept_draft:
+            run_argv.append("--accept-draft")
+        rc = dispatch(run_argv)
+        cp.load()
+        stage = next((s for s in cp.stages if cp.state.get("stages", {}).get(s, {}).get("status") in ("needs-input", "failed")), None)
+        label = {EXIT_OK: "done", EXIT_NEEDS_INPUT: "input needed", EXIT_FAIL: "failed"}.get(rc, f"exit {rc}")
+        results.append((child, section, label, stage or ""))
+
+    print(f"\nBATCH {state['slug']}:")
+    for child, section, label, where in results:
+        print(f"  {child:<24} {section:<27} {label:<13} {where}")
+    if any(r[2] == "failed" for r in results):
+        return EXIT_FAIL
+    return EXIT_NEEDS_INPUT if any(r[2] == "input needed" for r in results) else EXIT_OK
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Prism Cut orchestrator: resumable new/run/status for Casefile & Diorama story videos (Workflow C) "
         "and talking-head / podcast clips (Workflow A/B)."
@@ -1285,7 +1493,31 @@ def main() -> int:
     hist.add_argument("--limit", type=int, default=20)
     hist.set_defaults(func=cmd_history)
 
-    args = parser.parse_args()
+    batch = sub.add_parser("batch", help="Cut N clips from one podcast URL or long recording (one project per clip).")
+    batch.add_argument("slug", help="Batch name; clips become <slug>-01, <slug>-02, ...")
+    batch.add_argument("--url", help="YouTube/podcast URL")
+    batch.add_argument("--source", type=Path, help="Long local recording")
+    batch.add_argument("--count", type=int, default=3, help="Clips to cut (default: 3)")
+    batch.add_argument("--title", help="Fallback title when a pick has no suggestedHookTitle")
+    batch.add_argument("--min-sec", type=float, default=30.0, help="Shortest clip window (default: 30)")
+    batch.add_argument("--max-sec", type=float, default=65.0, help="Longest clip window (default: 65)")
+    batch.add_argument("--language", default="id", help="Spoken language (default: id)")
+    batch.add_argument("--whisper-model", default="small", help="openai-whisper model (default: small)")
+    batch.add_argument("--brand", help="Brand profile slug for every clip")
+    batch.add_argument("--aspect", choices=("9:16", "4:5", "1:1", "16:9"), help="Clip aspect (default: 9:16)")
+    batch.add_argument("--bgm-mood", choices=BGM_MOODS, help="Procedural BGM bed for every clip")
+    batch.add_argument("--bgm", type=Path, help="Your own music track for every clip")
+    batch.add_argument("--bgm-lufs", type=float, help="BGM loudness in pauses (default: -20)")
+    batch.add_argument("--keywords", help="Comma-separated words to force-highlight")
+    batch.add_argument("--crop-mode", choices=CROP_MODES, help="smart_crop.py mode (default: auto)")
+    batch.add_argument("--until", choices=CLIP_STAGES, help="Stop every clip after this stage")
+    batch.add_argument("--accept-draft", action="store_true", help="Render every clip's drafted plan as-is")
+    batch.set_defaults(func=cmd_batch)
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
     sys.stdout.reconfigure(line_buffering=True)
     return args.func(args)
 

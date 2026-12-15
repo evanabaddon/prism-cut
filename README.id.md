@@ -160,6 +160,8 @@ python scripts/prism.py run kasus-saya   # berhenti setelah membuat draft src/da
 # Workflow A/B lewat orchestrator yang sama: video sendiri atau URL podcast -> klip yang di-reframe, dibersihkan, dipotong, diberi caption
 python scripts/prism.py new podcast-ep12 --engine clip --url "<YOUTUBE_URL>" --language id
 python scripts/prism.py new talk-01 --engine clip --source raw-talk.mp4 --keywords "gratis,3 langkah"
+# N klip dari satu episode sekaligus: shortlist sekali, pilih N, satu project resumable per klip
+python scripts/prism.py batch podcast-ep12 --url "<YOUTUBE_URL>" --count 3 --brand my-channel
 # Transkripsi lokal per kata (whisper.cpp atau openai-whisper) -> Caption[] JSON Remotion + SRT
 python scripts/transcribe.py public/raw-clean.mp4 --language id --out src/data/captions.json --srt out/subtitles.srt
 

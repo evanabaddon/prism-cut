@@ -219,6 +219,44 @@ PYCHECK
       [[ -s "$E2E_DIR/prism-clips/e2e-clip/ready-to-upload/$f" ]] || fail "clip: missing deliverable $f"
     done
     echo "OK: prism.py clip -> reframed, cleaned, cut, transcribed, drafted, rendered with the clip engine"
+
+    say -v Damayanti -o "$CLIP_DIR/c.aiff" "Rahasianya sederhana. Cukup dua puluh menit saja, dan kamu bangun lebih segar." 2>/dev/null \
+      || say -o "$CLIP_DIR/c.aiff" "Rahasianya sederhana. Cukup dua puluh menit saja, dan kamu bangun lebih segar."
+    say -v Damayanti -o "$CLIP_DIR/d.aiff" "Jadi mulai besok, pasang alarm dua puluh menit dan rasakan bedanya." 2>/dev/null \
+      || say -o "$CLIP_DIR/d.aiff" "Jadi mulai besok, pasang alarm dua puluh menit dan rasakan bedanya."
+    ffmpeg -loglevel error -y -i "$CLIP_DIR/talk.mp4" -f lavfi -i "testsrc2=size=1280x720:rate=30" -i "$CLIP_DIR/c.aiff" \
+      -i "$CLIP_DIR/d.aiff" -filter_complex \
+      "[0:a]aresample=48000[a0];[2:a]aresample=48000,apad=pad_dur=1.2[a1];[3:a]aresample=48000,apad=pad_dur=0.8[a2];[a0][a1][a2]concat=n=3:v=0:a=1[a]" \
+      -map 1:v -map "[a]" -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac "$CLIP_DIR/long.mp4"
+    set +e
+    "${PRISM[@]}" batch e2e-batch --source "$CLIP_DIR/long.mp4" --count 2 --min-sec 2 --max-sec 12 \
+      --whisper-model tiny >"$E2E_DIR/batch-1.log" 2>&1
+    rc=$?
+    set -e
+    [[ "$rc" -eq 3 ]] || { cat "$E2E_DIR/batch-1.log" >&2; fail "batch: expected exit 3 for the picks, got $rc"; }
+    "$PY" - "$E2E_DIR/prism-clips/e2e-batch" <<'PYCHECK' || fail "batch: shortlist had fewer than 2 windows"
+import json, sys
+from pathlib import Path
+ep = Path(sys.argv[1])
+cands = json.loads((ep / "highlight-candidates.json").read_text())
+picks = [{"startTime": c["startTime"], "endTime": c["endTime"], "suggestedHookTitle": f"Pilihan {i + 1}"} for i, c in enumerate(cands[:2])]
+(ep / "highlights.json").write_text(json.dumps(picks))
+sys.exit(0 if len(picks) == 2 else 1)
+PYCHECK
+    if ! "${PRISM[@]}" batch e2e-batch --accept-draft >"$E2E_DIR/batch-2.log" 2>&1; then
+      cat "$E2E_DIR/batch-2.log" >&2
+      fail "batch: clips failed"
+    fi
+    for n in 01 02; do
+      [[ -s "$E2E_DIR/prism-clips/e2e-batch-$n/ready-to-upload/e2e-batch-$n.mp4" ]] || fail "batch: clip $n not delivered"
+    done
+    set +e
+    "${PRISM[@]}" batch e2e-batch-again --source "$CLIP_DIR/long.mp4" --count 1 --min-sec 2 --max-sec 12 \
+      --whisper-model tiny >"$E2E_DIR/batch-3.log" 2>&1
+    set -e
+    [[ "$(grep -c 'already clipped from this source' "$E2E_DIR/batch-3.log")" -eq 2 ]] \
+      || { cat "$E2E_DIR/batch-3.log" >&2; fail "batch: a second batch did not exclude the clipped sections"; }
+    echo "OK: prism.py batch -> 2 clips delivered, re-batch skips their sections"
   else
     echo "SKIP: clip e2e needs macOS 'say' and the 'whisper' CLI (pipx install openai-whisper)"
   fi
