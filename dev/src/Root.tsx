@@ -44,8 +44,9 @@ const dioramaCover: DioramaCoverProps = {
 
 const CasefileStory: React.FC = () => <PrismCasefileStory {...casefilePlan} />;
 const CasefileCover: React.FC = () => <PrismCasefileCover {...casefileCover} />;
-const CasefileFrontpage: React.FC = () => <PrismCasefileCover {...casefileCover} coverStyle="archive-frontpage" />;
+const CasefileFrontpage: React.FC = () => <PrismCasefileCover {...casefileCover} coverStyle="archive-frontpage" heroImageSrc="evidence/hero.png" />;
 const CasefilePoster: React.FC = () => <PrismCasefileCover {...casefileCover} coverStyle="fullbleed-poster" />;
+const CasefileBoardNoCards: React.FC = () => <PrismCasefileCover {...casefileCover} cards={undefined} links={undefined} />;
 const DioramaStory: React.FC = () => <PrismDioramaStory {...dioramaPlan} />;
 const DioramaCover: React.FC = () => <PrismDioramaCover {...dioramaCover} />;
 const Visual3D: React.FC = () => <Prism3DVisual kind="bar-chart" values={[0.3, 0.55, 0.8, 0.62]} />;
@@ -73,6 +74,7 @@ export const RemotionRoot: React.FC = () => (
     <Still id="CasefileFrontpageThumb" component={CasefileFrontpage} width={1280} height={720} />
     <Still id="CasefilePosterVertical" component={CasefilePoster} width={1080} height={1920} />
     <Still id="CasefilePosterThumb" component={CasefilePoster} width={1280} height={720} />
+    <Still id="CasefileBoardNoCards" component={CasefileBoardNoCards} width={1080} height={1920} />
     <Composition
       id="DioramaVertical"
       component={DioramaStory}

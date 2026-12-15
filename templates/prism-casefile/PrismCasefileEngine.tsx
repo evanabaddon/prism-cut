@@ -35,7 +35,6 @@ import type {
   CasefileScenePlan,
   CasefileVideoPlan,
   CasefileWord,
-  EvidenceCardSpec,
 } from "./types";
 
 const CasefileSceneWrapper: React.FC<{
@@ -521,12 +520,6 @@ export const PrismCasefileStory: React.FC<CasefileVideoPlan> = ({
   );
 };
 
-const DEFAULT_COVER_CARDS: EvidenceCardSpec[] = [
-  { id: "c1", label: "Sinyal Terakhir", tag: "02:14 WIB", icon: "signal", x: 28, y: 34, rotate: -6 },
-  { id: "c2", label: "Berkas Tertutup", tag: "ARSIP", icon: "document", x: 72, y: 28, rotate: 5, highlight: true },
-  { id: "c3", label: "Lokasi Kosong", tag: "TITIK B", icon: "location", x: 52, y: 68, rotate: -2 },
-];
-
 /**
  * Multi-Style Documentary Cover & YouTube 16:9 Thumbnail Still
  * Auto-adapts to BOTH 9:16 Shorts Cover (1080x1920) AND 16:9 YouTube Thumbnail (1280x720 / 1920x1080)!
@@ -541,12 +534,14 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
   accentColor,
   secondaryColor,
   heroImageSrc,
-  cards = DEFAULT_COVER_CARDS,
-  links = [
-    ["c1", "c2"],
-    ["c2", "c3"],
-  ],
+  cards = [],
+  links = [],
 }) => {
+  // Never invent content: an evidence board without story cards, or a front page without its photo,
+  // falls back to the poster layout instead of empty placeholders.
+  const missingContent =
+    (coverStyle === "evidence-board" && cards.length === 0) || (coverStyle === "archive-frontpage" && !heroImageSrc);
+  const layout = missingContent ? "fullbleed-poster" : coverStyle;
   const { width, height } = useVideoConfig();
   const isLandscape = width > height;
   const s = isLandscape ? height / 720 : width / 720;
@@ -555,7 +550,7 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
   const secondary = secondaryColor ?? theme.secondary;
 
   // LAYOUT 2: Full-Bleed Cinema Poster (9:16 Centered Monument; 16:9 High-CTR Left-Text / Right-Hero YouTube Thumbnail)
-  if (coverStyle === "fullbleed-poster") {
+  if (layout === "fullbleed-poster") {
     return (
       <AbsoluteFill style={{ backgroundColor: theme.bgBase }}>
         {heroImageSrc ? (
@@ -724,7 +719,7 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
   }
 
   // LAYOUT 3: Classic Archival Newspaper / Manuscript Front Page Cover (9:16 Vertical & 16:9 2-Column)
-  if (coverStyle === "archive-frontpage") {
+  if (layout === "archive-frontpage") {
     return (
       <AbsoluteFill style={{ backgroundColor: theme.bgBase, alignItems: "center", justifyContent: "center" }}>
         <NoirBackdrop frame={28} theme={theme} accent={accent} secondary={secondary} />
@@ -757,7 +752,7 @@ export const PrismCasefileCover: React.FC<CasefileCoverProps> = ({
               letterSpacing: "0.1em",
             }}
           >
-            <span>{caseDateline ?? "ARSIP SEJARAH"}</span>
+            <span>{caseDateline ?? ""}</span>
             <span style={{ color: accent }}>EDISI KHUSUS</span>
           </div>
 

@@ -117,6 +117,8 @@ CASEFILE_KINDS = {
 
 # OPEN: extra keys allowed (Whisper/edge-tts captions also carry timestampMs, confidence).
 OPEN = "__open__"
+# Required lists that may legitimately be empty (an empty diorama stage, a plan with captions in a separate file).
+ALLOW_EMPTY_LISTS = {"captions", "characters", "links", "scenes"}
 WORD = {"text": (STR, True), "startMs": (NUM, True), "endMs": (NUM, True), OPEN: (None, False)}
 
 CASEFILE_SCENE = {
@@ -233,6 +235,8 @@ def check_object(obj: object, spec: dict, path: str, rep: Report) -> bool:
                 rep.error(f"{path}.{name}", "missing required field")
             continue
         check_value(obj[name], kind, f"{path}.{name}", rep)
+        if required and obj[name] == [] and name not in ALLOW_EMPTY_LISTS:
+            rep.error(f"{path}.{name}", "must not be empty (engines never invent placeholder content)")
     if open_spec:
         return True
     for name in obj:

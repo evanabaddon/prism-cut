@@ -32,7 +32,7 @@ for script in "$ROOT"/scripts/*.py; do
 done
 echo "OK: $(ls "$ROOT"/scripts/*.py | wc -l | tr -d ' ') scripts"
 
-step "2/7 Fixture audio: 9s silent narration"
+step "2/7 Fixtures: 9s silent narration + hero photo"
 mkdir -p "$DEV_DIR/public/audio"
 "$PY" -I - "$DEV_DIR/public/audio/narration.wav" <<'PYEOF'
 import sys, wave
@@ -43,6 +43,17 @@ with wave.open(sys.argv[1], "wb") as wf:
     wf.writeframes(b"\x00\x00" * 48000 * 9)
 PYEOF
 echo "OK: dev/public/audio/narration.wav"
+mkdir -p "$DEV_DIR/public/evidence"
+"$PY" -I - "$DEV_DIR/public/evidence/hero.png" <<'PYEOF'
+import struct, sys, zlib
+w, h = 320, 240
+rows = b"".join(b"\x00" + bytes(v for x in range(w) for v in (40 + x * 120 // w, 34 + y * 60 // h, 28)) for y in range(h))
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PYEOF
+echo "OK: dev/public/evidence/hero.png"
 
 step "3/7 Plan validator"
 for plan in "$DEV_DIR"/fixtures/*.plan.json; do
@@ -73,7 +84,7 @@ if [[ "$RENDER" -eq 0 ]]; then
 else
   mkdir -p "$DEV_DIR/out"
   cd "$DEV_DIR"
-  for comp in CasefileVertical:150 CasefileWide:150 CasefileCover:0 CasefileFrontpageVertical:0 CasefileFrontpageThumb:0 CasefilePosterVertical:0 CasefilePosterThumb:0 DioramaVertical:60 DioramaCover:0 Visual3D:60; do
+  for comp in CasefileVertical:150 CasefileWide:150 CasefileCover:0 CasefileFrontpageVertical:0 CasefileFrontpageThumb:0 CasefilePosterVertical:0 CasefilePosterThumb:0 CasefileBoardNoCards:0 DioramaVertical:60 DioramaCover:0 Visual3D:60; do
     id="${comp%%:*}"
     frame="${comp##*:}"
     rm -f "out/$id.png"
