@@ -1062,11 +1062,84 @@ def source_uploader(p: Project) -> str | None:
     return uploader.strip() if isinstance(uploader, str) and uploader.strip() else None
 
 
+PROBE_FPS = 4
+PROBE_SIZE = (32, 18)
+CUT_GAP = 24.0
+SAME_SHOT_GAP = 16.0
+
+
+def probe_luma(video: Path) -> list[bytes]:
+    """Tiny grayscale frames, PROBE_FPS per second: enough to see camera cuts and tell the shots apart."""
+    w, h = PROBE_SIZE
+    proc = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(video),
+         "-vf", f"fps={PROBE_FPS},scale={w}:{h},format=gray", "-f", "rawvideo", "-"],
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        print(f"  shot probe failed ({proc.stderr.decode(errors='replace').strip()[-200:]})")
+        return []
+    size = w * h
+    return [proc.stdout[i:i + size] for i in range(0, len(proc.stdout) - size + 1, size)]
+
+
+def luma_gap(a: bytes | list[float], b: bytes | list[float]) -> float:
+    return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+
+
+def subject_window(frames: list[bytes], kept: list[tuple[float, float]]) -> tuple[float, float, float] | None:
+    """(start, span, share) of the longest kept stretch of the camera angle on screen most of the clip.
+
+    A podcast cuts to whoever carries the conversation, so the angle with the most kept screen time is the
+    clip's subject; the opening seconds often show the host asking. None for a single-angle video.
+    """
+    if not frames or not kept:
+        return None
+    shots, start = [], 0
+    for i in range(1, len(frames) + 1):
+        if i == len(frames) or luma_gap(frames[i - 1], frames[i]) > CUT_GAP:
+            shots.append((start, i))
+            start = i
+    angles: list[tuple[list[float], list[tuple[float, float]]]] = []
+    for a, b in shots:
+        mean = [sum(col) / (b - a) for col in zip(*frames[a:b])]
+        span = (a / PROBE_FPS, b / PROBE_FPS)
+        for signature, spans in angles:
+            if luma_gap(signature, mean) < SAME_SHOT_GAP:
+                spans.append(span)
+                break
+        else:
+            angles.append((mean, [span]))
+    if len(angles) < 2:
+        return None
+
+    def pieces(spans: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        return [(max(a, ka), min(b, kb)) for a, b in spans for ka, kb in kept if min(b, kb) > max(a, ka)]
+
+    weights = [sum(b - a for a, b in pieces(spans)) for _, spans in angles]
+    total = sum(weights)
+    best = max(range(len(angles)), key=weights.__getitem__)
+    if not total or not pieces(angles[best][1]):
+        return None
+    a, b = max(pieces(angles[best][1]), key=lambda piece: piece[1] - piece[0])
+    margin = min(0.3, (b - a) / 4)
+    return a + margin, min(8.0, b - a - 2 * margin), weights[best] / total
+
+
 def extract_cover_frame(p: Project, timeline: dict) -> str | None:
-    """Most representative frame (ffmpeg `thumbnail`) from the opening seconds the viewer actually sees."""
+    """Most representative frame (ffmpeg `thumbnail`) of the clip's subject: the longest kept stretch of the
+    camera angle on screen most of the clip, else the opening seconds the viewer actually sees."""
     first = timeline["segments"][0]
     start = float(first.get("sourceStartMs", first["trimBeforeFrames"] * 1000 / FPS)) / 1000
     span = min(8.0, max(1.0, first["durationInFrames"] / FPS))
+    kept = [
+        (float(seg["sourceStartMs"]) / 1000, float(seg["sourceEndMs"]) / 1000)
+        for seg in timeline["segments"] if "sourceStartMs" in seg and "sourceEndMs" in seg
+    ]
+    subject = subject_window(probe_luma(p.public / "raw-clean.mp4"), kept)
+    if subject and subject[1] >= 0.5:
+        start, span, share = subject
+        print(f"  cover frame from the main camera angle ({share:.0%} of the clip), {start:.1f}-{start + span:.1f}s")
     target = p.public / "cover-frame.jpg"
     proc = subprocess.run(
         ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{span:.3f}",

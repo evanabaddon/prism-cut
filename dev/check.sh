@@ -77,6 +77,33 @@ if not want <= got or got & noise:
     sys.exit(1)
 print(f"OK: whisper prompt keeps names, drops sentence starters ({prompt})")
 PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "prism.py: cover frame picks the clip's main camera angle"
+import subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import prism
+out = Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+host, guest = "testsrc2=s=320x180:r=25", "smptehdbars=s=320x180:r=25"
+cuts = [(host, 3), (guest, 5), (host, 2), (guest, 4)]
+args = [a for src, sec in cuts for a in ("-f", "lavfi", "-i", f"{src}:d={sec}")]
+concat = "".join(f"[{i}:v]" for i in range(len(cuts))) + f"concat=n={len(cuts)}:v=1"
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *args, "-filter_complex", concat, "-pix_fmt", "yuv420p", str(out / "angles.mp4")], check=True)
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"{host}:d=6", "-pix_fmt", "yuv420p", str(out / "one-angle.mp4")], check=True)
+pick = prism.subject_window(prism.probe_luma(out / "angles.mp4"), [(0.0, 14.0)])
+if not pick or not (3.0 <= pick[0] < 3.6 and pick[0] + pick[1] <= 8.0 and abs(pick[2] - 9 / 14) < 0.05):
+    print(f"expected the 3-8s guest shot (9/14 of the clip), got {pick}", file=sys.stderr)
+    sys.exit(1)
+trimmed = prism.subject_window(prism.probe_luma(out / "angles.mp4"), [(0.0, 1.0), (6.0, 14.0)])
+if not trimmed or not 10.0 <= trimmed[0] < 10.6:
+    print(f"with 1-6s cut away the longest guest stretch left is 10-14s, got {trimmed}", file=sys.stderr)
+    sys.exit(1)
+single = prism.subject_window(prism.probe_luma(out / "one-angle.mp4"), [(0.0, 6.0)])
+if single is not None:
+    print(f"a single-angle video keeps the opening frame, got {single}", file=sys.stderr)
+    sys.exit(1)
+print(f"OK: cover frame follows the main camera angle ({pick[0]:.2f}s +{pick[1]:.2f}s, {pick[2]:.0%})")
+PYCHECK
 
 step "2/7 Fixtures: 9s silent narration, hero photo, 12s talking-head clip + cover frame"
 mkdir -p "$DEV_DIR/public/audio"
