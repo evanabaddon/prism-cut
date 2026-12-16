@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Audio, OffthreadVideo, Sequence, staticFile, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { clipSafeZone, resolveClipTheme } from "./ClipTheme";
 import {
   ClipCalloutCard,
@@ -22,6 +22,18 @@ interface PlacedCallout extends ClipCallout {
   from: number;
   frames: number;
 }
+
+const TEASER_FLASH_FRAMES = 11;
+
+/** White flash on the cut from the teaser into the clip's real opening. */
+const TeaserFlash: React.FC = () => {
+  const frame = useCurrentFrame();
+  const opacity = interpolate(frame, [0, 3, TEASER_FLASH_FRAMES], [0, 0.75, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  return <AbsoluteFill style={{ backgroundColor: "#fff", opacity, pointerEvents: "none" }} />;
+};
 
 /** Resolves each callout to edited-timeline frames; cue-anchored callouts follow the spoken word. */
 export function placeCallouts(callouts: ClipCallout[], cues: ClipVisualCue[], total: number): PlacedCallout[] {
@@ -67,7 +79,8 @@ export const PrismClipStory: React.FC<ClipStoryProps> = ({
   const { fps, width, height } = useVideoConfig();
   const theme = resolveClipTheme(themePreset, customPrimaryColor, customSecondaryColor);
   const zone = clipSafeZone(width, height);
-  const hookFrames = Math.min(totalDurationInFrames, Math.round(hookDurationSec * fps));
+  const teaserFrames = segments.find((seg) => seg.teaser)?.durationInFrames ?? 0;
+  const hookFrames = Math.min(totalDurationInFrames - teaserFrames, Math.round(hookDurationSec * fps));
   const ctaFrames = Math.min(Math.round(2.5 * fps), Math.floor(totalDurationInFrames / 3));
   const creditFrames = Math.min(Math.round(5 * fps), totalDurationInFrames);
   const placed = placeCallouts(callouts, visualCues, totalDurationInFrames);
@@ -112,8 +125,15 @@ export const PrismClipStory: React.FC<ClipStoryProps> = ({
         wordsPerPage={wordsPerPage}
       />
 
-      {hookTitle?.trim() ? (
-        <Sequence from={0} durationInFrames={hookFrames}>
+      {teaserFrames > 0 ? (
+        <Sequence from={Math.max(0, teaserFrames - 3)} durationInFrames={TEASER_FLASH_FRAMES}>
+          <TeaserFlash />
+          {enableSfx ? <Audio src={staticFile("sfx/whoosh.wav")} volume={0.26} /> : null}
+        </Sequence>
+      ) : null}
+
+      {hookTitle?.trim() && hookFrames > 0 ? (
+        <Sequence from={teaserFrames} durationInFrames={hookFrames}>
           <ClipHookBanner text={hookTitle.trim()} theme={theme} zone={zone} />
           {enableSfx ? <Audio src={staticFile("sfx/whoosh.wav")} volume={0.3} /> : null}
         </Sequence>

@@ -130,6 +130,7 @@ def build_timeline_segments(
     fps: int,
     transition_frames: int,
     intro_frames: int = 0,
+    teaser_ms: tuple[float, float] | None = None,
 ) -> tuple[list[dict], int]:
     if cuts_path and cuts_path.exists():
         cuts_data = json.loads(cuts_path.read_text(encoding="utf-8"))
@@ -147,6 +148,14 @@ def build_timeline_segments(
                 "durationInFrames": dur_frames,
                 "punchZoom": False,
             }
+        ]
+
+    if teaser_ms:
+        start_frame = int(round(teaser_ms[0] / 1000.0 * fps))
+        end_frame = int(round(teaser_ms[1] / 1000.0 * fps))
+        raw_segs = [
+            {"trimBeforeFrames": start_frame, "durationInFrames": max(1, end_frame - start_frame), "teaser": True},
+            *raw_segs,
         ]
 
     mapped: list[dict] = []
@@ -176,6 +185,8 @@ def build_timeline_segments(
                 "punchZoom": bool(seg.get("punchZoom", False)),
             }
         )
+        if seg.get("teaser"):
+            mapped[-1]["teaser"] = True
         edited_cursor_frame = edited_end_frame
 
     total_frames = mapped[-1]["editedEndFrame"] if mapped else max(0, int(intro_frames))
@@ -208,7 +219,7 @@ def remap_captions(captions: list[dict], segments: list[dict], fps: int) -> list
                 continue  # Word fell inside a cut silence gap
             ed_start = max(0.0, ed_mid - (src_end - src_start) * 0.5)
 
-        seg = segments[seg_idx]  # type: ignore[index]
+        seg = next(sg for sg in segments if sg["index"] == seg_idx)
         word_dur = max(60.0, src_end - src_start)
         ed_end = min(seg["editedEndMs"], ed_start + word_dur)
         if ed_end <= ed_start:
@@ -342,6 +353,11 @@ def main() -> int:
         help="Optional hook-tts.json from generate_hook_tts.py (auto-sets intro frames & prepends hook captions)",
     )
     parser.add_argument(
+        "--teaser",
+        default=None,
+        help="Cold-open teaser 'START_MS-END_MS' of the source video: that line plays first, then the clip from the top",
+    )
+    parser.add_argument(
         "--anchor",
         action="append",
         default=[],
@@ -386,21 +402,41 @@ def main() -> int:
                 }
             )
 
+    teaser_ms = None
+    if args.teaser:
+        try:
+            teaser_ms = tuple(float(v) for v in args.teaser.split("-", 1))
+        except ValueError:
+            teaser_ms = None
+        if teaser_ms is None or len(teaser_ms) != 2 or not 0 <= teaser_ms[0] < teaser_ms[1]:
+            print(f"Error: --teaser must be START_MS-END_MS, got {args.teaser!r}", file=sys.stderr)
+            return 1
+
     segments, total_frames = build_timeline_segments(
-        args.cuts, captions, vid_dur, args.fps, args.transition_frames, intro_frames=intro_frames
+        args.cuts, captions, vid_dur, args.fps, args.transition_frames, intro_frames=intro_frames, teaser_ms=teaser_ms
     )
-    main_synced_captions = remap_captions(captions, segments, args.fps)
+    body = [seg for seg in segments if not seg.get("teaser")]
+    main_synced_captions = remap_captions(captions, body, args.fps)
+    teaser_captions: list[dict] = []
+    if teaser_ms:
+        teaser_seg = [seg for seg in segments if seg.get("teaser")]
+        inside = [c for c in captions if teaser_ms[0] - 60 <= float(c.get("startMs", 0)) < teaser_ms[1]]
+        teaser_captions = [{**c, "teaser": True} for c in remap_captions(inside, teaser_seg, args.fps)]
     # Resolve 3D/visual anchors against main podcast speech (shifted by intro_frames!)
     visual_cues = resolve_word_anchors(
         args.anchor, main_synced_captions, total_frames, args.fps, lead_sec=args.anchor_lead
     )
-    all_captions = hook_captions + main_synced_captions
+    all_captions = hook_captions + teaser_captions + main_synced_captions
 
     payload = {
         "fps": args.fps,
         "transitionFrames": args.transition_frames,
         "introFrames": intro_frames,
         "hookColdOpen": hook_meta,
+        "teaser": (
+            {"startMs": teaser_ms[0], "endMs": teaser_ms[1], "durationInFrames": segments[0]["durationInFrames"]}
+            if teaser_ms else None
+        ),
         "totalDurationInFrames": total_frames,
         "totalDurationSec": round(total_frames / args.fps, 3),
         "videoSyncHealth": video_health,
@@ -423,7 +459,8 @@ def main() -> int:
 
     matched_count = sum(1 for c in visual_cues if c.get("matched"))
     print(
-        f"Synced {len(main_synced_captions)}/{len(captions)} main words (+{len(hook_captions)} hook words, introOffset={intro_frames}f) "
+        f"Synced {len(main_synced_captions)}/{len(captions)} main words (+{len(hook_captions)} hook words, "
+        f"+{len(teaser_captions)} teaser words, introOffset={intro_frames}f) "
         f"across {len(segments)} segment(s) ({total_frames} frames @ {args.fps}fps), "
         f"{matched_count}/{len(visual_cues)} visual/3D anchors locked -> {args.out}"
     )
