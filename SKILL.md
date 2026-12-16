@@ -106,7 +106,7 @@ Manual steps (what the clip engine runs), per the [Long-Form Clipper Guide](./re
    ```bash
    python "<SKILL_DIR>/scripts/smart_crop.py" "public/raw.mp4" --mode auto --out-track "src/data/cropTrack.json" --out-video "public/raw-vertical.mp4"
    ```
-   - Automatically detects 1 speaker (`face-track` smooth crop when `opencv-python` is installed) or 2 simultaneous speakers (`podcast-split` top/bottom split-screen via pure FFmpeg).
+   - With `opencv-python` (`<5`), `auto` decides per camera shot: a wide two-shot (two animated faces seen through most of the shot, at least a quarter of the frame apart; a third false face no longer hides it) becomes a top/bottom split framed on those two faces, and every other shot follows the active speaker frame by frame (`cropTrack.json` keyframes). `selectedMode` reports `podcast-split` (all shots split), `shot-aware` (mixed) or `face-track` (none). `--mode face-track` never splits; without OpenCV it falls back to a center crop.
 5. **Continue into Workflow A (Step 1–7)** using `public/raw-vertical.mp4` (or `public/raw.mp4` + `cropTrack.json`), then generate the cover still (`npx remotion still PrismCover out/cover.png`) and `out/publish-kit.md`!
 
 ---

@@ -77,6 +77,50 @@ if not want <= got or got & noise:
     sys.exit(1)
 print(f"OK: whisper prompt keeps names, drops sentence starters ({prompt})")
 PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "smart_crop.py: shot-aware reframe"
+import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import smart_crop as sc
+out = Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+env = {"lt": lambda a, b: float(a < b), "gte": lambda a, b: float(a >= b), "between": lambda t, a, b: float(a <= t <= b)}
+value = lambda expr, t: eval(expr, {"__builtins__": {}}, {**env, "t": t})
+line = sc._linear_expr([(0.0, 100.0), (2.0, 100.0), (2.995, 100.0), (3.0, 700.0), (5.0, 300.0)])
+want = {0.0: 100, 1.0: 100, 2.5: 100, 3.0: 700, 4.0: 500, 5.0: 300, 9.0: 300}
+bad = {t: value(line, t) for t, v in want.items() if abs(value(line, t) - v) > 0.5}
+step = sc._step_expr([(1.0, 2.0, 50.0), (4.0, 6.0, 80.0)], 10.0)
+bad.update({f"step@{t}": value(step, t) for t, v in {0.5: 10, 1.5: 50, 3.0: 10, 5.0: 80, 7.0: 10}.items() if abs(value(step, t) - v) > 0.01})
+if bad:
+    print(f"crop expressions off: {bad}", file=sys.stderr)
+    sys.exit(1)
+src = out / "wide.mp4"
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=25:d=4",
+                "-f", "lavfi", "-i", "sine=f=440:d=4", "-shortest", "-pix_fmt", "yuv420p", str(src)], check=True)
+pair = [{"cx": 0.25, "cy": 0.3, "faceH": 0.12}, {"cx": 0.78, "cy": 0.3, "faceH": 0.12}]
+track = {
+    "shots": [
+        {"startSec": 0.0, "endSec": 1.8, "layout": "track"},
+        {"startSec": 2.0, "endSec": 3.8, "layout": "split", "splitPair": pair},
+    ],
+    "keyframes": [{"timeSec": 0.0, "cropX": 0}, {"timeSec": 1.8, "cropX": 400}, {"timeSec": 4.0, "cropX": 400}],
+}
+vertical = out / "vertical.mp4"
+sc.render_shot_aware(src, vertical, track, 540, 960, 30)
+probe = sc.probe_video(vertical)
+if (probe["width"], probe["height"]) != (540, 960) or abs(probe["durationSec"] - 4.0) > 0.15 or not probe["hasAudio"]:
+    print(f"shot-aware render: {probe}", file=sys.stderr)
+    sys.exit(1)
+rows = []
+for t in (0.5, 3.0):
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", str(t), "-i", str(vertical), "-frames:v", "1",
+                          "-vf", "crop=540:6:0:477,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+    rows.append(sum(raw) / len(raw))
+if not rows[1] < 20 < rows[0]:
+    print(f"the split shot should show the dark divider mid-frame (row brightness {rows})", file=sys.stderr)
+    sys.exit(1)
+print("OK: smart_crop.py tracks keyframes per frame and splits wide two-shots")
+PYCHECK
 "$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "prism.py: cover frame picks the clip's main camera angle"
 import subprocess, sys
 from pathlib import Path

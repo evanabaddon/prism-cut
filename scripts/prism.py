@@ -870,15 +870,23 @@ def stage_source(p: Project, _args) -> str:
         fp = fingerprint(cfg["url"], section, cfg["aspect"], cfg["cropMode"])
         if skip(p, "source", fp, outputs=[p.public / cfg.get("workingVideo", "raw.mp4")]):
             return fp
-        for old in p.public.glob("raw.*"):
-            old.unlink()
-        run(py("fetch_media.py", cfg["url"], "--section", section, "--out-dir", p.public, "--filename", "raw"))
-        meta = p.public / "raw.meta.json"
-        if meta.exists():
-            shutil.move(str(meta), str(p.raw / "episode.meta.json"))
+        wanted = f"{cfg['url']} {section}"
         source = next((f for f in sorted(p.public.glob("raw.*")) if f.suffix.lower() in VIDEO_EXTS), None)
-        if source is None:
-            raise StageError("section download produced no video file in public/")
+        if source is not None and cfg.get("downloadedSection") == wanted:
+            print(f"  reusing public/{source.name} (already downloaded for this section)")
+        else:
+            for old in p.public.glob("raw.*"):
+                old.unlink()
+            cfg.pop("downloadedSection", None)
+            run(py("fetch_media.py", cfg["url"], "--section", section, "--out-dir", p.public, "--filename", "raw"))
+            meta = p.public / "raw.meta.json"
+            if meta.exists():
+                shutil.move(str(meta), str(p.raw / "episode.meta.json"))
+            source = next((f for f in sorted(p.public.glob("raw.*")) if f.suffix.lower() in VIDEO_EXTS), None)
+            if source is None:
+                raise StageError("section download produced no video file in public/")
+            cfg["downloadedSection"] = wanted
+            p.save()
     else:
         source = p.dir / cfg["source"]
         fp = fingerprint(media(source), cfg["aspect"], cfg["cropMode"])

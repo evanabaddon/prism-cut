@@ -12,6 +12,8 @@ v2.0 Active-Speaker Tracking Engine:
   - Tripod-Locked Framing + Hysteresis: Holds rock-steady on the active speaker's median X with a
     minimum hold duration (`--min-hold 2.4s`), switching via a crisp 0.35s S-curve glide (or instant
     snap-cut with `--switch-style cut`) only when another speaker genuinely takes over.
+  - Shot-Aware Render: the crop follows the keyframes frame by frame (one ffmpeg pass), and wide two-shots
+    switch to a top/bottom split framed on those two faces.
   - Zero-Drift CFR Output: `--out-video` enforces 30fps CFR, `-g 30`, and `PTS=0` timestamp reset.
 """
 
@@ -66,6 +68,7 @@ def probe_video(video_path: Path) -> dict:
         "height": height,
         "fps": round(fps, 3),
         "durationSec": round(duration, 4),
+        "hasAudio": any(st.get("codec_type") == "audio" for st in data.get("streams", [])),
     }
 
 
@@ -355,6 +358,8 @@ def analyze_faces_opencv(
                     "slotId": len(live_slots),
                     "cx": clamp_cx(sl["meanCx"]),
                     "rawCx": round(sl["meanCx"], 4),
+                    "rawCy": round(sl["meanCy"], 4),
+                    "faceH": med_h / ana_h,
                     "box": [med_x, med_y, med_w, med_h],
                     "hits": len(sl["boxes"]),
                     "meanEnergy": round(float(np.mean(raw_energies)), 3),
@@ -362,9 +367,23 @@ def analyze_faces_opencv(
                 }
             )
 
-        # Count 2-speaker wide ratio cleanly using verified live human slots
-        if len(live_slots) == 2 and abs(live_slots[0]["rawCx"] - live_slots[1]["rawCx"]) >= 0.25:
+        # A wide two-shot: the two faces detected most steadily through the shot, far apart (a listener sits still,
+        # so motion energy only breaks ties). A third slot (a lamp, a cup, a passer-by) no longer hides it, and the
+        # split frames those two faces.
+        steady = [sl for sl in live_slots if sl["hits"] >= 0.25 * len(group)]
+        pairs = [
+            (a, b) for i, a in enumerate(steady) for b in steady[i + 1:] if abs(a["rawCx"] - b["rawCx"]) >= 0.25
+        ]
+        pair = max(
+            pairs, key=lambda ab: (ab[0]["hits"] + ab[1]["hits"], ab[0]["meanEnergy"] + ab[1]["meanEnergy"]), default=None
+        )
+        split_pair = None
+        if pair is not None:
             two_speaker_samples += len(group)
+            left, right = sorted(pair, key=lambda sl: sl["rawCx"])
+            split_pair = [
+                {"cx": sl["rawCx"], "cy": sl["rawCy"], "faceH": round(sl["faceH"], 4)} for sl in (left, right)
+            ]
 
         if not live_slots:
             # No live human detected in this shot -> hold clean center or previous shot position
@@ -382,6 +401,7 @@ def analyze_faces_opencv(
                     "durationSec": round(shot_dur, 2),
                     "liveSpeakers": 0,
                     "switches": 0,
+                    "layout": "track",
                 }
             )
             continue
@@ -468,10 +488,15 @@ def analyze_faces_opencv(
                 "durationSec": round(shot_dur, 2),
                 "liveSpeakers": len(live_slots),
                 "speakerSlots": [
-                    {"slotId": sl["slotId"], "cx": round(sl["cx"], 3), "meanEnergy": sl["meanEnergy"]}
+                    {
+                        "slotId": sl["slotId"], "cx": round(sl["cx"], 3), "rawCx": sl["rawCx"], "rawCy": sl["rawCy"],
+                        "hits": sl["hits"], "meanEnergy": sl["meanEnergy"],
+                    }
                     for sl in live_slots
                 ],
                 "switches": switches_in_shot,
+                "layout": "split" if split_pair else "track",
+                **({"splitPair": split_pair} if split_pair else {}),
             }
         )
 
@@ -482,7 +507,9 @@ def analyze_faces_opencv(
     two_speaker_ratio = two_speaker_samples / total_samples if total_samples > 0 else 0.0
     return {
         "twoSpeakerRatio": round(two_speaker_ratio, 3),
-        "recommendedMode": "podcast-split" if two_speaker_ratio >= 0.55 else "face-track",
+        "recommendedMode": (
+            "podcast-split" if two_speaker_ratio >= 0.95 else "shot-aware" if two_speaker_ratio > 0 else "face-track"
+        ),
         "shots": shots_summary,
         "keyframes": keyframes,
     }
@@ -544,6 +571,104 @@ def render_podcast_split(
     proc = run_cmd(cmd)
     if proc.returncode != 0:
         raise RuntimeError(f"FFmpeg podcast-split failed:\n{proc.stderr[-600:]}")
+
+
+def _linear_expr(points: list[tuple[float, float]]) -> str:
+    """ffmpeg expression of t: straight lines between (time, value) points, flat before the first and after the last."""
+    pts: list[tuple[float, float]] = []
+    for t, v in sorted(points, key=lambda p: p[0]):
+        if pts and t <= pts[-1][0]:
+            pts[-1] = (pts[-1][0], v)
+        else:
+            pts.append((t, v))
+    if len(pts) == 1:
+        return f"{pts[0][1]:.2f}"
+    terms = [f"lt(t,{pts[0][0]:.3f})*{pts[0][1]:.2f}"]
+    for (t0, v0), (t1, v1) in zip(pts, pts[1:]):
+        slope = (v1 - v0) / (t1 - t0)
+        terms.append(f"gte(t,{t0:.3f})*lt(t,{t1:.3f})*({v0:.2f}+{slope:.4f}*(t-{t0:.3f}))")
+    terms.append(f"gte(t,{pts[-1][0]:.3f})*{pts[-1][1]:.2f}")
+    return "+".join(terms)
+
+
+def _step_expr(spans: list[tuple[float, float, float]], default: float) -> str:
+    """ffmpeg expression of t: `value` inside each [start, end) span, `default` elsewhere."""
+    terms = [f"{default:.2f}"] + [
+        f"gte(t,{a:.3f})*lt(t,{b:.3f})*({v - default:.2f})" for a, b, v in spans if b > a and abs(v - default) > 0.005
+    ]
+    return "+".join(terms)
+
+
+def shot_spans(shots: list[dict]) -> list[tuple[float, float, dict]]:
+    """Each analysed shot as a [start, end) span, cut halfway between its first sample and the last of the shot before."""
+    spans = []
+    for i, shot in enumerate(shots):
+        start = 0.0 if i == 0 else (shots[i - 1]["endSec"] + shot["startSec"]) / 2
+        end = (shot["endSec"] + shots[i + 1]["startSec"]) / 2 if i + 1 < len(shots) else 1e9
+        spans.append((start, end, shot))
+    return spans
+
+
+def render_shot_aware(
+    video_path: Path,
+    out_mp4: Path,
+    track: dict,
+    out_width: int = 1080,
+    out_height: int = 1920,
+    target_fps: int = 30,
+    allow_split: bool = True,
+) -> None:
+    """One pass: the track crop follows the cropTrack keyframes; wide two-shots switch to a split of those two faces."""
+    meta = probe_video(video_path)
+    src_w, src_h = meta["width"], meta["height"]
+    crop_w = min(src_w, int(round(src_h * (out_width / out_height))))
+    keyframes = track.get("keyframes") or [{"timeSec": 0.0, "cropX": max(0, (src_w - crop_w) // 2)}]
+    x_expr = _linear_expr([(float(k["timeSec"]), float(k["cropX"])) for k in keyframes])
+    track_chain = f"crop={crop_w}:{src_h}:x='{x_expr}':y=0,scale={out_width}:{out_height}:flags=lanczos"
+
+    spans = [(a, b, shot) for a, b, shot in shot_spans(track.get("shots") or []) if shot.get("layout") == "split"]
+    if not allow_split or not spans:
+        graph = f"[0:v]setpts=PTS-STARTPTS,fps={target_fps},{track_chain}[v]"
+    else:
+        half_h = (out_height - 8) // 2
+        face = sorted(p["faceH"] for _a, _b, shot in spans for p in shot["splitPair"])[len(spans)]
+        ch = int(min(src_h, max(src_h * 0.45, face * src_h / 0.26)))
+        cw = int(round(ch * out_width / half_h))
+        if cw > src_w:
+            cw, ch = src_w, int(round(src_w * half_h / out_width))
+        ch -= ch % 2
+        cw -= cw % 2
+
+        def side(i: int) -> tuple[str, str]:
+            xs = [(a, b, min(max(0.0, shot["splitPair"][i]["cx"] * src_w - cw / 2), src_w - cw)) for a, b, shot in spans]
+            ys = [(a, b, min(max(0.0, shot["splitPair"][i]["cy"] * src_h - ch * 0.4), src_h - ch)) for a, b, shot in spans]
+            return _step_expr(xs, xs[0][2]), _step_expr(ys, ys[0][2])
+
+        (lx, ly), (rx, ry) = side(0), side(1)
+        enable = "+".join(f"between(t,{a:.3f},{min(b, 1e8) - 0.001:.3f})" for a, b, _shot in spans)
+        graph = (
+            f"[0:v]setpts=PTS-STARTPTS,fps={target_fps},split=3[tv][lv][rv];"
+            f"[tv]{track_chain}[trk];"
+            f"[lv]crop={cw}:{ch}:x='{lx}':y='{ly}',scale={out_width}:{half_h}:flags=lanczos,"
+            f"pad={out_width}:{half_h + 8}:0:0:color=#09090B[top];"
+            f"[rv]crop={cw}:{ch}:x='{rx}':y='{ry}',scale={out_width}:{half_h}:flags=lanczos[bot];"
+            f"[top][bot]vstack=inputs=2,pad={out_width}:{out_height}:0:0:color=#09090B[two];"
+            f"[trk][two]overlay=0:0:enable='{enable}'[v]"
+        )
+    audio = ["-map", "[a]", "-c:a", "aac", "-b:a", "192k"] if meta["hasAudio"] else []
+    if audio:
+        graph += ";[0:a]asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[a]"
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-fflags", "+genpts", "-i", str(video_path),
+        "-filter_complex", graph, "-map", "[v]", *audio,
+        "-r", str(target_fps), "-fps_mode", "cfr", "-c:v", "libx264", "-g", str(target_fps),
+        "-keyint_min", str(target_fps), "-crf", "20", "-pix_fmt", "yuv420p",
+        "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(out_mp4),
+    ]
+    proc = run_cmd(cmd)
+    if proc.returncode != 0:
+        raise RuntimeError(f"FFmpeg shot-aware crop failed:\n{proc.stderr[-600:]}")
 
 
 def render_center_or_weighted_crop(
@@ -714,7 +839,12 @@ def main() -> int:
         args.out_track.write_text(json.dumps(track_data, indent=2) + "\n", encoding="utf-8")
 
     if args.out_video:
-        if selected_mode == "podcast-split":
+        if track_data.get("shots") is not None and selected_mode in ("face-track", "shot-aware", "podcast-split"):
+            render_shot_aware(
+                args.video, args.out_video, track_data, args.width, args.height,
+                allow_split=args.mode != "face-track",
+            )
+        elif selected_mode == "podcast-split":
             render_podcast_split(args.video, args.out_video, args.width, args.height)
         else:
             cx = 0.5
