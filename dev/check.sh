@@ -117,6 +117,9 @@ if b["totalDurationInFrames"] != a["totalDurationInFrames"] + lead["durationInFr
 lines = prism.teaser_lines(a)
 if not lines or "stop" not in lines[0]["text"]:
     problems.append(f"teaser_lines picked {lines}")
+quote = prism.cover_quote(a)
+if quote != "nah terus gue stop minum total!":
+    problems.append(f"cover quote {quote!r}")
 if problems:
     print("; ".join(problems), file=sys.stderr)
     sys.exit(1)

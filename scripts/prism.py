@@ -1218,6 +1218,15 @@ def refresh_cover_frame(p: Project, timeline: dict) -> None:
         extract_cover_frame(p, timeline)
 
 
+def cover_quote(timeline: dict) -> str | None:
+    """The strongest teaser line, verbatim, when it carries an emphasis word or ends in ?/! and fits a cover card."""
+    for line in teaser_lines(timeline, top=1):
+        text = re.sub(r"\s+-(?=\w)", "-", line["text"]).strip(" ,")
+        if line["punch"] > 0 and len(text.split()) <= 10:
+            return text
+    return None
+
+
 def draft_clip_plan(p: Project, timeline: dict) -> tuple[dict, dict]:
     brand = load_brand(p)
     style = brand.get("style") or {}
@@ -1260,6 +1269,9 @@ def draft_clip_plan(p: Project, timeline: dict) -> tuple[dict, dict]:
         cover["highlightTail"] = tail
     if uploader:
         cover["eyebrow"] = uploader.upper()
+    quote = cover_quote(timeline)
+    if quote:
+        cover["quote"] = quote
     frame = extract_cover_frame(p, timeline)
     if frame:
         cover["frameFile"] = frame
@@ -1304,7 +1316,7 @@ def stage_clip_plan(p: Project, args) -> str:
             "Author the clip now in src/data/plan.json: hookTitle (what the speaker promises, 3-7 words), 0-3 callouts "
             "on the emphasis words / anchored cues above (cueId preferred; headline 2-6 words the speaker says), "
             "ctaText if wanted; a teaser {startMs, endMs} (one of the teaser lines above) only when the opening is a slow "
-            "lead-in; and the cover headline/highlightTail in src/data/cover.json. "
+            "lead-in; and the cover headline/highlightTail (+ optional quote: up to 12 words the speaker says) in src/data/cover.json. "
             "Never invent claims the speaker did not make. Then run again (or --accept-draft)."
         )
     if not p.cover_file.exists():
