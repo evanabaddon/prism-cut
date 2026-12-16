@@ -244,20 +244,54 @@ if got != want or [c["startMs"] for c in captions] != [i * 300 for i in range(le
     sys.exit(1)
 print(f"OK: caption names respelled by sound, common words kept ({len(fixes)} fixes)")
 PYCHECK
+"$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "prism.py: captions respelled from the episode subtitles"
+import sys
+sys.path.insert(0, sys.argv[1])
+import prism
+heard = [
+    ("Nyari", 0.4), (" setrub,", 0.49), (" gak", 0.5), (" tau", 0.6), (" asa", 0.5), (" murah", 0.5), (" gue", 0.9),
+    (" studio", 0.7), (" terus", 0.9), (" privasi", 0.5), (" mu.", 0.5), (" Terus", 0.9), (" mau", 0.95), (" lagi", 0.9),
+    (" korestral", 0.3),
+]
+said = ["Nyari", "stroke.", "enggak", "tahu", "asam", "urat", "gua", "studionya", "terus", "privasimu.", "Terus", "kamu",
+        "lagi", "kolesterol"]
+captions = [{"text": t, "startMs": i * 400, "endMs": i * 400 + 350, "timestampMs": i * 400 + 175, "confidence": c}
+            for i, (t, c) in enumerate(heard)]
+subs = [{"text": t, "start": i * 400 + 150} for i, t in enumerate(said[:13])] + [{"text": said[13], "start": 9000}]
+fixes = prism.fix_from_subtitles(captions, subs)
+text = [w["text"] for w in captions]
+want = ["Nyari", " stroke,", " gak", " tau", " asam", " urat", " gue", " studio", " terus", " privasimu.", " Terus",
+        " mau", " lagi", " korestral"]
+merged = captions[9]
+if text != want or (merged["startMs"], merged["endMs"]) != (3600, 4350) or captions[1]["startMs"] != 400:
+    print(f"got {text} {merged} {fixes}", file=sys.stderr)
+    sys.exit(1)
+heard = [" sebotol", " Wokok", " dan", " area", " terbentuk", " lah", " image", " gue", " udah", " bilang", " berkat", " kari"]
+said = ["sebotol", "rokok", "dan", "akhirnya", "terbentuklah", "image", "gue", "udah", "gua", "bilangin", "berkali-kali"]
+captions = [{"text": t, "startMs": i * 400, "endMs": i * 400 + 350, "timestampMs": i * 400 + 175, "confidence": 0.4}
+            for i, t in enumerate(heard)]
+fixes += prism.fix_from_subtitles(captions, [{"text": t, "start": i * 400} for i, t in enumerate(said)])
+text = [w["text"] for w in captions]
+want = [" sebotol", " rokok", " dan", " akhirnya", " terbentuklah", " image", " gue", " udah", " gue", " bilangin", " berkali-kali"]
+if text != want or [(w["startMs"], w["endMs"]) for w in captions[3:5]] != [(1200, 1550), (1600, 2350)]:
+    print(f"got {text} {captions[3:5]}", file=sys.stderr)
+    sys.exit(1)
+print(f"OK: captions respelled from the subtitles, slang and sure words kept ({len(fixes)} fixes)")
+PYCHECK
 "$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "process_captions.py: hyphenated words"
 import sys
 sys.path.insert(0, sys.argv[1])
 import process_captions as pc
-said = [" gue", " minum", " -minum", " kayak", " gini.", " -nah", " resting", " high", " -rate,", " Bener", " -bener"]
+said = [" gue", " minum", " -minum", " kayak", " gini.", " -nah", " resting", " high", " -rate,", " Bener", " -bener", " 64", " %", " kira", " %"]
 words = [{"text": t, "startMs": i * 300, "endMs": i * 300 + 250, "confidence": 0.9 - i / 100} for i, t in enumerate(said)]
 got = pc.join_hyphen_parts(words)
 text = [w["text"] for w in got]
-want = [" gue", " minum-minum", " kayak", " gini.", " -nah", " resting", " high-rate,", " Bener-bener"]
+want = [" gue", " minum-minum", " kayak", " gini.", " -nah", " resting", " high-rate,", " Bener-bener", " 64%", " kira", " %"]
 minum = got[1]
 if text != want or (minum["startMs"], minum["endMs"]) != (300, 850) or minum["confidence"] != words[2]["confidence"]:
     print(f"got {text} {minum}", file=sys.stderr)
     sys.exit(1)
-print("OK: process_captions.py glues Whisper's '-minum' parts onto the word before")
+print("OK: process_captions.py glues Whisper's '-minum' and '64 %' parts onto the word before")
 PYCHECK
 "$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "prism.py: cover frame picks the clip's main camera angle"
 import subprocess, sys

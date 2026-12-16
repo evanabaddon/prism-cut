@@ -54,12 +54,14 @@ def clean_token(text: str) -> str:
 
 def join_hyphen_parts(captions: list[dict]) -> list[dict]:
     """Whisper splits reduplication and compounds as "minum -minum" / "high -rate"; glue each "-part" back onto the
-    word before it so a caption page never starts with a stray "-minum"."""
+    word before it so a caption page never starts with a stray "-minum". A lone "%" after a number joins it too."""
     joined: list[dict] = []
     for item in captions:
         text = str(item.get("text", ""))
         prev = joined[-1] if joined else None
-        if prev is not None and re.match(r"-\w", text.strip()) and not re.search(r"[.,!?…:;]$", prev["text"].strip()):
+        hyphen = re.match(r"-\w", text.strip()) and not re.search(r"[.,!?…:;]$", prev["text"].strip()) if prev else False
+        percent = re.fullmatch(r"%[.,!?…:;]*", text.strip()) and re.search(r"\d$", prev["text"].strip()) if prev else False
+        if hyphen or percent:
             prev["text"] = prev["text"].rstrip() + text.strip()
             prev["endMs"] = max(prev.get("endMs", 0), item.get("endMs", 0))
             if "timestampMs" in prev:
