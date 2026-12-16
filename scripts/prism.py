@@ -41,10 +41,12 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
 from pathlib import Path
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -1001,6 +1003,59 @@ def whisper_prompt(p: Project) -> str | None:
     return ", ".join(seen)[:400] or None
 
 
+SOUND_SPELLINGS = (("ph", "f"), ("th", "t"), ("dh", "d"), ("kh", "k"), ("sh", "s"), ("ck", "k"), ("q", "k"),
+                   ("x", "ks"), ("z", "s"), ("v", "f"), ("y", "i"))
+
+
+def sound_key(text: str) -> str:
+    """Rough spoken form, so Zintia and Cynthia (or we're / weird) compare by sound, not spelling."""
+    key = re.sub(r"[^a-z]", "", text.lower())
+    for spelled, sound in SOUND_SPELLINGS:
+        key = key.replace(spelled, sound)
+    key = re.sub(r"c(?=[ei])", "s", key).replace("c", "k")
+    return re.sub(r"(.)\1+", r"\1", key)
+
+
+def fix_name_spellings(captions: list[dict], names: list[str]) -> list[tuple[str, str]]:
+    """Respell caption words that sound like a known name; Whisper's prompt only biases it toward them.
+
+    One-word names need the same sound key, so the common word "harap" never becomes "Arap"; longer names need
+    close keys word by word with the same first sound. Word count and timings stay as transcribed.
+    """
+    fixes: list[tuple[str, str]] = []
+    for name in sorted(names, key=lambda n: -len(n.split())):
+        parts = name.split()
+        keys = [sound_key(part) for part in parts]
+        if not all(keys) or len("".join(keys)) < 4:
+            continue
+        i = 0
+        while i + len(parts) <= len(captions):
+            window = captions[i:i + len(parts)]
+            heard = [re.sub(r"[^\w']", "", w["text"]) for w in window]
+            heard_keys = [sound_key(h) for h in heard]
+            if heard == parts or not all(heard_keys):
+                i += 1
+                continue
+            if len(parts) == 1:
+                close = heard_keys == keys
+            else:
+                close = (
+                    all(h[0] == k[0] and SequenceMatcher(None, h, k).ratio() >= 0.6 for h, k in zip(heard_keys, keys))
+                    and SequenceMatcher(None, "".join(heard_keys), "".join(keys)).ratio() >= 0.8
+                )
+            if not close:
+                i += 1
+                continue
+            before = " ".join(w["text"].strip() for w in window)
+            for word, part in zip(window, parts):
+                lead = word["text"][: len(word["text"]) - len(word["text"].lstrip())]
+                tail = re.search(r"[^\w']*$", word["text"].strip()).group()
+                word["text"] = f"{lead}{part}{tail}"
+            fixes.append((before, " ".join(w["text"].strip() for w in window)))
+            i += len(parts)
+    return fixes
+
+
 def stage_captions(p: Project, _args) -> str:
     cfg = p.state
     clean = p.public / "raw-clean.mp4"
@@ -1021,6 +1076,12 @@ def stage_captions(p: Project, _args) -> str:
         print(f"  whisper prompt (names as the source spells them): {prompt}")
         transcribe += ["--prompt", prompt]
     run(transcribe)
+    names = [n.strip() for n in (prompt or "").split(",") if n.strip()]
+    captions = read_json(p.captions_file)
+    fixes = fix_name_spellings(captions, names)
+    if fixes:
+        p.captions_file.write_text(json.dumps(captions, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print("  name spellings fixed: " + "; ".join(f"{a} -> {b}" for a, b in fixes))
     enrich = py("process_captions.py", p.captions_file, "--out", p.data / "captions-enriched.json")
     if cfg.get("keywords"):
         enrich += ["--keywords", cfg["keywords"]]
