@@ -41,6 +41,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1025,22 +1026,76 @@ def stage_captions(p: Project, _args) -> str:
     if cfg.get("keywords"):
         enrich += ["--keywords", cfg["keywords"]]
     run(enrich)
+    sync_clip_timeline(p, plan_teaser(p))
+    return fp
+
+
+def sync_clip_timeline(p: Project, teaser: tuple[int, int] | None) -> None:
+    """Captions -> edited timeline (+ SRT), then the BGM bed to the timeline's length."""
+    cfg = p.state
+    clean = p.public / "raw-clean.mp4"
+    track = p.dir / cfg["bgmTrack"] if cfg.get("bgmTrack") else None
+    bed = p.audio / "bgm-bed.wav"
     sync = py(
         "sync_timeline.py", p.data / "captions-enriched.json", "--cuts", p.data / "cuts.json", "--video", clean,
-        "--fps", FPS, "--transition-frames", 0, "--out", p.data / "timeline-synced.json",
+        "--fps", FPS, "--transition-frames", 0, "--out", p.timeline_file,
         "--export-srt", p.out / "subtitles.srt",
     )
     for anchor in cfg.get("anchors") or []:
         sync += ["--anchor", anchor]
+    if teaser:
+        sync += ["--teaser", f"{teaser[0]}-{teaser[1]}"]
     run(sync)
-    if wants_bed:
-        mix = py("mix_bgm.py", "--voice", clean, "--timeline", p.data / "timeline-synced.json",
+    if track or cfg.get("bgmMood"):
+        mix = py("mix_bgm.py", "--voice", clean, "--timeline", p.timeline_file,
                  "--level-lufs", cfg.get("bgmLufs", -20.0), "--out", bed)
         mix += ["--bgm", track] if track else ["--mood", cfg["bgmMood"]]
         run(mix)
     elif bed.exists():
         bed.unlink()
-    return fp
+
+
+TEASER_SEC = (1.0, 5.0)
+
+
+def plan_teaser(p: Project) -> tuple[int, int] | None:
+    """plan.json `teaser` {startMs, endMs} (source ms of raw-clean.mp4) as a checked pair, or None."""
+    if not p.plan_file.is_file():
+        return None
+    teaser = read_json(p.plan_file).get("teaser")
+    if teaser is None:
+        return None
+    try:
+        start, end = int(teaser["startMs"]), int(teaser["endMs"])
+    except (KeyError, TypeError, ValueError):
+        raise StageError(f"{p.plan_file}: teaser needs startMs and endMs (source ms from the teaser lines printed at plan)")
+    if not TEASER_SEC[0] * 1000 <= end - start <= TEASER_SEC[1] * 1000 or start < 0:
+        raise StageError(f"{p.plan_file}: teaser is {(end - start) / 1000:.1f}s; keep it {TEASER_SEC[0]:g}-{TEASER_SEC[1]:g}s")
+    return start, end
+
+
+def teaser_lines(timeline: dict, top: int = 3) -> list[dict]:
+    """Whole phrases (split on end punctuation or a spoken pause) of TEASER_SEC from after the opening quarter,
+    strongest first: emphasis words, then ?/!, then nearest 2.5 s."""
+    words = [w for w in timeline.get("captions", []) if not w.get("teaser") and not w.get("isHook") and "sourceStartMs" in w]
+    if not words:
+        return []
+    total = timeline["totalDurationInFrames"]
+    sentences, current = [], []
+    for word, nxt in zip(words, [*words[1:], None]):
+        current.append(word)
+        if nxt is None or re.search(r"[.?!…]$", word["text"].strip()) or nxt["sourceStartMs"] - word["sourceEndMs"] >= 350:
+            sentences.append(current)
+            current = []
+    lines = []
+    for sentence in sentences:
+        start, end = sentence[0]["sourceStartMs"], sentence[-1]["sourceEndMs"]
+        if not TEASER_SEC[0] * 1000 <= end - start <= TEASER_SEC[1] * 1000 or sentence[0]["startFrame"] < total / 4:
+            continue
+        text = " ".join(w["text"].strip() for w in sentence)
+        punch = sum(1 for w in sentence if w.get("emphasis")) * 2 + (1 if text.endswith(("?", "!")) else 0)
+        lines.append({"startMs": int(start) - 80, "endMs": int(end) + 120, "text": text, "punch": punch})
+    return sorted(lines, key=lambda line: (-line["punch"], abs(line["endMs"] - line["startMs"] - 2500), line["startMs"]))[:top]
 
 
 def load_brand(p: Project) -> dict:
@@ -1222,6 +1277,8 @@ def print_clip_summary(timeline: dict, plan: dict) -> None:
     for cue in timeline.get("visualCues", []):
         state = f"frames {cue['startFrame']}-{cue['endFrame']}" if cue.get("matched") else f"NOT FOUND ({cue.get('warning', '')})"
         print(f"  cue {cue['id']}: {state}")
+    for line in teaser_lines(timeline):
+        print(f"  teaser line: {{\"startMs\": {line['startMs']}, \"endMs\": {line['endMs']}}}  \"{line['text']}\"")
 
 
 def stage_clip_plan(p: Project, args) -> str:
@@ -1246,13 +1303,20 @@ def stage_clip_plan(p: Project, args) -> str:
         raise NeedsInput(
             "Author the clip now in src/data/plan.json: hookTitle (what the speaker promises, 3-7 words), 0-3 callouts "
             "on the emphasis words / anchored cues above (cueId preferred; headline 2-6 words the speaker says), "
-            "ctaText if wanted; and the cover headline/highlightTail in src/data/cover.json. "
+            "ctaText if wanted; a teaser {startMs, endMs} (one of the teaser lines above) only when the opening is a slow "
+            "lead-in; and the cover headline/highlightTail in src/data/cover.json. "
             "Never invent claims the speaker did not make. Then run again (or --accept-draft)."
         )
     if not p.cover_file.exists():
         raise StageError(f"missing {p.cover_file}: write the cover props JSON")
+    teaser = plan_teaser(p)
+    current = timeline.get("teaser")
+    if teaser != ((int(current["startMs"]), int(current["endMs"])) if current else None):
+        print(f"  teaser {'set to %d-%d ms' % teaser if teaser else 'removed'}: re-syncing the timeline")
+        sync_clip_timeline(p, teaser)
+        timeline = read_json(p.timeline_file)
     refresh_cover_frame(p, timeline)
-    return fingerprint(p.plan_file, p.cover_file, media(p.public / "cover-frame.jpg"))
+    return fingerprint(p.plan_file, p.cover_file, p.timeline_file, media(p.public / "cover-frame.jpg"))
 
 
 STAGE_FUNCS = {

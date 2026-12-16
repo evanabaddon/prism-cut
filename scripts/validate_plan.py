@@ -156,6 +156,7 @@ CLIP_CALLOUT = {
     "cueId": (STR, False), "startFrame": (NUM, False), "durationInFrames": (NUM, False),
     "eyebrow": (STR, False), "headline": (STR, True), "sfx": (CLIP_SFX, False),
 }
+CLIP_TEASER = {"startMs": (NUM, True), "endMs": (NUM, True)}
 CLIP_PLAN = {
     "videoFile": (STR, True), "themePreset": (CLIP_THEMES, True), "layoutTemplate": (CLIP_LAYOUTS, True),
     "customPrimaryColor": (STR, False), "customSecondaryColor": (STR, False),
@@ -163,6 +164,7 @@ CLIP_PLAN = {
     "punchZoomIntensity": (NUM, False), "showProgressBar": (BOOL, False), "wordsPerPage": (NUM, False),
     "channelHandle": (STR, False), "sourceCreditText": (STR, False), "ctaText": (STR, False),
     "bgmFile": (NULLABLE_STR, False), "bgmVolume": (NUM, False), "enableSfx": (BOOL, False),
+    "teaser": (CLIP_TEASER, False),
 }
 CLIP_RANGES = {
     "hookDurationSec": (0.5, 6.0), "punchZoomIntensity": (0.0, 0.15), "wordsPerPage": (1, 6), "bgmVolume": (0.0, 2.0),
@@ -447,6 +449,14 @@ def check_clip(plan: dict, timeline: dict | None, rep: Report) -> None:
         value = plan.get(name)
         if is_number(value) and not lo <= value <= hi:
             rep.error(f"plan.{name}", f"{value} is outside {lo:g}-{hi:g}")
+    teaser = plan.get("teaser")
+    if teaser is not None:
+        if not isinstance(teaser, dict) or not (is_number(teaser.get("startMs")) and is_number(teaser.get("endMs"))):
+            rep.error("plan.teaser", "needs startMs and endMs (source ms of the working video); remove it for no teaser")
+        elif not 1000 <= teaser["endMs"] - teaser["startMs"] <= 5000 or teaser["startMs"] < 0:
+            rep.error("plan.teaser", f"is {(teaser['endMs'] - teaser['startMs']) / 1000:.1f}s; keep it 1-5s")
+        elif timeline is not None and not any(s.get("teaser") for s in timeline.get("segments", [])):
+            rep.error("plan.teaser", "is not in the timeline: re-sync it (prism.py run does this at the plan stage)")
     total = timeline.get("totalDurationInFrames") if timeline else None
     cues = {c.get("id"): c for c in (timeline or {}).get("visualCues", []) if isinstance(c, dict)}
     spans: list[tuple[int, int, str]] = []

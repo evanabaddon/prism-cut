@@ -77,6 +77,51 @@ if not want <= got or got & noise:
     sys.exit(1)
 print(f"OK: whisper prompt keeps names, drops sentence starters ({prompt})")
 PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "sync_timeline.py: cold-open teaser"
+import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import prism
+out = Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+said = "ini awal yang pelan banget sih . nah terus gue stop minum total ! habis itu hidup beda".split()
+words = [{"text": " " + w, "startMs": 500 + i * 400, "endMs": 500 + i * 400 + 300} for i, w in enumerate(said) if w not in ".!"]
+for w, nxt in zip(said, said[1:]):
+    if nxt in ".!":
+        hit = next(x for x in words if x["text"] == " " + w)
+        hit["text"] += nxt
+(out / "cap.json").write_text(json.dumps(words))
+(out / "cuts.json").write_text(json.dumps({"segments": [
+    {"startSec": 0.0, "endSec": 3.0, "trimBeforeFrames": 0, "durationInFrames": 90},
+    {"startSec": 3.4, "endSec": 7.4, "trimBeforeFrames": 102, "durationInFrames": 120},
+]}))
+teaser = next(x for x in words if x["text"] == " stop")["startMs"], next(x for x in words if x["text"] == " total!")["endMs"]
+plain, cold = out / "plain.json", out / "teaser.json"
+for target, extra in ((plain, []), (cold, ["--teaser", f"{teaser[0]}-{teaser[1]}"])):
+    subprocess.run([sys.executable, "-I", f"{sys.argv[1]}/sync_timeline.py", str(out / "cap.json"), "--cuts", str(out / "cuts.json"),
+                    "--fps", "30", "--out", str(target), *extra], check=True, capture_output=True)
+a, b = json.loads(plain.read_text()), json.loads(cold.read_text())
+lead = b["segments"][0]
+main_a = [(c["text"], c["startFrame"]) for c in a["captions"]]
+main_b = [(c["text"], c["startFrame"] - lead["durationInFrames"]) for c in b["captions"] if not c.get("teaser")]
+spoken = [c["text"].strip() for c in b["captions"] if c.get("teaser")]
+problems = []
+if not lead.get("teaser") or lead["editedStartFrame"] != 0 or b["segments"][1]["editedStartFrame"] != lead["durationInFrames"]:
+    problems.append(f"teaser segment {lead}")
+if main_a != main_b:
+    problems.append("the clip's own captions moved by more than the teaser length")
+if spoken != ["stop", "minum", "total!"] or any(c["endFrame"] > lead["durationInFrames"] for c in b["captions"] if c.get("teaser")):
+    problems.append(f"teaser captions {spoken}")
+if b["totalDurationInFrames"] != a["totalDurationInFrames"] + lead["durationInFrames"]:
+    problems.append("total length")
+lines = prism.teaser_lines(a)
+if not lines or "stop" not in lines[0]["text"]:
+    problems.append(f"teaser_lines picked {lines}")
+if problems:
+    print("; ".join(problems), file=sys.stderr)
+    sys.exit(1)
+print(f"OK: teaser plays '{' '.join(spoken)}' first ({lead['durationInFrames']}f), the clip follows unchanged")
+PYCHECK
 "$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "prism.py: cover frame picks the clip's main camera angle"
 import subprocess, sys
 from pathlib import Path

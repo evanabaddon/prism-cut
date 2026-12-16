@@ -10,6 +10,8 @@ export interface ClipWord {
   /** Set by process_captions.py for numbers, currencies and --keywords. */
   emphasis?: boolean;
   isHook?: boolean;
+  /** Spoken inside the cold-open teaser (a repeat of a later line). */
+  teaser?: boolean;
 }
 
 /** One kept stretch of the source video (sync_timeline.py `segments[]`). */
@@ -19,6 +21,8 @@ export interface ClipSegment {
   durationInFrames: number;
   editedStartFrame: number;
   punchZoom?: boolean;
+  /** The cold-open teaser: a later line played first, at frame 0. */
+  teaser?: boolean;
 }
 
 /** A word-anchored cue from `sync_timeline.py --anchor "id:phrase:seconds"`. */
@@ -27,6 +31,12 @@ export interface ClipVisualCue {
   matched: boolean;
   startFrame?: number;
   endFrame?: number;
+}
+
+/** A line from later in the clip, in source ms of the working video (`teaser line` at the plan stage). */
+export interface ClipTeaserWindow {
+  startMs: number;
+  endMs: number;
 }
 
 export interface ClipTimeline {
@@ -64,6 +74,8 @@ export interface ClipVideoPlan {
   /** Opening attention banner; omit to show none. */
   hookTitle?: string;
   hookDurationSec?: number;
+  /** 1-5 s cold open replaying a stronger later line before the clip starts; for slow openings only. */
+  teaser?: ClipTeaserWindow | null;
   callouts?: ClipCallout[];
   /** Extra scale on punch-in cuts (0-0.15, default 0.06). */
   punchZoomIntensity?: number;
