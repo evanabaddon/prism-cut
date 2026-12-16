@@ -39,6 +39,7 @@ Usage:
 
 import argparse
 import hashlib
+import html
 import json
 import os
 import re
@@ -46,6 +47,7 @@ import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
 from pathlib import Path
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -1002,6 +1004,59 @@ def whisper_prompt(p: Project) -> str | None:
     return ", ".join(seen)[:400] or None
 
 
+SOUND_SPELLINGS = (("ph", "f"), ("th", "t"), ("dh", "d"), ("kh", "k"), ("sh", "s"), ("ck", "k"), ("q", "k"),
+                   ("x", "ks"), ("z", "s"), ("v", "f"), ("y", "i"))
+
+
+def sound_key(text: str) -> str:
+    """Rough spoken form, so Zintia and Cynthia (or we're / weird) compare by sound, not spelling."""
+    key = re.sub(r"[^a-z]", "", text.lower())
+    for spelled, sound in SOUND_SPELLINGS:
+        key = key.replace(spelled, sound)
+    key = re.sub(r"c(?=[ei])", "s", key).replace("c", "k")
+    return re.sub(r"(.)\1+", r"\1", key)
+
+
+def fix_name_spellings(captions: list[dict], names: list[str]) -> list[tuple[str, str]]:
+    """Respell caption words that sound like a known name; Whisper's prompt only biases it toward them.
+
+    One-word names need the same sound key, so the common word "harap" never becomes "Arap"; longer names need
+    close keys word by word with the same first sound. Word count and timings stay as transcribed.
+    """
+    fixes: list[tuple[str, str]] = []
+    for name in sorted(names, key=lambda n: -len(n.split())):
+        parts = name.split()
+        keys = [sound_key(part) for part in parts]
+        if not all(keys) or len("".join(keys)) < 4:
+            continue
+        i = 0
+        while i + len(parts) <= len(captions):
+            window = captions[i:i + len(parts)]
+            heard = [re.sub(r"[^\w']", "", w["text"]) for w in window]
+            heard_keys = [sound_key(h) for h in heard]
+            if heard == parts or not all(heard_keys):
+                i += 1
+                continue
+            if len(parts) == 1:
+                close = heard_keys == keys
+            else:
+                close = (
+                    all(h[0] == k[0] and SequenceMatcher(None, h, k).ratio() >= 0.6 for h, k in zip(heard_keys, keys))
+                    and SequenceMatcher(None, "".join(heard_keys), "".join(keys)).ratio() >= 0.8
+                )
+            if not close:
+                i += 1
+                continue
+            before = " ".join(w["text"].strip() for w in window)
+            for word, part in zip(window, parts):
+                lead = word["text"][: len(word["text"]) - len(word["text"].lstrip())]
+                tail = re.search(r"[^\w']*$", word["text"].strip()).group()
+                word["text"] = f"{lead}{part}{tail}"
+            fixes.append((before, " ".join(w["text"].strip() for w in window)))
+            i += len(parts)
+    return fixes
+
+
 def stage_captions(p: Project, _args) -> str:
     cfg = p.state
     clean = p.public / "raw-clean.mp4"
@@ -1022,6 +1077,12 @@ def stage_captions(p: Project, _args) -> str:
         print(f"  whisper prompt (names as the source spells them): {prompt}")
         transcribe += ["--prompt", prompt]
     run(transcribe)
+    names = [n.strip() for n in (prompt or "").split(",") if n.strip()]
+    captions = read_json(p.captions_file)
+    fixes = fix_name_spellings(captions, names)
+    if fixes:
+        p.captions_file.write_text(json.dumps(captions, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print("  name spellings fixed: " + "; ".join(f"{a} -> {b}" for a, b in fixes))
     enrich = py("process_captions.py", p.captions_file, "--out", p.data / "captions-enriched.json")
     if cfg.get("keywords"):
         enrich += ["--keywords", cfg["keywords"]]
@@ -1576,6 +1637,118 @@ def cut_recording(source: Path, start: float, end: float, out: Path) -> None:
         raise StageError(f"could not cut {source.name} {start:.2f}-{end:.2f}s: {proc.stderr.strip()[-300:]}")
 
 
+REPORT_CSS = """
+:root { color-scheme: dark; --bg: #0f1012; --card: #17181b; --line: #26282c; --text: #ececee; --mute: #9a9ca3;
+  --pass: #3ecf8e; --warn: #f5b041; --fail: #ef5b5b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 32px 32px 8px; max-width: 1280px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+header p { margin: 0; color: var(--mute); font-size: 13px; word-break: break-all; }
+main { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; padding: 24px 32px 48px;
+  max-width: 1280px; margin: 0 auto; }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+video, .empty { display: block; width: 100%; background: #000; }
+.empty { display: grid; place-items: center; color: var(--mute); font-size: 13px; padding: 16px; text-align: center; }
+.body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.top { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mute); }
+.rank { font-weight: 650; color: var(--text); }
+.badge { margin-left: auto; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; letter-spacing: 0.02em;
+  border: 1px solid currentColor; }
+.ok { color: var(--pass); } .wait { color: var(--warn); } .bad { color: var(--fail); }
+h2 { margin: 0; font-size: 16px; font-weight: 620; line-height: 1.3; }
+.why { margin: 0; color: var(--mute); font-size: 13px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: 12px; }
+dt { color: var(--mute); } dd { margin: 0; font-variant-numeric: tabular-nums; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
+nav a { color: var(--text); text-decoration: none; font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
+nav a:hover { border-color: var(--mute); }
+.note { color: var(--warn); font-size: 12px; margin: 0; }
+"""
+
+
+def pick_score(pick: dict, candidates: list) -> int | None:
+    """The pick's own viralScore, else the prefilter score of the shortlist window it overlaps most."""
+    if isinstance(pick.get("viralScore"), (int, float)):
+        return round(pick["viralScore"])
+    best, overlap = None, 0.0
+    for cand in candidates:
+        try:
+            shared = min(pick["_end"], clock_sec(cand["endTime"])) - max(pick["_start"], clock_sec(cand["startTime"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if shared > overlap and isinstance(cand.get("prefilterScore"), (int, float)):
+            best, overlap = round(cand["prefilterScore"]), shared
+    return best
+
+
+def write_batch_report(root: Path, state: dict, picks: list[dict], results: list[tuple]) -> Path:
+    """<batch>/index.html: every clip with its player, cover, QA numbers and upload files, to pick what to post."""
+    ep = (root / state["slug"]).resolve()
+    candidates = read_json(ep / "highlight-candidates.json") if (ep / "highlight-candidates.json").is_file() else []
+    status = {child: (label, where) for child, _section, label, where in results}
+    esc = lambda value: html.escape(str(value), quote=True)
+    cards = []
+    for pick in picks:
+        child = f"{state['slug']}-{pick['_rank']:02d}"
+        cp = Project(root, child)
+        label, where = status.get(child, ("not run", ""))
+        title = pick.get("suggestedHookTitle") or child
+        if cp.state_file.is_file():
+            title = json.loads(cp.state_file.read_text(encoding="utf-8")).get("title") or title
+        qa = json.loads((cp.out / "qa.json").read_text(encoding="utf-8")) if (cp.out / "qa.json").is_file() else {}
+        streams, audio = qa.get("streams") or {}, qa.get("audioQa") or {}
+        video, cover = cp.ready / f"{child}.mp4", cp.ready / "cover.png"
+        rel = lambda path: esc(os.path.relpath(path, ep))
+        delivered = label == "done" and video.is_file()
+        ratio = f"{streams['width']} / {streams['height']}" if streams.get("width") and streams.get("height") else "9 / 16"
+        if delivered:
+            poster = f' poster="{rel(cover)}"' if cover.is_file() else ""
+            media_html = f'<video controls preload="none"{poster} src="{rel(video)}" style="aspect-ratio: {ratio}"></video>'
+        else:
+            media_html = f'<div class="empty" style="aspect-ratio: {ratio}">{esc(label)}{" at " + esc(where) if where else ""}</div>'
+        qa_status = qa.get("status") if delivered else None
+        badge = {"PASS": ("ok", "QA PASS")}.get(qa_status, ("bad", f"QA {qa_status}") if qa_status else
+                ("bad", label) if label == "failed" else ("wait", label))
+        facts = [("Section", pick.get("startTime", "") + " - " + pick.get("endTime", ""))]
+        score = pick_score(pick, candidates if isinstance(candidates, list) else [])
+        if score is not None:
+            facts.append(("Score", f"{score}/100"))
+        if streams.get("durationSec"):
+            facts.append(("Length", f"{streams['durationSec']:.1f} s"))
+        if audio.get("integratedLufs") is not None:
+            facts.append(("Loudness", f"{audio['integratedLufs']:.1f} LUFS"))
+        links = [(name, path) for name, path in (
+            ("MP4", video), ("Cover", cover), ("Subtitles", cp.ready / "subtitles.srt"), ("Publish kit", cp.ready / "publish-kit.md"),
+        ) if delivered and path.is_file()]
+        note = ""
+        if label == "done" and where:
+            note = f'<p class="note">{esc(where)}</p>'
+        cards.append(
+            f'<article>{media_html}<div class="body">'
+            f'<div class="top"><span class="rank">#{pick["_rank"]}</span><span>{esc(child)}</span>'
+            f'<span class="badge {badge[0]}">{esc(badge[1])}</span></div>'
+            f'<h2>{esc(title)}</h2>'
+            + (f'<p class="why">{esc(pick["viralReason"])}</p>' if pick.get("viralReason") else "")
+            + "<dl>" + "".join(f"<dt>{esc(k)}</dt><dd>{esc(v)}</dd>" for k, v in facts) + "</dl>"
+            + note
+            + ("<nav>" + "".join(f'<a href="{rel(path)}">{esc(name)}</a>' for name, path in links) + "</nav>" if links else "")
+            + "</div></article>"
+        )
+    origin = state.get("url") or state.get("source") or ""
+    done = sum(1 for r in results if r[2] == "done")
+    page = (
+        f'<!DOCTYPE html>\n<html lang="{esc(state.get("language") or "en")}"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(state["title"])} · clips</title>'
+        f"<style>{REPORT_CSS}</style></head><body>"
+        f'<header><h1>{esc(state["title"])}</h1><p>{done}/{len(picks)} clips delivered · {esc(origin)} · {esc(now_iso()[:16].replace('T', ' '))} UTC</p></header>'
+        f'<main>{"".join(cards)}</main></body></html>\n'
+    )
+    report = ep / "index.html"
+    report.write_text(page, encoding="utf-8")
+    return report
+
+
 def dispatch(argv: list[str]) -> int:
     args = build_parser().parse_args([str(a) for a in argv])
     return args.func(args)
@@ -1691,6 +1864,7 @@ def cmd_batch(args) -> int:
     print(f"\nBATCH {state['slug']}:")
     for child, section, label, where in results:
         print(f"  {child:<24} {section:<27} {label:<13} {where}")
+    print(f"  report: {write_batch_report(root, state, picks, results)}")
     if any(r[2] == "failed" for r in results):
         return EXIT_FAIL
     return EXIT_NEEDS_INPUT if any(r[2] == "input needed" for r in results) else EXIT_OK

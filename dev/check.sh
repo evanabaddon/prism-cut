@@ -125,6 +125,20 @@ if problems:
     sys.exit(1)
 print(f"OK: teaser plays '{' '.join(spoken)}' first ({lead['durationInFrames']}f), the clip follows unchanged")
 PYCHECK
+"$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "prism.py: caption name respelling"
+import sys
+sys.path.insert(0, sys.argv[1])
+import prism
+heard = " Aku telfon Zintia, terus harap Arap bikin albumnya we're genius, itu reza harap. Sin sinar"
+captions = [{"text": " " + w, "startMs": i * 300, "endMs": i * 300 + 250} for i, w in enumerate(heard.split())]
+fixes = prism.fix_name_spellings(captions, ["Weird Genius", "Cynthia", "Reza Arap", "Arap", "Reza", "Sin"])
+got = "".join(c["text"] for c in captions)
+want = " Aku telfon Cynthia, terus harap Arap bikin albumnya Weird Genius, itu Reza harap. Sin sinar"
+if got != want or [c["startMs"] for c in captions] != [i * 300 for i in range(len(captions))]:
+    print(f"got {got!r} ({fixes})", file=sys.stderr)
+    sys.exit(1)
+print(f"OK: caption names respelled by sound, common words kept ({len(fixes)} fixes)")
+PYCHECK
 "$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "prism.py: cover frame picks the clip's main camera angle"
 import subprocess, sys
 from pathlib import Path
@@ -379,6 +393,19 @@ PYCHECK
     for n in 01 02; do
       [[ -s "$E2E_DIR/prism-clips/e2e-batch-$n/ready-to-upload/e2e-batch-$n.mp4" ]] || fail "batch: clip $n not delivered"
     done
+    "$PY" - "$E2E_DIR/prism-clips/e2e-batch/index.html" <<'PYCHECK' || fail "batch: index.html report"
+import re, sys
+from pathlib import Path
+from urllib.parse import unquote
+report = Path(sys.argv[1])
+page = report.read_text()
+refs = re.findall(r'(?:src|href|poster)="([^"]+)"', page)
+missing = [r for r in refs if not (report.parent / unquote(r)).is_file()]
+if page.count("<article>") != 2 or page.count("QA PASS") != 2 or len(refs) < 10 or missing:
+    print(f"{page.count('<article>')} cards, {page.count('QA PASS')} QA PASS, {len(refs)} links, missing {missing}", file=sys.stderr)
+    sys.exit(1)
+print(f"OK: batch report links {len(refs)} files for 2 clips")
+PYCHECK
     set +e
     "${PRISM[@]}" batch e2e-batch-again --source "$CLIP_DIR/long.mp4" --count 1 --min-sec 2 --max-sec 12 \
       --whisper-model tiny >"$E2E_DIR/batch-3.log" 2>&1
