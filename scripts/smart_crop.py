@@ -212,7 +212,34 @@ def analyze_faces_opencv(
         frame_idx += 1
 
     cap.release()
-    total_duration = round(frame_idx / src_fps, 3)
+    return plan_shots(
+        samples, src_w=src_w, src_h=src_h, src_fps=src_fps, ana_w=ana_w, ana_h=ana_h,
+        total_duration=round(frame_idx / src_fps, 3), sample_fps=sample_fps, min_hold_sec=min_hold_sec,
+        switch_confirm_sec=switch_confirm_sec, switch_style=switch_style, ease_sec=ease_sec,
+        out_width=out_width, out_height=out_height,
+    )
+
+
+def plan_shots(
+    samples: list[dict],
+    *,
+    src_w: int,
+    src_h: int,
+    src_fps: float,
+    ana_w: int,
+    ana_h: int,
+    total_duration: float,
+    sample_fps: float = 5.0,
+    min_hold_sec: float = 2.4,
+    switch_confirm_sec: float = 0.85,
+    switch_style: str = "ease",
+    ease_sec: float = 0.35,
+    out_width: int = 1080,
+    out_height: int = 1920,
+) -> dict:
+    """Pass 2 over sampled frames (`timeSec`, `shotId`, face boxes in ana_w x ana_h pixels, `motion` map): speaker
+    slots per shot, poster rejection, split-or-track layout and tripod-locked keyframes. No OpenCV calls."""
+    import numpy as np  # type: ignore
 
     if not samples:
         return {

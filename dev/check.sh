@@ -121,6 +121,67 @@ if not rows[1] < 20 < rows[0]:
     sys.exit(1)
 print("OK: smart_crop.py tracks keyframes per frame and splits wide two-shots")
 PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "smart_crop.py: OpenCV face analysis"
+import json, os, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+try:
+    import cv2
+    import numpy as np
+except ImportError:
+    if os.environ.get("PRISM_REQUIRE_OPENCV"):
+        print("PRISM_REQUIRE_OPENCV is set but cv2/numpy are missing", file=sys.stderr)
+        sys.exit(1)
+    print('SKIP: OpenCV analysis checks need opencv-python-headless<5 (set PYTHON to a Python that has it)')
+    sys.exit(0)
+import smart_crop as sc
+if not hasattr(cv2, "CascadeClassifier"):
+    print(f"OpenCV {cv2.__version__} has no CascadeClassifier: pin opencv-python-headless<5", file=sys.stderr)
+    sys.exit(1)
+W, H, FPS = 640, 360, 5
+
+def person(cx, cy=0.3, size=60):
+    return (int(cx * W - size / 2), int(cy * H - size / 2), size, size)
+
+def moving(boxes_energy):
+    m = np.zeros((H, W), dtype=np.uint8)
+    for (x, y, w, h), e in boxes_energy:
+        m[y:min(H, y + int(h * 2.4)), max(0, x - w // 2):min(W, x + int(w * 1.5))] = e
+    return m
+
+host, guest, lamp, solo = person(0.27), person(0.68), person(0.86, 0.22, 44), person(0.40)
+samples = []
+for i in range(30):
+    faces = [host] + ([guest] if i % 10 else []) + ([lamp] if i % 2 else [])
+    samples.append({"timeSec": i / FPS, "shotId": 0, "faces": faces,
+                    "motion": moving([(host, 18), (guest, 4), (lamp, 12)]) if i else np.zeros((H, W), np.uint8)})
+for i in range(30, 50):
+    samples.append({"timeSec": i / FPS, "shotId": 1, "faces": [solo],
+                    "motion": moving([(solo, 16)]) if i > 30 else np.zeros((H, W), np.uint8)})
+plan = sc.plan_shots(samples, src_w=1920, src_h=1080, src_fps=25.0, ana_w=W, ana_h=H, total_duration=10.0, sample_fps=FPS)
+wide, close = plan["shots"]
+pair = [round(p["cx"], 2) for p in wide.get("splitPair", [])]
+solo_x = {k["cropX"] for k in plan["keyframes"] if k["shotId"] == 1}
+want_x = round(0.40 * 1920 - 608 / 2)
+problems = []
+if wide["layout"] != "split" or pair != [0.27, 0.68]:
+    problems.append(f"wide shot: {wide['layout']} {pair} (the steady listener, not the flickering lamp)")
+if close["layout"] != "track" or not solo_x or any(abs(x - want_x) > 12 for x in solo_x):
+    problems.append(f"close-up: {close['layout']} cropX {sorted(solo_x)} (want ~{want_x})")
+if plan["recommendedMode"] != "shot-aware":
+    problems.append(f"mode {plan['recommendedMode']}")
+src, track = Path(sys.argv[2]) / "wide.mp4", Path(sys.argv[2]) / "cv-track.json"
+proc = subprocess.run([sys.executable, "-I", f"{sys.argv[1]}/smart_crop.py", str(src), "--mode", "auto", "--width", "540",
+                       "--height", "960", "--out-track", str(track), "--out-video", str(Path(sys.argv[2]) / "cv-vertical.mp4")],
+                      capture_output=True, text=True)
+data = json.loads(track.read_text()) if track.is_file() else {}
+if proc.returncode or not data.get("opencvAvailable") or not data.get("keyframes") or "shots" not in data:
+    problems.append(f"smart_crop.py with OpenCV {cv2.__version__}: rc {proc.returncode}, {proc.stderr[-300:]}")
+if problems:
+    print("; ".join(problems), file=sys.stderr)
+    sys.exit(1)
+print(f"OK: OpenCV {cv2.__version__} face analysis: wide shot splits host+guest past a lamp, close-up tracks the speaker")
+PYCHECK
 "$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "sync_timeline.py: cold-open teaser"
 import json, subprocess, sys
 from pathlib import Path
