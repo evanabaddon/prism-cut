@@ -244,6 +244,21 @@ if got != want or [c["startMs"] for c in captions] != [i * 300 for i in range(le
     sys.exit(1)
 print(f"OK: caption names respelled by sound, common words kept ({len(fixes)} fixes)")
 PYCHECK
+"$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "process_captions.py: hyphenated words"
+import sys
+sys.path.insert(0, sys.argv[1])
+import process_captions as pc
+said = [" gue", " minum", " -minum", " kayak", " gini.", " -nah", " resting", " high", " -rate,", " Bener", " -bener"]
+words = [{"text": t, "startMs": i * 300, "endMs": i * 300 + 250, "confidence": 0.9 - i / 100} for i, t in enumerate(said)]
+got = pc.join_hyphen_parts(words)
+text = [w["text"] for w in got]
+want = [" gue", " minum-minum", " kayak", " gini.", " -nah", " resting", " high-rate,", " Bener-bener"]
+minum = got[1]
+if text != want or (minum["startMs"], minum["endMs"]) != (300, 850) or minum["confidence"] != words[2]["confidence"]:
+    print(f"got {text} {minum}", file=sys.stderr)
+    sys.exit(1)
+print("OK: process_captions.py glues Whisper's '-minum' parts onto the word before")
+PYCHECK
 "$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "prism.py: cover frame picks the clip's main camera angle"
 import subprocess, sys
 from pathlib import Path

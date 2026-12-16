@@ -52,6 +52,25 @@ def clean_token(text: str) -> str:
     return re.sub(r"^[^\w$€£]+|[^\w%]+$", "", text.strip().lower())
 
 
+def join_hyphen_parts(captions: list[dict]) -> list[dict]:
+    """Whisper splits reduplication and compounds as "minum -minum" / "high -rate"; glue each "-part" back onto the
+    word before it so a caption page never starts with a stray "-minum"."""
+    joined: list[dict] = []
+    for item in captions:
+        text = str(item.get("text", ""))
+        prev = joined[-1] if joined else None
+        if prev is not None and re.match(r"-\w", text.strip()) and not re.search(r"[.,!?…:;]$", prev["text"].strip()):
+            prev["text"] = prev["text"].rstrip() + text.strip()
+            prev["endMs"] = max(prev.get("endMs", 0), item.get("endMs", 0))
+            if "timestampMs" in prev:
+                prev["timestampMs"] = (prev.get("startMs", 0) + prev["endMs"]) / 2
+            if "confidence" in prev and "confidence" in item:
+                prev["confidence"] = min(prev["confidence"], item["confidence"])
+            continue
+        joined.append(dict(item))
+    return joined
+
+
 def format_srt_time(ms: int) -> str:
     ms = max(0, int(ms))
     hours = ms // 3_600_000
@@ -139,6 +158,7 @@ def main() -> int:
         print("Error: input JSON must be an array of Remotion Caption objects.", file=sys.stderr)
         return 1
 
+    raw_captions = join_hyphen_parts(raw_captions)
     fillers = set()
     if args.lang in ("en", "both"):
         fillers |= DEFAULT_FILLERS_EN
