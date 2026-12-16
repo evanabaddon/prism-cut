@@ -77,6 +77,98 @@ if not want <= got or got & noise:
     sys.exit(1)
 print(f"OK: whisper prompt keeps names, drops sentence starters ({prompt})")
 PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "smart_crop.py: shot-aware reframe"
+import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import smart_crop as sc
+out = Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+env = {"lt": lambda a, b: float(a < b), "gte": lambda a, b: float(a >= b), "between": lambda t, a, b: float(a <= t <= b)}
+value = lambda expr, t: eval(expr, {"__builtins__": {}}, {**env, "t": t})
+line = sc._linear_expr([(0.0, 100.0), (2.0, 100.0), (2.995, 100.0), (3.0, 700.0), (5.0, 300.0)])
+want = {0.0: 100, 1.0: 100, 2.5: 100, 3.0: 700, 4.0: 500, 5.0: 300, 9.0: 300}
+bad = {t: value(line, t) for t, v in want.items() if abs(value(line, t) - v) > 0.5}
+step = sc._step_expr([(1.0, 2.0, 50.0), (4.0, 6.0, 80.0)], 10.0)
+bad.update({f"step@{t}": value(step, t) for t, v in {0.5: 10, 1.5: 50, 3.0: 10, 5.0: 80, 7.0: 10}.items() if abs(value(step, t) - v) > 0.01})
+if bad:
+    print(f"crop expressions off: {bad}", file=sys.stderr)
+    sys.exit(1)
+src = out / "wide.mp4"
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=25:d=4",
+                "-f", "lavfi", "-i", "sine=f=440:d=4", "-shortest", "-pix_fmt", "yuv420p", str(src)], check=True)
+pair = [{"cx": 0.25, "cy": 0.3, "faceH": 0.12}, {"cx": 0.78, "cy": 0.3, "faceH": 0.12}]
+track = {
+    "shots": [
+        {"startSec": 0.0, "endSec": 1.8, "layout": "track"},
+        {"startSec": 2.0, "endSec": 3.8, "layout": "split", "splitPair": pair},
+    ],
+    "keyframes": [{"timeSec": 0.0, "cropX": 0}, {"timeSec": 1.8, "cropX": 400}, {"timeSec": 4.0, "cropX": 400}],
+}
+vertical = out / "vertical.mp4"
+sc.render_shot_aware(src, vertical, track, 540, 960, 30)
+probe = sc.probe_video(vertical)
+if (probe["width"], probe["height"]) != (540, 960) or abs(probe["durationSec"] - 4.0) > 0.15 or not probe["hasAudio"]:
+    print(f"shot-aware render: {probe}", file=sys.stderr)
+    sys.exit(1)
+rows = []
+for t in (0.5, 3.0):
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", str(t), "-i", str(vertical), "-frames:v", "1",
+                          "-vf", "crop=540:6:0:477,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+    rows.append(sum(raw) / len(raw))
+if not rows[1] < 20 < rows[0]:
+    print(f"the split shot should show the dark divider mid-frame (row brightness {rows})", file=sys.stderr)
+    sys.exit(1)
+print("OK: smart_crop.py tracks keyframes per frame and splits wide two-shots")
+PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "sync_timeline.py: cold-open teaser"
+import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import prism
+out = Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+said = "ini awal yang pelan banget sih . nah terus gue stop minum total ! habis itu hidup beda".split()
+words = [{"text": " " + w, "startMs": 500 + i * 400, "endMs": 500 + i * 400 + 300} for i, w in enumerate(said) if w not in ".!"]
+for w, nxt in zip(said, said[1:]):
+    if nxt in ".!":
+        hit = next(x for x in words if x["text"] == " " + w)
+        hit["text"] += nxt
+(out / "cap.json").write_text(json.dumps(words))
+(out / "cuts.json").write_text(json.dumps({"segments": [
+    {"startSec": 0.0, "endSec": 3.0, "trimBeforeFrames": 0, "durationInFrames": 90},
+    {"startSec": 3.4, "endSec": 7.4, "trimBeforeFrames": 102, "durationInFrames": 120},
+]}))
+teaser = next(x for x in words if x["text"] == " stop")["startMs"], next(x for x in words if x["text"] == " total!")["endMs"]
+plain, cold = out / "plain.json", out / "teaser.json"
+for target, extra in ((plain, []), (cold, ["--teaser", f"{teaser[0]}-{teaser[1]}"])):
+    subprocess.run([sys.executable, "-I", f"{sys.argv[1]}/sync_timeline.py", str(out / "cap.json"), "--cuts", str(out / "cuts.json"),
+                    "--fps", "30", "--out", str(target), *extra], check=True, capture_output=True)
+a, b = json.loads(plain.read_text()), json.loads(cold.read_text())
+lead = b["segments"][0]
+main_a = [(c["text"], c["startFrame"]) for c in a["captions"]]
+main_b = [(c["text"], c["startFrame"] - lead["durationInFrames"]) for c in b["captions"] if not c.get("teaser")]
+spoken = [c["text"].strip() for c in b["captions"] if c.get("teaser")]
+problems = []
+if not lead.get("teaser") or lead["editedStartFrame"] != 0 or b["segments"][1]["editedStartFrame"] != lead["durationInFrames"]:
+    problems.append(f"teaser segment {lead}")
+if main_a != main_b:
+    problems.append("the clip's own captions moved by more than the teaser length")
+if spoken != ["stop", "minum", "total!"] or any(c["endFrame"] > lead["durationInFrames"] for c in b["captions"] if c.get("teaser")):
+    problems.append(f"teaser captions {spoken}")
+if b["totalDurationInFrames"] != a["totalDurationInFrames"] + lead["durationInFrames"]:
+    problems.append("total length")
+lines = prism.teaser_lines(a)
+if not lines or "stop" not in lines[0]["text"]:
+    problems.append(f"teaser_lines picked {lines}")
+quote = prism.cover_quote(a)
+if quote != "nah terus gue stop minum total!":
+    problems.append(f"cover quote {quote!r}")
+if problems:
+    print("; ".join(problems), file=sys.stderr)
+    sys.exit(1)
+print(f"OK: teaser plays '{' '.join(spoken)}' first ({lead['durationInFrames']}f), the clip follows unchanged")
+PYCHECK
 "$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "prism.py: caption name respelling"
 import sys
 sys.path.insert(0, sys.argv[1])

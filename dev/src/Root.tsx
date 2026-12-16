@@ -69,7 +69,7 @@ const clipCover: ClipCoverProps = {
 const ClipStory: React.FC = () => <PrismClipStory {...clipPlan} {...clipTimeline} />;
 const ClipStoryKinetic: React.FC = () => <PrismClipStory {...clipPlan} {...clipTimeline} layoutTemplate="pop-kinetic" themePreset="citrus-pulse" />;
 const ClipStoryEditorial: React.FC = () => <PrismClipStory {...clipPlan} {...clipTimeline} layoutTemplate="editorial-frame" themePreset="noir-dossier" />;
-const ClipCover: React.FC = () => <PrismClipCover {...clipCover} />;
+const ClipCover: React.FC = () => <PrismClipCover {...clipCover} quote="Rekam dulu, rapikan belakangan." />;
 const ClipCoverType: React.FC = () => <PrismClipCover {...clipCover} frameFile={null} layoutTemplate="editorial-frame" subline="Tanpa aplikasi mahal." />;
 const Visual3D: React.FC = () => <Prism3DVisual kind="bar-chart" values={[0.3, 0.55, 0.8, 0.62]} />;
 

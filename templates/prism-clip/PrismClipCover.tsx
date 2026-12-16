@@ -15,6 +15,7 @@ export const PrismClipCover: React.FC<ClipCoverProps> = ({
   headline,
   highlightTail,
   subline,
+  quote,
   eyebrow,
   frameFile,
   channelHandle,
@@ -69,6 +70,28 @@ export const PrismClipCover: React.FC<ClipCoverProps> = ({
           gap: 18 * u,
         }}
       >
+        {quote?.trim() ? (
+          <div
+            style={{
+              position: "relative",
+              maxWidth: landscape ? "100%" : 860 * u,
+              marginBottom: 14 * u,
+              background: "rgba(255,255,255,0.96)",
+              color: "#111114",
+              borderRadius: 26 * u,
+              borderTopLeftRadius: 6 * u,
+              padding: `${20 * u}px ${28 * u}px`,
+              fontFamily: theme.fontFamily,
+              fontWeight: 700,
+              fontSize: (landscape ? 38 : 44) * u,
+              lineHeight: 1.22,
+              boxShadow: "0 12px 40px rgba(0,0,0,0.35)",
+              borderLeft: `${8 * u}px solid ${theme.primary}`,
+            }}
+          >
+            {`\u201C${quote.trim()}\u201D`}
+          </div>
+        ) : null}
         {eyebrow ? (
           <div
             style={{
