@@ -77,6 +77,20 @@ if not want <= got or got & noise:
     sys.exit(1)
 print(f"OK: whisper prompt keeps names, drops sentence starters ({prompt})")
 PYCHECK
+"$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "prism.py: caption name respelling"
+import sys
+sys.path.insert(0, sys.argv[1])
+import prism
+heard = " Aku telfon Zintia, terus harap Arap bikin albumnya we're genius, itu reza harap. Sin sinar"
+captions = [{"text": " " + w, "startMs": i * 300, "endMs": i * 300 + 250} for i, w in enumerate(heard.split())]
+fixes = prism.fix_name_spellings(captions, ["Weird Genius", "Cynthia", "Reza Arap", "Arap", "Reza", "Sin"])
+got = "".join(c["text"] for c in captions)
+want = " Aku telfon Cynthia, terus harap Arap bikin albumnya Weird Genius, itu Reza harap. Sin sinar"
+if got != want or [c["startMs"] for c in captions] != [i * 300 for i in range(len(captions))]:
+    print(f"got {got!r} ({fixes})", file=sys.stderr)
+    sys.exit(1)
+print(f"OK: caption names respelled by sound, common words kept ({len(fixes)} fixes)")
+PYCHECK
 "$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "prism.py: cover frame picks the clip's main camera angle"
 import subprocess, sys
 from pathlib import Path
