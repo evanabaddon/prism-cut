@@ -105,6 +105,8 @@ export interface ClipCoverProps {
   /** Last words of the headline, drawn in the accent colour on their own line. */
   highlightTail?: string;
   subline?: string;
+  /** Up to 12 words the speaker actually says, drawn as a speech card above the headline. */
+  quote?: string;
   /** Content-driven pill, e.g. "PODCAST HIGHLIGHT" or the show name. Never tool/meta words. */
   eyebrow?: string;
   /** Still frame from the clip in public/, e.g. "cover-frame.jpg"; omit for a type-only cover. */
