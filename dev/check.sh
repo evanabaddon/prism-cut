@@ -189,6 +189,39 @@ if problems:
     sys.exit(1)
 print(f"OK: OpenCV {cv2.__version__} face analysis: wide shot splits host+guest past a lamp, close-up tracks the speaker, a flashing screen never takes the crop")
 PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "verify_render.py: face gate"
+import json, os, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import verify_render as vr
+times = [i * 0.5 for i in range(20)]
+found = [True] * 4 + [False] * 7 + [True] * 3 + [False] * 4 + [True, False]
+spans = vr.faceless_spans(times, found, 0.5, 3.0)
+if spans != [{"startSec": 2.0, "endSec": 5.5}]:
+    print(f"faceless spans {spans}", file=sys.stderr)
+    sys.exit(1)
+try:
+    import cv2  # noqa: F401
+except ImportError:
+    if os.environ.get("PRISM_REQUIRE_OPENCV"):
+        print("PRISM_REQUIRE_OPENCV is set but cv2 is missing", file=sys.stderr)
+        sys.exit(1)
+    print("OK: verify_render.py finds faceless spans (CLI face check SKIP: no OpenCV)")
+    sys.exit(0)
+out = Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+clip, report = out / "faceless.mp4", out / "faceless-qa.json"
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=360x640:r=30:d=5",
+                "-pix_fmt", "yuv420p", str(clip)], check=True)
+subprocess.run([sys.executable, "-I", f"{sys.argv[1]}/verify_render.py", str(clip), "--expect-faces", "--out-json", str(report)],
+               capture_output=True, check=False)
+data = json.loads(report.read_text())
+face = data.get("faceQa") or {}
+if not face.get("checked") or face.get("facelessSpans") != [{"startSec": 0.0, "endSec": 5.0}] or not any("No face" in w for w in data["warnings"]):
+    print(f"faceless render: {face} {data.get('warnings')}", file=sys.stderr)
+    sys.exit(1)
+print("OK: verify_render.py --expect-faces warns when a render shows no face for 3s+")
+PYCHECK
 "$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "sync_timeline.py: cold-open teaser"
 import json, subprocess, sys
 from pathlib import Path

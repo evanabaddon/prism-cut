@@ -23,7 +23,7 @@ Engines and their stages (a stage reruns only when its inputs change):
     render / qa / deliver
 
   render    npx remotion render Story + still Cover (+ Thumbnail when Root.tsx registers one)
-  qa        verify_render.py (black/frozen frames, A/V parity, loudness) + contact sheet
+  qa        verify_render.py (black/frozen frames, A/V parity, loudness, faces for speaker crops) + contact sheet
   deliver   ready-to-upload/: mp4, cover, thumbnail, srt, chapters (story engines), publish-kit.md
 
 Usage:
@@ -633,7 +633,8 @@ def stage_render(p: Project, _args) -> str:
 
 def stage_qa(p: Project, _args) -> str:
     video, cover, thumb = p.out / "video.mp4", p.out / "cover.png", p.out / "thumbnail.png"
-    fp = fingerprint(media(video), cover, thumb if thumb.exists() else "no-thumbnail", SCRIPTS / "verify_render.py")
+    fp = fingerprint(media(video), cover, thumb if thumb.exists() else "no-thumbnail", SCRIPTS / "verify_render.py",
+                     p.data / "cropTrack.json")
     if skip(p, "qa", fp):
         return fp
     w, h = ASPECTS[p.state["aspect"]]
@@ -642,6 +643,9 @@ def stage_qa(p: Project, _args) -> str:
         "--expect-size", f"{w}x{h}", "--expect-fps", FPS,
     )
     if p.engine == "clip":
+        track = p.data / "cropTrack.json"
+        if track.is_file() and read_json(track).get("selectedMode") not in (None, "center"):
+            cmd.append("--expect-faces")
         if p.generated_root:
             total = read_json(p.timeline_file)["totalDurationInFrames"]
             cmd += ["--expect-duration", f"{total / FPS:.3f}", "--still", f"{cover}:{w}x{h}"]
