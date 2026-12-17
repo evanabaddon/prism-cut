@@ -394,10 +394,18 @@ def plan_shots(
                 }
             )
 
+        # Only faces detected steadily through the shot can be the speaker: an animated screen or a lamp the cascade
+        # mistakes for a face a few times has more motion than a person and would otherwise steal the crop. With no
+        # steady face, the most often detected one stays.
+        steady = [sl for sl in live_slots if sl["hits"] >= 0.25 * len(group)]
+        if live_slots:
+            live_slots = steady or [max(live_slots, key=lambda sl: sl["hits"])]
+            for slot_id, sl in enumerate(live_slots):
+                sl["slotId"] = slot_id
+
         # A wide two-shot: the two faces detected most steadily through the shot, far apart (a listener sits still,
         # so motion energy only breaks ties). A third slot (a lamp, a cup, a passer-by) no longer hides it, and the
         # split frames those two faces.
-        steady = [sl for sl in live_slots if sl["hits"] >= 0.25 * len(group)]
         pairs = [
             (a, b) for i, a in enumerate(steady) for b in steady[i + 1:] if abs(a["rawCx"] - b["rawCx"]) >= 0.25
         ]
