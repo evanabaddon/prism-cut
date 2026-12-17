@@ -285,6 +285,36 @@ if [w["text"] for w in captions] != [" gak", " tau", " kondisi", " fisiknya"] or
     sys.exit(1)
 print(f"OK: captions respelled from the subtitles, slang and sure words kept ({len(fixes)} fixes)")
 PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "transcribe.py / prism.py: whisper.cpp words and model pick"
+import os, shutil, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import prism, transcribe
+data = {"transcription": [
+    {"offsets": {"from": 0, "to": 40}, "text": "", "tokens": [{"text": "[_BEG_]", "p": 0.9}]},
+    {"offsets": {"from": 40, "to": 300}, "text": " Karena", "tokens": [{"text": " Karena", "p": 0.35}]},
+    {"offsets": {"from": 2380, "to": 2740}, "text": " flow.", "tokens": [{"text": " flow", "p": 0.9}, {"text": ".", "p": 0.5}, {"text": "[_TT_137]", "p": 0.4}]},
+]}
+words = transcribe.parse_whisper_cpp(data)
+if [(w["word"], w["start_ms"], round(w["p"], 2)) for w in words] != [("Karena", 40, 0.35), ("flow.", 2380, 0.7)]:
+    print(f"got {words}", file=sys.stderr)
+    sys.exit(1)
+root = Path(sys.argv[2]) / "models-root"
+shutil.rmtree(root, ignore_errors=True)
+(root / "_models").mkdir(parents=True)
+(root / "_models" / "ggml-medium.bin").write_bytes(b"0" * 300)
+(root / "_models" / "ggml-large-v3-turbo-q5_0.bin").write_bytes(b"0" * 200)
+os.environ.pop("WHISPER_CPP_MODEL", None)
+prism.shutil.which = lambda name: "/usr/bin/" + name
+pick = prism.whisper_cpp_model(root)
+prism.shutil.which = lambda name: None
+if pick is None or pick.name != "ggml-large-v3-turbo-q5_0.bin" or prism.whisper_cpp_model(root) is not None:
+    print(f"got {pick}", file=sys.stderr)
+    sys.exit(1)
+if not transcribe.is_turbo("ggml-large-v3-turbo-q5_0.bin") or transcribe.is_turbo("small"):
+    sys.exit(1)
+print("OK: whisper.cpp word confidence parsed; prism.py picks the turbo model only when whisper-cli exists")
+PYCHECK
 "$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "process_captions.py: hyphenated words"
 import sys
 sys.path.insert(0, sys.argv[1])

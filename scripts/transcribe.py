@@ -4,8 +4,12 @@ Local word-level transcription to Remotion Caption[] JSON (+ optional SRT),
 so Workflow A/B never depend on another skill or a paid API.
 
 Backends (first available wins with --backend auto):
-  whisper-cpp  `whisper-cli` from whisper.cpp + a ggml model (--model-path or $WHISPER_CPP_MODEL); fastest on Apple Silicon
+  whisper-cpp  `whisper-cli` from whisper.cpp + a ggml model (--model-path or $WHISPER_CPP_MODEL; fetch one with
+               fetch_whisper_model.py); runs on the GPU (Metal, CUDA, Vulkan) when built for it, else the CPU
   whisper      `whisper` CLI from openai-whisper (pipx install openai-whisper); downloads --model on first use
+
+Turbo models (large-v3-turbo) skip whole sentences when given a prompt, so --prompt is ignored for them; the
+caller respells names afterwards instead.
 
 Output words: {"text", "startMs", "endMs", "timestampMs", "confidence"}; every word after the
 first starts with a space (Remotion caption convention, same as generate_tts.py), ready for
@@ -42,6 +46,12 @@ def to_wav16k(src: Path, dst: Path) -> None:
     run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", dst])
 
 
+INSTALL_WHISPER_CPP = (
+    "macOS: brew install whisper-cpp; Windows: whisper-bin zip from github.com/ggml-org/whisper.cpp/releases; "
+    "Linux: build it with cmake from github.com/ggml-org/whisper.cpp"
+)
+
+
 def whisper_cpp_model(cli_value: str | None) -> Path | None:
     value = cli_value or os.environ.get("WHISPER_CPP_MODEL")
     return Path(value).expanduser() if value else None
@@ -52,9 +62,9 @@ def pick_backend(requested: str, model_path: Path | None) -> str:
     has_py = bool(shutil.which("whisper"))
     if requested == "whisper-cpp":
         if not shutil.which("whisper-cli"):
-            raise RuntimeError("whisper-cli not found (brew install whisper-cpp)")
+            raise RuntimeError(f"whisper-cli not found ({INSTALL_WHISPER_CPP})")
         if model_path is None or not model_path.is_file():
-            raise RuntimeError("whisper.cpp needs a ggml model: pass --model-path or set WHISPER_CPP_MODEL")
+            raise RuntimeError("whisper.cpp needs a ggml model: run fetch_whisper_model.py, pass --model-path or set WHISPER_CPP_MODEL")
         return requested
     if requested == "whisper":
         if not has_py:
@@ -65,25 +75,38 @@ def pick_backend(requested: str, model_path: Path | None) -> str:
     if has_py:
         return "whisper"
     raise RuntimeError(
-        "no local Whisper backend found: install whisper.cpp (brew install whisper-cpp + a ggml model via "
-        "--model-path/WHISPER_CPP_MODEL) or openai-whisper (pipx install openai-whisper)"
+        f"no local Whisper backend found: install whisper.cpp ({INSTALL_WHISPER_CPP}) plus a ggml model "
+        "(fetch_whisper_model.py), or openai-whisper (pipx install openai-whisper)"
     )
 
 
-def transcribe_whisper_cpp(wav: Path, tmp: Path, model_path: Path, language: str, prompt: str | None) -> list[dict]:
-    out_base = tmp / "whisper-cpp"
-    cmd = ["whisper-cli", "-m", model_path, "-f", wav, "-oj", "-of", out_base, "-ml", "1", "-sow", "-np", "-l", language]
-    if prompt:
-        cmd += ["--prompt", prompt]
-    run(cmd)
-    data = json.loads(out_base.with_suffix(".json").read_text(encoding="utf-8"))
+def is_turbo(model: str) -> bool:
+    return "turbo" in model.lower()
+
+
+def parse_whisper_cpp(data: dict) -> list[dict]:
+    """One word per segment (-ml 1 -sow); its confidence is the mean probability of its text tokens."""
     words = []
     for seg in data.get("transcription", []):
         text = seg.get("text", "").strip()
         offsets = seg.get("offsets", {})
-        if text and "from" in offsets and "to" in offsets:
-            words.append({"word": text, "start_ms": int(offsets["from"]), "end_ms": int(offsets["to"]), "p": None})
+        if not text or "from" not in offsets or "to" not in offsets:
+            continue
+        probs = [float(t["p"]) for t in seg.get("tokens", []) if "p" in t and not str(t.get("text", "")).startswith("[_")]
+        words.append({
+            "word": text, "start_ms": int(offsets["from"]), "end_ms": int(offsets["to"]),
+            "p": sum(probs) / len(probs) if probs else None,
+        })
     return words
+
+
+def transcribe_whisper_cpp(wav: Path, tmp: Path, model_path: Path, language: str, prompt: str | None) -> list[dict]:
+    out_base = tmp / "whisper-cpp"
+    cmd = ["whisper-cli", "-m", model_path, "-f", wav, "-ojf", "-of", out_base, "-ml", "1", "-sow", "-np", "-l", language]
+    if prompt:
+        cmd += ["--prompt", prompt]
+    run(cmd)
+    return parse_whisper_cpp(json.loads(out_base.with_suffix(".json").read_text(encoding="utf-8")))
 
 
 def transcribe_openai_whisper(wav: Path, tmp: Path, model: str, language: str, prompt: str | None) -> list[dict]:
@@ -176,15 +199,20 @@ def main() -> int:
     try:
         model_path = whisper_cpp_model(args.model_path)
         backend = pick_backend(args.backend, model_path)
-        print(f"Transcribing {args.input.name} with {backend} ...")
+        model_name = model_path.name if backend == "whisper-cpp" else args.model
+        print(f"Transcribing {args.input.name} with {backend} ({model_name}) ...")
+        prompt = args.prompt
+        if prompt and is_turbo(model_name):
+            print("  prompt ignored: turbo models drop sentences when prompted")
+            prompt = None
         with tempfile.TemporaryDirectory(prefix="prism-transcribe-") as tmp_name:
             tmp = Path(tmp_name)
             wav = tmp / "audio16k.wav"
             to_wav16k(args.input, wav)
             if backend == "whisper-cpp":
-                raw = transcribe_whisper_cpp(wav, tmp, model_path, args.language, args.prompt)
+                raw = transcribe_whisper_cpp(wav, tmp, model_path, args.language, prompt)
             else:
-                raw = transcribe_openai_whisper(wav, tmp, args.model, args.language, args.prompt)
+                raw = transcribe_openai_whisper(wav, tmp, args.model, args.language, prompt)
     except (RuntimeError, OSError, json.JSONDecodeError, KeyError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
@@ -201,6 +229,7 @@ def main() -> int:
     print(json.dumps({
         "status": "ok",
         "backend": backend,
+        "model": model_name,
         "words": len(captions),
         "durationSec": round(captions[-1]["endMs"] / 1000, 2),
         "captions": str(out),
