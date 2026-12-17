@@ -385,6 +385,26 @@ if [w["text"] for w in captions] != ["Aku", " gak", " akan", " minta"] or len(st
     sys.exit(1)
 print(f"OK: skipped words put back from the subtitles ({filled[0]!r}), no doubles, none without room")
 PYCHECK
+"$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "prism.py: plan captionFixes"
+import sys
+sys.path.insert(0, sys.argv[1])
+import prism
+said = ["Bukan", " buat", " arwah,", " cuma", " badar", " gue.", " Omet", " sekarang"]
+captions = [{"text": t, "startMs": i * 400, "endMs": i * 400 + 350, "timestampMs": i * 400 + 175, "emphasis": i == 4}
+            for i, t in enumerate(said)]
+missing = prism.apply_caption_fixes(captions, {"arwah": "taroan", "badar gue": "badan gue", "omet": "OMAD", "zzz": "x"})
+text = [c["text"] for c in captions]
+want = ["Bukan", " buat", " taroan,", " cuma", " badan", " gue.", " OMAD", " sekarang"]
+if text != want or missing != ["zzz"] or not captions[4]["emphasis"] or (captions[2]["startMs"], captions[2]["endMs"]) != (800, 1150):
+    print(f"got {text} missing {missing}", file=sys.stderr)
+    sys.exit(1)
+captions = [{"text": " kok", "startMs": 0, "endMs": 200}, {"text": " di", "startMs": 200, "endMs": 400}, {"text": " si.", "startMs": 400, "endMs": 900}]
+prism.apply_caption_fixes(captions, {"kok di si": "kondisi"})
+if [(c["text"], c["startMs"], c["endMs"]) for c in captions] != [(" kondisi.", 0, 900)]:
+    print(f"got {captions}", file=sys.stderr)
+    sys.exit(1)
+print("OK: plan captionFixes respell caption runs, keep timing, punctuation and flags, report unknown keys")
+PYCHECK
 "$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "process_captions.py: hyphenated words"
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -625,6 +645,37 @@ PYCHECK
       [[ -s "$E2E_DIR/prism-clips/e2e-clip/ready-to-upload/$f" ]] || fail "clip: missing deliverable $f"
     done
     echo "OK: prism.py clip -> reframed, cleaned, cut, transcribed, drafted, rendered with the clip engine"
+    heard="$("$PY" - "$clip_data" <<'PYCHECK'
+import json, re, sys
+from pathlib import Path
+data = Path(sys.argv[1])
+words = [re.sub(r"[^\w-]", "", c["text"]).lower() for c in json.loads((data / "timeline-synced.json").read_text())["captions"]]
+word = next(w for w in words if len(w) > 3)
+plan = json.loads((data / "plan.json").read_text())
+plan["captionFixes"] = {word: "XFIXEDX"}
+(data / "plan.json").write_text(json.dumps(plan, indent=2))
+print(word)
+PYCHECK
+)"
+    if ! "${PRISM[@]}" run e2e-clip >"$E2E_DIR/clip-fix.log" 2>&1; then
+      cat "$E2E_DIR/clip-fix.log" >&2
+      fail "clip: captionFixes run failed"
+    fi
+    grep -q "XFIXEDX" "$E2E_DIR/prism-clips/e2e-clip/ready-to-upload/subtitles.srt" \
+      || fail "clip: captionFixes {$heard: XFIXEDX} missing from the delivered SRT"
+    "$PY" - "$clip_data/plan.json" <<'PYCHECK'
+import json, sys
+plan = json.loads(open(sys.argv[1]).read())
+plan["captionFixes"] = {"zzkatayangtakadazz": "x"}
+open(sys.argv[1], "w").write(json.dumps(plan, indent=2))
+PYCHECK
+    set +e
+    "${PRISM[@]}" run e2e-clip >"$E2E_DIR/clip-fix-bad.log" 2>&1
+    rc=$?
+    set -e
+    [[ "$rc" -eq 1 ]] && grep -q "not found in the captions" "$E2E_DIR/clip-fix-bad.log" \
+      || { cat "$E2E_DIR/clip-fix-bad.log" >&2; fail "clip: an unknown captionFixes key should stop the plan stage"; }
+    echo "OK: plan.json captionFixes respell the delivered captions ($heard -> XFIXEDX); unknown keys stop the run"
 
     tts "$CLIP_DIR/c.wav" "Rahasianya sederhana. Cukup dua puluh menit saja, dan kamu bangun lebih segar."
     tts "$CLIP_DIR/d.wav" "Jadi mulai besok, pasang alarm dua puluh menit dan rasakan bedanya."

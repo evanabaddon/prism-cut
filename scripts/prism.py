@@ -1293,6 +1293,8 @@ def stage_captions(p: Project, _args) -> str:
         print("  skipped words put back from the subtitles: " + "; ".join(skipped))
     if fixes:
         print("  name spellings fixed: " + "; ".join(f"{a} -> {b}" for a, b in fixes))
+    (p.data / "captions-heard.json").unlink(missing_ok=True)
+    p.state.pop("captionFixes", None)
     enrich = py("process_captions.py", p.captions_file, "--out", p.data / "captions-enriched.json")
     if cfg.get("keywords"):
         enrich += ["--keywords", cfg["keywords"]]
@@ -1564,6 +1566,49 @@ def print_clip_summary(timeline: dict, plan: dict) -> None:
         print(f"  teaser line: {{\"startMs\": {line['startMs']}, \"endMs\": {line['endMs']}}}  \"{line['text']}\"")
 
 
+def apply_caption_fixes(captions: list[dict], fixes: dict[str, str]) -> list[str]:
+    """Respell every run of caption words matching a key (case and punctuation ignored) as its value; the run keeps
+    its time span, leading space, trailing punctuation and sentence-start capital. Returns the keys never found."""
+    def bare(text: str) -> str:
+        return re.sub(r"[^\w-]", "", text.lower())
+
+    missing: list[str] = []
+    for heard, said in fixes.items():
+        target = [bare(w) for w in heard.split()]
+        hits, i = 0, 0
+        while i + len(target) <= len(captions):
+            window = captions[i:i + len(target)]
+            if [bare(w["text"]) for w in window] != target:
+                i += 1
+                continue
+            words = said.split()
+            if window[0]["text"].strip()[:1].isupper() and words[0][:1].islower():
+                words[0] = words[0][:1].upper() + words[0][1:]
+            lead = window[0]["text"][: len(window[0]["text"]) - len(window[0]["text"].lstrip())]
+            tail = re.search(r"[^\w]*$", window[-1]["text"].strip()).group()
+            start, end = window[0]["startMs"], window[-1]["endMs"]
+            if len(words) == len(window):
+                spans = [(w["startMs"], w["endMs"]) for w in window]
+            else:
+                total, at, spans = sum(len(w) for w in words), start, []
+                for k, word in enumerate(words):
+                    stop = end if k == len(words) - 1 else at + round((end - start) * len(word) / total)
+                    spans.append((at, stop))
+                    at = stop
+            built = []
+            for k, (word, (s_ms, e_ms)) in enumerate(zip(words, spans)):
+                item = dict(window[min(k, len(window) - 1)])
+                item.update(text=(lead if k == 0 else " ") + word + (tail if k == len(words) - 1 else ""),
+                            startMs=s_ms, endMs=e_ms, timestampMs=(s_ms + e_ms) // 2)
+                built.append(item)
+            captions[i:i + len(window)] = built
+            i += len(built)
+            hits += 1
+        if not hits:
+            missing.append(heard)
+    return missing
+
+
 def stage_clip_plan(p: Project, args) -> str:
     if not p.generated_root:
         missing = [c for c in ("Story", "Cover") if not has_composition(p, c)]
@@ -1587,15 +1632,33 @@ def stage_clip_plan(p: Project, args) -> str:
             "Author the clip now in src/data/plan.json: hookTitle (what the speaker promises, 3-7 words), 0-3 callouts "
             "on the emphasis words / anchored cues above (cueId preferred; headline 2-6 words the speaker says), "
             "ctaText if wanted; a teaser {startMs, endMs} (one of the teaser lines above) only when the opening is a slow "
-            "lead-in; and the cover headline/highlightTail (+ optional quote: up to 12 words the speaker says) in src/data/cover.json. "
+            "lead-in; captionFixes {\"heard words\": \"right spelling\"} for words the transcript got wrong (names, "
+            "jargon, slang); and the cover headline/highlightTail (+ optional quote: up to 12 words the speaker says) in src/data/cover.json. "
             "Never invent claims the speaker did not make. Then run again (or --accept-draft)."
         )
     if not p.cover_file.exists():
         raise StageError(f"missing {p.cover_file}: write the cover props JSON")
     teaser = plan_teaser(p)
     current = timeline.get("teaser")
-    if teaser != ((int(current["startMs"]), int(current["endMs"])) if current else None):
+    resync = teaser != ((int(current["startMs"]), int(current["endMs"])) if current else None)
+    if resync:
         print(f"  teaser {'set to %d-%d ms' % teaser if teaser else 'removed'}: re-syncing the timeline")
+    fixes = read_json(p.plan_file).get("captionFixes") or {}
+    if isinstance(fixes, dict) and fixes != (p.state.get("captionFixes") or {}):
+        enriched, heard = p.data / "captions-enriched.json", p.data / "captions-heard.json"
+        if not heard.exists():
+            shutil.copyfile(enriched, heard)
+        payload = read_json(heard)
+        missing = apply_caption_fixes(payload["captions"], fixes)
+        if missing:
+            raise StageError(f"plan.captionFixes: {', '.join(missing)} not found in the captions (spell each key as "
+                             f"{p.timeline_file.name} captions have it)")
+        write_json(enriched, payload)
+        p.state["captionFixes"] = fixes
+        p.save()
+        print("  caption fixes: " + "; ".join(f"{a} -> {b}" for a, b in fixes.items()) + ": re-syncing the timeline")
+        resync = True
+    if resync:
         sync_clip_timeline(p, teaser)
         timeline = read_json(p.timeline_file)
     refresh_cover_frame(p, timeline)

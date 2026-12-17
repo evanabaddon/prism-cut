@@ -76,6 +76,8 @@ export interface ClipVideoPlan {
   hookDurationSec?: number;
   /** 1-5 s cold open replaying a stronger later line before the clip starts; for slow openings only. */
   teaser?: ClipTeaserWindow | null;
+  /** Misheard caption words -> right spelling; prism.py applies them to the captions at the plan stage. */
+  captionFixes?: Record<string, string>;
   callouts?: ClipCallout[];
   /** Extra scale on punch-in cuts (0-0.15, default 0.06). */
   punchZoomIntensity?: number;
