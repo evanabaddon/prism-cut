@@ -34,6 +34,7 @@ End-to-end agentic video production skill supporting **three seamless workflows*
 
 **Fast path: `scripts/prism.py` orchestrator (preferred for Diorama & Casefile)**: one resumable command chain replaces steps 1–4 below and keeps every output in the `prism-clips/<slug>/` convention.
 ```bash
+python "<SKILL_DIR>/scripts/prism.py" doctor        # first run on a machine: what is missing + the fix for this OS (doctor --install: yt-dlp, OpenCV<5, edge-tts, whisper model)
 python "<SKILL_DIR>/scripts/prism.py" new <slug> --engine casefile|diorama --script script.txt [--vo my-vo.wav] --title "<story title>" [--aspect 16:9] [--bgm-mood tense-pulse]
 python "<SKILL_DIR>/scripts/prism.py" run <slug>    # setup -> audio -> plan: writes a TIMED DRAFT src/data/plan.json + cover.json, prints 1 line per scene, exits 3
 #   Author ONLY the scene visuals in src/data/plan.json (keep startFrame/durationInFrames) and src/data/cover.json. Captions stay in src/data/captions.json: never read or paste them.

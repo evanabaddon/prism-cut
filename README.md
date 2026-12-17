@@ -107,6 +107,9 @@ Anti-monotone, pure Remotion 4 + SVG documentary kit that **auto-adapts to both 
   ```bash
   npx skills add remotion-dev/skills
   ```
+- **For Clips (Workflow A/B): a transcriber** — one of:
+  - `whisper.cpp` *(recommended: far better Indonesian, GPU on Metal/CUDA/Vulkan)*: `brew install whisper-cpp` (macOS), the `whisper-bin` zip from [releases](https://github.com/ggml-org/whisper.cpp/releases) (Windows), or a cmake build (Linux), then `python scripts/fetch_whisper_model.py` once
+  - `openai-whisper` (`pipx install openai-whisper`): CPU fallback, `small` model by default
 - **For Long-Form URL Clipper Mode** *(Optional)*:
   - `yt-dlp` (`pip install -U yt-dlp`) — enables direct YouTube/podcast URL fetching & section-only downloads
   - `opencv-python` (`pip install "opencv-python-headless<5"`; OpenCV 5 dropped the Haar cascades) — unlocks active EMA face-tracking in `smart_crop.py` *(falls back cleanly to pure FFmpeg center/podcast-split if omitted)*
@@ -142,7 +145,41 @@ curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.
 curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target project
 ```
 
+The installers finish by running the dependency check below.
+
+### Check & Install Dependencies (`prism.py doctor`)
+Run it from the folder that will hold `prism-clips/` (macOS, Linux and Windows):
+```bash
+python3 scripts/prism.py doctor            # what is installed, what is missing, the exact fix for your OS
+python3 scripts/prism.py doctor --install  # pip-installs yt-dlp, OpenCV<5, edge-tts and fetches the whisper.cpp model
+```
+`--install` uses the Python that runs `prism.py`; when that Python is externally managed (Homebrew, Debian: PEP 668)
+it creates `prism-clips/_venv` and installs there; run `prism.py` with the Python it prints. FFmpeg, Node and
+whisper.cpp come from your OS package manager: `doctor` prints the `brew` / `apt` / `winget` command.
+
 ---
+
+## Production Quickstart: Podcast URL -> Ready-to-Upload Clips
+
+```bash
+cd ~                                   # projects go to ./prism-clips
+python3 <SKILL_DIR>/scripts/prism.py batch my-episode --url "<YOUTUBE_URL>" --count 3
+```
+1. **Shortlist (exit 3).** The episode transcript (YouTube subtitles, or whisper on the audio) is scored; pick the
+   clips by writing `prism-clips/my-episode/highlights.json` (`startTime`, `endTime`, `suggestedHookTitle`,
+   `viralReason`), then run the same command again.
+2. **Plan (exit 3).** Each clip is downloaded (only its section), cropped to the speaker, cleaned, transcribed and
+   drafted. Review `src/data/plan.json` / `cover.json` per clip; add `"captionFixes": {"heard": "right"}` for words the
+   transcript got wrong, then run again (or add `--accept-draft` to keep the drafts).
+3. **Deliver.** Rendered, QA-checked clips land in `prism-clips/my-episode-0N/ready-to-upload/` (MP4, cover, SRT,
+   publish kit); `prism-clips/my-episode/index.html` shows them side by side.
+
+- **YouTube "confirm you're not a bot":** retry later, or let yt-dlp use your browser session:
+  `PRISM_YTDLP_COOKIES_FROM_BROWSER=chrome` (or `firefox`, `safari`, `brave`, `edge`) in front of the command.
+- **Captions** are respelled from the episode's YouTube subtitles when it has them (misheard words, skipped phrases);
+  without subtitles, `captionFixes` is the way to fix them.
+- **QA `PASS_WITH_WARNINGS`** renders fine but read the warning: `No face in frame at …` means the crop left the
+  speaker there; open `out/qa-contact-sheet.png`.
 
 ## Usage Examples
 
@@ -276,6 +313,7 @@ prism-cut/
     ├── mix_bgm.py                            # Exact-length BGM bed: 4 moods or your track, gapless loops, leveled & speech-ducked
     ├── transcribe.py                         # Local word-level Whisper transcription (whisper.cpp / openai-whisper) -> Caption[] JSON + SRT
     ├── fetch_whisper_model.py                # Downloads a whisper.cpp ggml model (default large-v3-turbo-q5_0) into prism-clips/_models
+    ├── doctor.py                             # Checks / installs every dependency per OS (prism.py doctor)
     ├── score_highlights.py                   # Zero-token Workflow B pre-filter: shortlists 30-65s windows from long .srt/.vtt (rolling auto-subs OK)
     ├── prism.py                              # One-command resumable orchestrator: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
     ├── validate_plan.py                      # Pre-render Casefile/Diorama plan validator (schema, timeline, captions, assets)

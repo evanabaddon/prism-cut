@@ -33,3 +33,15 @@ if (Test-Path (Join-Path $Dest ".git")) {
 }
 
 Write-Host "Done! Prism Cut is ready at: $Dest" -ForegroundColor Green
+
+$Py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1
+$Doctor = Join-Path $Dest "scripts\doctor.py"
+$Root = Join-Path $env:USERPROFILE "prism-clips"
+if ($Py) {
+  Write-Host "`nChecking dependencies (projects root: $Root):" -ForegroundColor Cyan
+  & $Py.Source $Doctor --root $Root
+  Write-Host "`nFix what is missing above, or let Prism Cut install the Python parts and the whisper model:"
+  Write-Host "  $($Py.Source) `"$Doctor`" --root `"$Root`" --install"
+} else {
+  Write-Host "Python 3.10+ not found: winget install Python.Python.3.12, then run: python `"$Doctor`" --root `"$Root`" --install" -ForegroundColor Yellow
+}
