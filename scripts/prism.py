@@ -818,7 +818,7 @@ def whisper_cpp_model(root: Path) -> Path | None:
     if os.environ.get("WHISPER_CPP_MODEL") or not shutil.which("whisper-cli"):
         return None
     models = sorted((root / "_models").glob("ggml-*.bin"), key=lambda f: ("turbo" not in f.name, -f.stat().st_size))
-    return models[0] if models else None
+    return models[0].resolve() if models else None
 
 
 def transcribe_cmd(src: Path, out: Path, language: str, whisper_model: str, root: Path) -> list:

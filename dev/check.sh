@@ -150,6 +150,7 @@ def moving(boxes_energy):
     return m
 
 host, guest, lamp, solo = person(0.27), person(0.68), person(0.86, 0.22, 44), person(0.40)
+anchor, screen = person(0.45), person(0.84, 0.6, 50)
 samples = []
 for i in range(30):
     faces = [host] + ([guest] if i % 10 else []) + ([lamp] if i % 2 else [])
@@ -158,8 +159,12 @@ for i in range(30):
 for i in range(30, 50):
     samples.append({"timeSec": i / FPS, "shotId": 1, "faces": [solo],
                     "motion": moving([(solo, 16)]) if i > 30 else np.zeros((H, W), np.uint8)})
-plan = sc.plan_shots(samples, src_w=1920, src_h=1080, src_fps=25.0, ana_w=W, ana_h=H, total_duration=10.0, sample_fps=FPS)
-wide, close = plan["shots"]
+for i in range(50, 70):
+    samples.append({"timeSec": i / FPS, "shotId": 2, "faces": [anchor] + ([screen] if i % 7 == 0 else []),
+                    "motion": moving([(anchor, 8), (screen, 25)]) if i > 50 else np.zeros((H, W), np.uint8)})
+plan = sc.plan_shots(samples, src_w=1920, src_h=1080, src_fps=25.0, ana_w=W, ana_h=H, total_duration=14.0, sample_fps=FPS)
+wide, close, ad = plan["shots"]
+anchor_x = {k["cropX"] for k in plan["keyframes"] if k["shotId"] == 2}
 pair = [round(p["cx"], 2) for p in wide.get("splitPair", [])]
 solo_x = {k["cropX"] for k in plan["keyframes"] if k["shotId"] == 1}
 want_x = round(0.40 * 1920 - 608 / 2)
@@ -168,6 +173,8 @@ if wide["layout"] != "split" or pair != [0.27, 0.68]:
     problems.append(f"wide shot: {wide['layout']} {pair} (the steady listener, not the flickering lamp)")
 if close["layout"] != "track" or not solo_x or any(abs(x - want_x) > 12 for x in solo_x):
     problems.append(f"close-up: {close['layout']} cropX {sorted(solo_x)} (want ~{want_x})")
+if not anchor_x or any(abs(x - round(0.45 * 1920 - 608 / 2)) > 12 for x in anchor_x):
+    problems.append(f"speaker beside an animated screen: cropX {sorted(anchor_x)} (the screen, seen 3 times, took the crop)")
 if plan["recommendedMode"] != "shot-aware":
     problems.append(f"mode {plan['recommendedMode']}")
 src, track = Path(sys.argv[2]) / "wide.mp4", Path(sys.argv[2]) / "cv-track.json"
@@ -180,7 +187,7 @@ if proc.returncode or not data.get("opencvAvailable") or not data.get("keyframes
 if problems:
     print("; ".join(problems), file=sys.stderr)
     sys.exit(1)
-print(f"OK: OpenCV {cv2.__version__} face analysis: wide shot splits host+guest past a lamp, close-up tracks the speaker")
+print(f"OK: OpenCV {cv2.__version__} face analysis: wide shot splits host+guest past a lamp, close-up tracks the speaker, a flashing screen never takes the crop")
 PYCHECK
 "$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "sync_timeline.py: cold-open teaser"
 import json, subprocess, sys
