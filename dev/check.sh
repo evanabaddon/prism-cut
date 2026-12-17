@@ -405,6 +405,21 @@ if [(c["text"], c["startMs"], c["endMs"]) for c in captions] != [(" kondisi.", 0
     sys.exit(1)
 print("OK: plan captionFixes respell caption runs, keep timing, punctuation and flags, report unknown keys")
 PYCHECK
+"$PY" - "$ROOT/scripts" "$DEV_DIR/out/unit" <<'PYCHECK' || fail "doctor.py: dependency report"
+import json, subprocess, sys
+from pathlib import Path
+proc = subprocess.run([sys.executable, "-I", f"{sys.argv[1]}/prism.py", "--root", str(Path(sys.argv[2]) / "doctor-root"),
+                       "doctor", "--json"], capture_output=True, text=True)
+data = json.loads(proc.stdout)
+names = [c["name"] for c in data["checks"]]
+required = [c for c in data["checks"] if c["need"] == "required"]
+bad = [c for c in data["checks"] if not c["ok"] and not c["fix"]]
+if data["os"] not in ("mac", "linux", "windows") or len(required) != 3 or bad or proc.returncode != (0 if all(c["ok"] for c in required) else 1):
+    print(f"doctor: rc {proc.returncode} {names} missing fixes {bad}", file=sys.stderr)
+    sys.exit(1)
+missing = [c["name"] for c in data["checks"] if not c["ok"]]
+print(f"OK: prism.py doctor checks {len(names)} dependencies on {data['os']} (missing here: {', '.join(missing) or 'none'})")
+PYCHECK
 "$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "process_captions.py: hyphenated words"
 import sys
 sys.path.insert(0, sys.argv[1])

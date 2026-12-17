@@ -1840,6 +1840,13 @@ def cmd_status(args) -> int:
     return EXIT_OK
 
 
+def cmd_doctor(args) -> int:
+    cmd = py("doctor.py", "--root", Path(args.root).resolve())
+    cmd += ["--install"] if args.install else []
+    cmd += ["--json"] if args.json else []
+    return subprocess.run([str(c) for c in cmd]).returncode
+
+
 def cmd_history(args) -> int:
     root = Path(args.root).resolve()
     try:
@@ -2197,6 +2204,11 @@ def build_parser() -> argparse.ArgumentParser:
     hist.add_argument("--engine", choices=tuple(ENGINES))
     hist.add_argument("--limit", type=int, default=20)
     hist.set_defaults(func=cmd_history)
+
+    doctor = sub.add_parser("doctor", help="Check (or --install) Python, Node, FFmpeg, transcriber, yt-dlp, OpenCV, edge-tts.")
+    doctor.add_argument("--install", action="store_true", help="pip-install missing Python packages and fetch the whisper model")
+    doctor.add_argument("--json", action="store_true", help="Print the checks as JSON")
+    doctor.set_defaults(func=cmd_doctor)
 
     batch = sub.add_parser("batch", help="Cut N clips from one podcast URL or long recording (one project per clip).")
     batch.add_argument("slug", help="Batch name; clips become <slug>-01, <slug>-02, ...")

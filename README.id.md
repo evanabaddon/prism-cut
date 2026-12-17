@@ -107,9 +107,14 @@ Paket dokumenter anti-monoton murni Remotion 4 + SVG yang **otomatis menyesuaika
   ```bash
   npx skills add remotion-dev/skills
   ```
+- **Untuk Klip (Workflow A/B): transkripsi** — salah satu:
+  - `whisper.cpp` *(disarankan: bahasa Indonesia jauh lebih akurat, GPU via Metal/CUDA/Vulkan)*: `brew install whisper-cpp` (macOS), zip `whisper-bin` dari [rilis](https://github.com/ggml-org/whisper.cpp/releases) (Windows), atau build cmake (Linux), lalu `python scripts/fetch_whisper_model.py` sekali
+  - `openai-whisper` (`pipx install openai-whisper`): cadangan CPU, model `small` secara default
 - **Untuk Mode Long-Form URL Clipper** *(Opsional)*:
   - `yt-dlp` (`pip install -U yt-dlp`) — untuk mengambil subtitle & download segmen video langsung dari URL YouTube/podcast
   - `opencv-python` (`pip install "opencv-python-headless<5"`; OpenCV 5 sudah membuang Haar cascade) — mengaktifkan *face tracking* halus di `smart_crop.py` *(jika tidak dipasang, otomatis fallback ke FFmpeg center/podcast-split)*
+- **Untuk Mode Faceless Script-to-Video** *(Opsional)*:
+  - `edge-tts` (`pip install -U edge-tts`) — suara Microsoft Neural gratis (Indonesia, Inggris, dll.) dengan timestamp caption per kata
 
 ---
 
@@ -140,7 +145,41 @@ curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.
 curl -fsSL https://raw.githubusercontent.com/evanabaddon/prism-cut/main/install.sh | bash -s -- --target project
 ```
 
+Installer diakhiri dengan pengecekan dependensi di bawah ini.
+
+### Cek & Install Dependensi (`prism.py doctor`)
+Jalankan dari folder yang nanti berisi `prism-clips/` (macOS, Linux, dan Windows):
+```bash
+python3 scripts/prism.py doctor            # apa yang sudah terpasang, apa yang kurang, dan perintah perbaikan untuk OS kamu
+python3 scripts/prism.py doctor --install  # pip install yt-dlp, OpenCV<5, edge-tts dan unduh model whisper.cpp
+```
+`--install` memakai Python yang menjalankan `prism.py`; kalau Python itu dikunci sistem (Homebrew, Debian: PEP 668),
+dibuatkan `prism-clips/_venv` dan semuanya dipasang di sana; jalankan `prism.py` dengan Python yang dicetak. FFmpeg, Node,
+dan whisper.cpp dipasang lewat package manager OS: `doctor` mencetak perintah `brew` / `apt` / `winget`-nya.
+
 ---
+
+## Panduan Produksi: URL Podcast -> Klip Siap Upload
+
+```bash
+cd ~                                   # project disimpan di ./prism-clips
+python3 <SKILL_DIR>/scripts/prism.py batch episode-saya --url "<YOUTUBE_URL>" --count 3
+```
+1. **Shortlist (exit 3).** Transkrip episode (subtitle YouTube, atau whisper dari audio) diberi skor; pilih klipnya
+   dengan menulis `prism-clips/episode-saya/highlights.json` (`startTime`, `endTime`, `suggestedHookTitle`,
+   `viralReason`), lalu jalankan perintah yang sama lagi.
+2. **Plan (exit 3).** Tiap klip diunduh (hanya bagiannya), di-crop ke pembicara, dibersihkan, ditranskrip, dan dibuatkan
+   draf. Cek `src/data/plan.json` / `cover.json` per klip; tambahkan `"captionFixes": {"salah dengar": "ejaan benar"}`
+   untuk kata yang salah di transkrip, lalu jalankan lagi (atau tambah `--accept-draft` untuk memakai draf apa adanya).
+3. **Hasil.** Klip yang sudah dirender dan lolos QA ada di `prism-clips/episode-saya-0N/ready-to-upload/` (MP4, cover,
+   SRT, publish kit); `prism-clips/episode-saya/index.html` menampilkan semuanya berdampingan.
+
+- **YouTube minta "confirm you're not a bot":** coba lagi nanti, atau izinkan yt-dlp memakai sesi browser:
+  `PRISM_YTDLP_COOKIES_FROM_BROWSER=chrome` (atau `firefox`, `safari`, `brave`, `edge`) di depan perintah.
+- **Caption** dikoreksi dari subtitle YouTube episode kalau ada (kata salah dengar, frasa terlewat); tanpa subtitle,
+  perbaiki lewat `captionFixes`.
+- **QA `PASS_WITH_WARNINGS`** tetap jadi, tapi baca peringatannya: `No face in frame at …` berarti crop lepas dari
+  pembicara di detik itu; buka `out/qa-contact-sheet.png`.
 
 ## Contoh Pemakaian
 
@@ -275,6 +314,7 @@ prism-cut/
     ├── mix_bgm.py                            # Bed BGM sepanjang video: 4 mood atau lagu sendiri, loop tanpa celah, level pas & ducking
     ├── transcribe.py                         # Transkripsi Whisper lokal per kata (whisper.cpp / openai-whisper) -> Caption[] JSON + SRT
     ├── fetch_whisper_model.py                # Unduh model ggml whisper.cpp (default large-v3-turbo-q5_0) ke prism-clips/_models
+    ├── doctor.py                             # Cek / install semua dependensi per OS (prism.py doctor)
     ├── score_highlights.py                   # Pra-filter Workflow B 0-token: memilih kandidat jendela 30-65 detik dari .srt/.vtt panjang (auto-sub bergulir OK)
     ├── prism.py                              # Orchestrator satu perintah yang bisa dilanjutkan: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
     ├── validate_plan.py                      # Validator plan Casefile/Diorama pra-render (skema, timeline, caption, aset)
