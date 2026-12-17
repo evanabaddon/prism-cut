@@ -1110,6 +1110,11 @@ def clip_subtitle_words(p: Project) -> list[dict]:
     ]
 
 
+def subtitle_key(text: str) -> str:
+    bare = re.sub(r"[^\w]", "", text.lower())
+    return SPOKEN_FORMS.get(bare, bare)
+
+
 def regroup_spans(window: list[dict], cores: list[str]) -> list[tuple[int, int]]:
     """Timings for respelled words when the count changes: merge runs of heard words, or split the one heard word,
     that best match the new words by sound, so no word spans a pause the edit may cut."""
@@ -1140,12 +1145,8 @@ def fix_from_subtitles(
     ("studio" / "studionya", "mau" / "kamu") is two hearings of real words, so Whisper's stays; so does a word Whisper was sure of. Whisper keeps its timing and punctuation;
     slang it heard ("gak", "gue") is never formalized to the subtitles' "enggak" / "gua".
     """
-    def key(text: str) -> str:
-        bare = re.sub(r"[^\w]", "", text.lower())
-        return SPOKEN_FORMS.get(bare, bare)
-
-    heard = [key(c["text"]) for c in captions]
-    said = [key(w["text"]) for w in sub_words]
+    heard = [subtitle_key(c["text"]) for c in captions]
+    said = [subtitle_key(w["text"]) for w in sub_words]
     fixes: list[tuple[str, str]] = []
     rebuilt: list[dict] = []
     for tag, i1, i2, j1, j2 in SequenceMatcher(None, heard, said, autojunk=False).get_opcodes():
@@ -1156,7 +1157,7 @@ def fix_from_subtitles(
             continue
         heard_key, said_key = sound_key("".join(heard[i1:i2])), sound_key("".join(said[j1:j2]))
         partial = heard_key != said_key and (heard_key in said_key or said_key in heard_key)
-        confident = heard_key != said_key and min(w.get("confidence", 0.0) for w in window) >= sure
+        confident = heard_key != said_key and min(w.get("confidence") or 0.0 for w in window) >= sure
         if (
             not heard_key or not said_key or partial or confident
             or SequenceMatcher(None, heard_key, said_key).ratio() < (min_ratio, 0.7, 0.8)[abs(n - m)]
@@ -1178,7 +1179,7 @@ def fix_from_subtitles(
         lead = first_text[: len(first_text) - len(first_text.lstrip())]
         tail = re.search(r"[^\w]*$", last_text).group()
         spans = regroup_spans(window, cores)
-        confidence = min(w.get("confidence", 1.0) for w in window)
+        confidence = min(w.get("confidence") or 0.0 for w in window)
         words = []
         for k, (core, (s_ms, e_ms)) in enumerate(zip(cores, spans)):
             text = (lead if k == 0 else " ") + core + (tail if k == len(cores) - 1 else "")
@@ -1187,6 +1188,71 @@ def fix_from_subtitles(
         rebuilt += words
     captions[:] = rebuilt
     return fixes
+
+
+def speak_ms(text: str) -> int:
+    return 150 + 80 * len(re.sub(r"[^\w]", "", text))
+
+
+def fill_skipped_words(captions: list[dict], sub_words: list[dict], *, max_words: int = 6, reach: int = 2,
+                       max_drift_ms: int = 2500) -> list[str]:
+    """Put back short phrases Whisper skipped: turbo drops a quick "nyari stroke. Ya" and stretches a word next to it
+    over the gap. Subtitle words with no heard counterpart go in when a heard word within `reach` lasts far longer
+    than it takes to say; they take the time it overruns by, in subtitle order. An edge word that repeats the heard
+    word beside it is left out, so "akan" never doubles into "akan akan"."""
+    if not captions or not sub_words:
+        return []
+    heard = [subtitle_key(c["text"]) for c in captions]
+    said = [subtitle_key(w["text"]) for w in sub_words]
+    last_end = captions[-1]["endMs"]
+    inserts = []
+    for tag, i1, _i2, j1, j2 in SequenceMatcher(None, heard, said, autojunk=False).get_opcodes():
+        inside = [j for j in range(j1, j2) if 0 <= sub_words[j]["start"] <= last_end]
+        if tag == "insert" and inside and len(inside) <= max_words:
+            inserts.append((i1, inside[0], inside[-1] + 1))
+    filled: list[str] = []
+    for i1, j1, j2 in reversed(inserts):
+        near = range(max(0, i1 - reach), min(len(captions), i1 + reach))
+        if not near:
+            continue
+        overrun = {i: captions[i]["endMs"] - captions[i]["startMs"] - speak_ms(captions[i]["text"]) for i in near}
+        stretched = max(overrun, key=overrun.get)
+        while j2 > j1 and i1 < len(captions) and said[j2 - 1] == heard[i1]:
+            j2 -= 1
+        while j2 > j1 and i1 > 0 and said[j1] == heard[i1 - 1]:
+            j1 += 1
+        added = sub_words[j1:j2]
+        if not added or overrun[stretched] < 150 * len(added):
+            continue
+        block = list(range(i1, stretched + 1)) if stretched >= i1 else list(range(stretched, i1))
+        start, end = captions[block[0]]["startMs"], captions[block[-1]]["endMs"]
+        if abs(added[0]["start"] - start) > max_drift_ms:
+            continue
+        new = [{"text": " " + re.sub(r"\w+", lambda m: SPOKEN_FORMS.get(m.group().lower(), m.group()), w["text"]),
+                "confidence": 0.0} for w in added]
+        old = [captions[i] for i in block]
+        seq = new + old if stretched >= i1 else old + new
+        after = seq[len(new)] if stretched >= i1 else (captions[i1] if i1 < len(captions) else None)
+        follows = sub_words[j2]["text"] if j2 < len(sub_words) else ""
+        if after is not None and not re.search(r"[.!?…]$", new[-1]["text"]) and follows[:1].islower():
+            core = after["text"].lstrip()
+            after["text"] = after["text"][: len(after["text"]) - len(core)] + core[:1].lower() + core[1:]
+        share = overrun[stretched] / len(new)
+        lengths = [
+            share if any(word is n for n in new) else speak_ms(word["text"]) if word is captions[stretched] else word["endMs"] - word["startMs"]
+            for word in seq
+        ]
+        scale, at = (end - start) / sum(lengths), float(start)
+        for word, length in zip(seq, lengths):
+            word["startMs"], word["endMs"] = round(at), round(at + length * scale)
+            word["timestampMs"] = (word["startMs"] + word["endMs"]) // 2
+            at += length * scale
+        seq[-1]["endMs"] = end
+        captions[block[0]:block[-1] + 1] = seq
+        filled.append(" ".join(w["text"].strip() for w in new))
+    for k, word in enumerate(captions):
+        word["text"] = word["text"].lstrip() if k == 0 else " " + word["text"].lstrip()
+    return filled[::-1]
 
 
 def stage_captions(p: Project, _args) -> str:
@@ -1213,11 +1279,14 @@ def stage_captions(p: Project, _args) -> str:
     names = [n.strip() for n in (prompt or "").split(",") if n.strip()]
     captions = read_json(p.captions_file)
     heard_fixes = fix_from_subtitles(captions, sub_words)
+    skipped = fill_skipped_words(captions, sub_words)
     fixes = fix_name_spellings(captions, names)
-    if heard_fixes or fixes:
+    if heard_fixes or skipped or fixes:
         p.captions_file.write_text(json.dumps(captions, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if heard_fixes:
         print("  respelled as the subtitles have it: " + "; ".join(f"{a} -> {b}" for a, b in heard_fixes))
+    if skipped:
+        print("  skipped words put back from the subtitles: " + "; ".join(skipped))
     if fixes:
         print("  name spellings fixed: " + "; ".join(f"{a} -> {b}" for a, b in fixes))
     enrich = py("process_captions.py", p.captions_file, "--out", p.data / "captions-enriched.json")
