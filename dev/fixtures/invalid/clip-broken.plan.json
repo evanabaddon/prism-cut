@@ -19,5 +19,9 @@
   "ctaText": "Simpan buat nanti",
   "bgmFile": null,
   "enableSfx": true,
-  "wordsPerPage": 9
+  "wordsPerPage": 9,
+  "captionFixes": {
+    "kata salah dengar di sini juga": "x",
+    "arwah": ""
+  }
 }

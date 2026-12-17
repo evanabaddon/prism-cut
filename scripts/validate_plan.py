@@ -164,7 +164,7 @@ CLIP_PLAN = {
     "punchZoomIntensity": (NUM, False), "showProgressBar": (BOOL, False), "wordsPerPage": (NUM, False),
     "channelHandle": (STR, False), "sourceCreditText": (STR, False), "ctaText": (STR, False),
     "bgmFile": (NULLABLE_STR, False), "bgmVolume": (NUM, False), "enableSfx": (BOOL, False),
-    "teaser": (CLIP_TEASER, False),
+    "teaser": (CLIP_TEASER, False), "captionFixes": ({OPEN: (None, False)}, False),
 }
 CLIP_RANGES = {
     "hookDurationSec": (0.5, 6.0), "punchZoomIntensity": (0.0, 0.15), "wordsPerPage": (1, 6), "bgmVolume": (0.0, 2.0),
@@ -457,6 +457,12 @@ def check_clip(plan: dict, timeline: dict | None, rep: Report) -> None:
             rep.error("plan.teaser", f"is {(teaser['endMs'] - teaser['startMs']) / 1000:.1f}s; keep it 1-5s")
         elif timeline is not None and not any(s.get("teaser") for s in timeline.get("segments", [])):
             rep.error("plan.teaser", "is not in the timeline: re-sync it (prism.py run does this at the plan stage)")
+    fixes = plan.get("captionFixes")
+    for heard, said in (fixes.items() if isinstance(fixes, dict) else []):
+        if not heard.strip() or len(heard.split()) > 4:
+            rep.error("plan.captionFixes", f"key {json.dumps(heard)} must be 1-4 words as the captions spell them")
+        if not isinstance(said, str) or not said.strip():
+            rep.error(f"plan.captionFixes.{heard}", "must be the corrected spelling (a non-empty string)")
     total = timeline.get("totalDurationInFrames") if timeline else None
     cues = {c.get("id"): c for c in (timeline or {}).get("visualCues", []) if isinstance(c, dict)}
     spans: list[tuple[int, int, str]] = []
