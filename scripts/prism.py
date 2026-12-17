@@ -1065,6 +1065,109 @@ def fix_name_spellings(captions: list[dict], names: list[str]) -> list[tuple[str
     return fixes
 
 
+SPOKEN_FORMS = {
+    "enggak": "gak", "nggak": "gak", "ngga": "gak", "ga": "gak", "gua": "gue", "gw": "gue", "tahu": "tau",
+    "kalau": "kalo", "iya": "ya", "sudah": "udah", "saja": "aja",
+}
+
+
+def clip_subtitle_words(p: Project) -> list[dict]:
+    """The episode subtitles' words inside this clip, timed from the clip's first frame."""
+    subs = sorted(p.raw.glob("episode*.srt"), key=lambda f: (p.state["language"] not in f.name, f.name))
+    section = chosen_section(p) if p.state.get("url") else None
+    if not subs or not section:
+        return []
+    sys.path.insert(0, str(SCRIPTS))
+    import score_highlights
+
+    first, last = section.split("-")
+    start, end = clock_sec(first) * 1000, clock_sec(last) * 1000
+    return [
+        {"text": w["text"], "start": round(w["start"] - start)}
+        for w in score_highlights.build_words(score_highlights.parse_cues(subs[0]))
+        if start - 3000 <= w["start"] <= end + 3000 and not re.search(r"[\[\]]", w["text"])
+    ]
+
+
+def regroup_spans(window: list[dict], cores: list[str]) -> list[tuple[int, int]]:
+    """Timings for respelled words when the count changes by one: merge the two heard words, or split the one heard
+    word, that best match the new words by sound, so no word spans a pause the edit may cut."""
+    spans = [(w["startMs"], w["endMs"]) for w in window]
+    if len(spans) == len(cores):
+        return spans
+    keys = [sound_key(w["text"]) for w in window]
+    options: list[tuple[list[str], list[tuple[int, int]]]] = []
+    if len(spans) > len(cores):
+        for k in range(len(spans) - 1):
+            options.append((keys[:k] + [keys[k] + keys[k + 1]] + keys[k + 2:],
+                            spans[:k] + [(spans[k][0], spans[k + 1][1])] + spans[k + 2:]))
+    else:
+        for k, (start, end) in enumerate(spans):
+            first, second = len(cores[k]), len(cores[k + 1])
+            mid = start + round((end - start) * first / (first + second))
+            options.append((keys[:k] + [keys[k], keys[k]] + keys[k + 1:], spans[:k] + [(start, mid), (mid, end)] + spans[k + 1:]))
+    new = [sound_key(c) for c in cores]
+    return max(options, key=lambda o: sum(SequenceMatcher(None, h, c).ratio() for h, c in zip(o[0], new)))[1]
+
+
+def fix_from_subtitles(
+    captions: list[dict], sub_words: list[dict], *, max_words: int = 3, min_ratio: float = 0.5, max_drift_ms: int = 2500,
+    sure: float = 0.9,
+) -> list[tuple[str, str]]:
+    """Respell short runs Whisper misheard ("setrub", "asa murah") as the episode subtitles spell them ("stroke",
+    "asam urat"), when both sides sound alike and sit at the same moment. A run that only gains or drops sounds
+    ("studio" / "studionya", "mau" / "kamu") is two hearings of real words, so Whisper's stays; so does a word Whisper was sure of. Whisper keeps its timing and punctuation;
+    slang it heard ("gak", "gue") is never formalized to the subtitles' "enggak" / "gua".
+    """
+    def key(text: str) -> str:
+        bare = re.sub(r"[^\w]", "", text.lower())
+        return SPOKEN_FORMS.get(bare, bare)
+
+    heard = [key(c["text"]) for c in captions]
+    said = [key(w["text"]) for w in sub_words]
+    fixes: list[tuple[str, str]] = []
+    rebuilt: list[dict] = []
+    for tag, i1, i2, j1, j2 in SequenceMatcher(None, heard, said, autojunk=False).get_opcodes():
+        window = captions[i1:i2]
+        n, m = i2 - i1, j2 - j1
+        if tag != "replace" or n > max_words or m > max_words or abs(n - m) > 1:
+            rebuilt += window
+            continue
+        heard_key, said_key = sound_key("".join(heard[i1:i2])), sound_key("".join(said[j1:j2]))
+        partial = heard_key != said_key and (heard_key in said_key or said_key in heard_key)
+        confident = heard_key != said_key and min(w.get("confidence", 0.0) for w in window) >= sure
+        if (
+            not heard_key or not said_key or partial or confident
+            or SequenceMatcher(None, heard_key, said_key).ratio() < (min_ratio if n == m else 0.7)
+            or abs(window[0]["startMs"] - sub_words[j1]["start"]) > max_drift_ms
+        ):
+            rebuilt += window
+            continue
+        cores = [re.sub(r"^[^\w]+|[^\w]+$", "", w["text"]) for w in sub_words[j1:j2]]
+        sentence_start = i1 == 0 or bool(re.search(r"[.!?…]$", captions[i1 - 1]["text"].strip()))
+        for k, core in enumerate(cores):
+            prev = sub_words[j1 + k - 1]["text"] if j1 + k else "."
+            name_or_acronym = (core.isupper() and len(core) > 1) or (core[:1].isupper() and not re.search(r"[.!?…]$", prev))
+            if not name_or_acronym:
+                core = SPOKEN_FORMS.get(core.lower(), core.lower())
+            if k == 0 and sentence_start:
+                core = core[:1].upper() + core[1:]
+            cores[k] = core
+        first_text, last_text = window[0]["text"], window[-1]["text"].strip()
+        lead = first_text[: len(first_text) - len(first_text.lstrip())]
+        tail = re.search(r"[^\w]*$", last_text).group()
+        spans = regroup_spans(window, cores)
+        confidence = min(w.get("confidence", 1.0) for w in window)
+        words = []
+        for k, (core, (s_ms, e_ms)) in enumerate(zip(cores, spans)):
+            text = (lead if k == 0 else " ") + core + (tail if k == len(cores) - 1 else "")
+            words.append({"text": text, "startMs": s_ms, "endMs": e_ms, "timestampMs": (s_ms + e_ms) // 2, "confidence": confidence})
+        fixes.append((" ".join(w["text"].strip() for w in window), " ".join(w["text"].strip() for w in words)))
+        rebuilt += words
+    captions[:] = rebuilt
+    return fixes
+
+
 def stage_captions(p: Project, _args) -> str:
     cfg = p.state
     clean = p.public / "raw-clean.mp4"
@@ -1075,7 +1178,8 @@ def stage_captions(p: Project, _args) -> str:
         cfg.get("bgmMood"), cfg.get("bgmLufs"), media(track) if track else None, SCRIPTS / "mix_bgm.py",
     )
     prompt = whisper_prompt(p)
-    fp = fingerprint(fp, prompt)
+    sub_words = clip_subtitle_words(p)
+    fp = fingerprint(fp, prompt, sub_words)
     wants_bed = bool(track or cfg.get("bgmMood"))
     if skip(p, "captions", fp, outputs=[p.data / "timeline-synced.json"] + ([bed] if wants_bed else [])):
         return fp
@@ -1087,9 +1191,13 @@ def stage_captions(p: Project, _args) -> str:
     run(transcribe)
     names = [n.strip() for n in (prompt or "").split(",") if n.strip()]
     captions = read_json(p.captions_file)
+    heard_fixes = fix_from_subtitles(captions, sub_words)
     fixes = fix_name_spellings(captions, names)
-    if fixes:
+    if heard_fixes or fixes:
         p.captions_file.write_text(json.dumps(captions, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if heard_fixes:
+        print("  respelled as the subtitles have it: " + "; ".join(f"{a} -> {b}" for a, b in heard_fixes))
+    if fixes:
         print("  name spellings fixed: " + "; ".join(f"{a} -> {b}" for a, b in fixes))
     enrich = py("process_captions.py", p.captions_file, "--out", p.data / "captions-enriched.json")
     if cfg.get("keywords"):
