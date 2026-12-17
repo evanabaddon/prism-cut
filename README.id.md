@@ -164,6 +164,9 @@ python scripts/prism.py new talk-01 --engine clip --source raw-talk.mp4 --keywor
 python scripts/prism.py batch podcast-ep12 --url "<YOUTUBE_URL>" --count 3 --brand my-channel
 # Transkripsi lokal per kata (whisper.cpp atau openai-whisper) -> Caption[] JSON Remotion + SRT
 python scripts/transcribe.py public/raw-clean.mp4 --language id --out src/data/captions.json --srt out/subtitles.srt
+# Caption bahasa Indonesia lebih akurat: install whisper.cpp (macOS: brew install whisper-cpp; Windows: zip rilis; Linux:
+# build dengan cmake), lalu unduh model turbo sekali; prism.py otomatis memakainya dari prism-clips/_models
+python scripts/fetch_whisper_model.py
 
 # 0. Buat/kelola Brand Kit white-label per channel atau klien agensi
 python scripts/init_brand.py --slug channel-saya --channel-name "Channel Saya" --handle "@channelsaya" --platform youtube --theme citrus-pulse --source-credit
@@ -271,6 +274,7 @@ prism-cut/
     ├── generate_tts.py                       # Skrip bertag -> Edge Neural TTS + timestamp kata + 4 mood BGM auto-ducking
     ├── mix_bgm.py                            # Bed BGM sepanjang video: 4 mood atau lagu sendiri, loop tanpa celah, level pas & ducking
     ├── transcribe.py                         # Transkripsi Whisper lokal per kata (whisper.cpp / openai-whisper) -> Caption[] JSON + SRT
+    ├── fetch_whisper_model.py                # Unduh model ggml whisper.cpp (default large-v3-turbo-q5_0) ke prism-clips/_models
     ├── score_highlights.py                   # Pra-filter Workflow B 0-token: memilih kandidat jendela 30-65 detik dari .srt/.vtt panjang (auto-sub bergulir OK)
     ├── prism.py                              # Orchestrator satu perintah yang bisa dilanjutkan: new / run / status (setup -> audio -> plan -> validate -> render -> qa -> deliver)
     ├── validate_plan.py                      # Validator plan Casefile/Diorama pra-render (skema, timeline, caption, aset)

@@ -812,6 +812,26 @@ def chosen_section(p: Project) -> str | None:
     return f"{top['startTime']}-{top['endTime']}"
 
 
+def whisper_cpp_model(root: Path) -> Path | None:
+    """The ggml model in prism-clips/_models (a turbo one first, else the largest) when whisper-cli can run it.
+    $WHISPER_CPP_MODEL, when set, wins and transcribe.py reads it itself."""
+    if os.environ.get("WHISPER_CPP_MODEL") or not shutil.which("whisper-cli"):
+        return None
+    models = sorted((root / "_models").glob("ggml-*.bin"), key=lambda f: ("turbo" not in f.name, -f.stat().st_size))
+    return models[0] if models else None
+
+
+def transcribe_cmd(src: Path, out: Path, language: str, whisper_model: str, root: Path) -> list:
+    cmd = py("transcribe.py", src, "--language", language, "--model", whisper_model, "--out", out)
+    model = whisper_cpp_model(root)
+    if model:
+        cmd += ["--model-path", model]
+    elif not os.environ.get("WHISPER_CPP_MODEL"):
+        print("  tip: whisper.cpp + scripts/fetch_whisper_model.py transcribes better (and on a GPU faster) than "
+              f"openai-whisper {whisper_model}")
+    return cmd
+
+
 def find_transcript(raw: Path, language: str) -> Path | None:
     subs = sorted(raw.glob("episode*.srt"), key=lambda f: (language not in f.name, f.name))
     if subs:
@@ -841,7 +861,7 @@ def build_shortlist(
             if audio is None:
                 raise StageError("no subtitles and no audio could be fetched for this URL")
         transcript = raw / "episode.captions.json"
-        run(py("transcribe.py", audio, "--language", language, "--model", whisper_model, "--out", transcript))
+        run(transcribe_cmd(audio, transcript, language, whisper_model, root))
     meta = raw / "episode.meta.json"
     source_id = read_json(meta).get("id") if meta.is_file() else (source_fingerprint(source) if source else None)
     cmd = py("score_highlights.py", transcript, "--top", top, "--min-sec", min_sec, "--max-sec", max_sec, "--out", out)
@@ -1180,12 +1200,12 @@ def stage_captions(p: Project, _args) -> str:
     )
     prompt = whisper_prompt(p)
     sub_words = clip_subtitle_words(p)
-    fp = fingerprint(fp, prompt, sub_words)
+    cpp_model = whisper_cpp_model(p.dir.parent)
+    fp = fingerprint(fp, prompt, sub_words, cpp_model.name if cpp_model else os.environ.get("WHISPER_CPP_MODEL"))
     wants_bed = bool(track or cfg.get("bgmMood"))
     if skip(p, "captions", fp, outputs=[p.data / "timeline-synced.json"] + ([bed] if wants_bed else [])):
         return fp
-    transcribe = py("transcribe.py", clean, "--language", cfg["language"], "--model", cfg.get("whisperModel", "small"),
-                    "--out", p.captions_file)
+    transcribe = transcribe_cmd(clean, p.captions_file, cfg["language"], cfg.get("whisperModel", "small"), p.dir.parent)
     if prompt:
         print(f"  whisper prompt (names as the source spells them): {prompt}")
         transcribe += ["--prompt", prompt]
@@ -2022,7 +2042,7 @@ def build_parser() -> argparse.ArgumentParser:
     clip.add_argument("--keywords", help="Comma-separated words to force-highlight in captions")
     clip.add_argument("--anchor", action="append", help='sync_timeline.py visual cue "cueId:spoken phrase:durationSec" (repeatable)')
     clip.add_argument("--crop-mode", choices=CROP_MODES, default="auto", help="smart_crop.py mode when reframing (default: auto)")
-    clip.add_argument("--whisper-model", default="small", help="openai-whisper model for transcribe.py (default: small; whisper.cpp uses $WHISPER_CPP_MODEL)")
+    clip.add_argument("--whisper-model", default="small", help="openai-whisper model for transcribe.py (default: small); a ggml model in prism-clips/_models or $WHISPER_CPP_MODEL, with whisper-cli installed, takes precedence")
     new.add_argument("--force", action="store_true", help="Overwrite an existing prism.json")
     new.set_defaults(func=cmd_new)
 
@@ -2051,7 +2071,7 @@ def build_parser() -> argparse.ArgumentParser:
     batch.add_argument("--min-sec", type=float, default=30.0, help="Shortest clip window (default: 30)")
     batch.add_argument("--max-sec", type=float, default=65.0, help="Longest clip window (default: 65)")
     batch.add_argument("--language", default="id", help="Spoken language (default: id)")
-    batch.add_argument("--whisper-model", default="small", help="openai-whisper model (default: small)")
+    batch.add_argument("--whisper-model", default="small", help="openai-whisper model (default: small); a whisper.cpp model in prism-clips/_models takes precedence")
     batch.add_argument("--brand", help="Brand profile slug for every clip")
     batch.add_argument("--aspect", choices=("9:16", "4:5", "1:1", "16:9"), help="Clip aspect (default: 9:16)")
     batch.add_argument("--bgm-mood", choices=BGM_MOODS, help="Procedural BGM bed for every clip")
