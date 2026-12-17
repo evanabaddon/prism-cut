@@ -66,7 +66,7 @@ def join_hyphen_parts(captions: list[dict]) -> list[dict]:
             prev["endMs"] = max(prev.get("endMs", 0), item.get("endMs", 0))
             if "timestampMs" in prev:
                 prev["timestampMs"] = (prev.get("startMs", 0) + prev["endMs"]) / 2
-            if "confidence" in prev and "confidence" in item:
+            if prev.get("confidence") is not None and item.get("confidence") is not None:
                 prev["confidence"] = min(prev["confidence"], item["confidence"])
             continue
         joined.append(dict(item))

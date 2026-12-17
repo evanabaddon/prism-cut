@@ -315,6 +315,36 @@ if not transcribe.is_turbo("ggml-large-v3-turbo-q5_0.bin") or transcribe.is_turb
     sys.exit(1)
 print("OK: whisper.cpp word confidence parsed; prism.py picks the turbo model only when whisper-cli exists")
 PYCHECK
+"$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "prism.py: words Whisper skipped put back from the subtitles"
+import sys
+sys.path.insert(0, sys.argv[1])
+import prism
+
+def words(spec):
+    return [{"text": t, "startMs": a, "endMs": b, "timestampMs": (a + b) // 2, "confidence": 0.8} for t, a, b in spec]
+
+def subs(spec):
+    return [{"text": t, "start": at} for t, at in spec]
+
+said = subs([("banget.", -400), ("Karena?", 0), ("Nyari", 480), ("stroke.", 823), ("Ya", 1166), ("karena", 1509),
+             ("dia", 1851), ("free", 2100)])
+captions = words([("Karena", 40, 300), (" dia", 300, 1800), (" free", 1800, 2380)])
+filled = prism.fill_skipped_words(captions, said)
+text = [w["text"] for w in captions]
+want = ["Karena?", " Nyari", " stroke.", " Ya", " karena", " dia", " free"]
+starts = [w["startMs"] for w in captions]
+if text != want or starts[0] != 40 or captions[5]["endMs"] != 1800 or starts != sorted(starts) or captions[1]["confidence"] != 0.0:
+    print(f"got {filled} {captions}", file=sys.stderr)
+    sys.exit(1)
+captions = words([("Aku", 0, 200), (" akan", 200, 1500), (" minta", 1500, 1800)])
+prism.fill_skipped_words(captions, subs([("Aku", 0), ("gak", 300), ("akan", 600), ("akan", 900), ("minta", 1500)]))
+steady = words([("Aku", 0, 300), (" akan", 300, 650), (" minta", 650, 1100)])
+prism.fill_skipped_words(steady, subs([("Aku", 0), ("gak", 300), ("akan", 600), ("minta", 900)]))
+if [w["text"] for w in captions] != ["Aku", " gak", " akan", " minta"] or len(steady) != 3:
+    print(f"got {captions} {steady}", file=sys.stderr)
+    sys.exit(1)
+print(f"OK: skipped words put back from the subtitles ({filled[0]!r}), no doubles, none without room")
+PYCHECK
 "$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "process_captions.py: hyphenated words"
 import sys
 sys.path.insert(0, sys.argv[1])
