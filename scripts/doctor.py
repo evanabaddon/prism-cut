@@ -119,6 +119,13 @@ def externally_managed(python: str) -> bool:
     return proc is not None and proc.stdout.strip() == "True"
 
 
+def trusted_venv(venv: Path) -> bool:
+    """A real venv owned by this user: never run an interpreter someone else dropped into the folder."""
+    if not (venv / "pyvenv.cfg").is_file():
+        return False
+    return os.name == "nt" or venv.stat().st_uid == os.getuid()
+
+
 def install(python: str, root: Path, found: list[dict]) -> tuple[str, list[str]]:
     """pip-install what is missing (into prism-clips/_venv when the Python is externally managed) and fetch the
     whisper.cpp model when whisper-cli is there. Returns the Python to run prism.py with, and failures."""
@@ -127,6 +134,9 @@ def install(python: str, root: Path, found: list[dict]) -> tuple[str, list[str]]
     if packages and externally_managed(python):
         venv = root / "_venv"
         venv_python = venv / ("Scripts/python.exe" if OS == "windows" else "bin/python")
+        if venv_python.is_file() and not trusted_venv(venv):
+            failed.append(f"{venv} exists but is not a venv owned by you: remove it or pick another --root")
+            return python, failed
         if not venv_python.is_file():
             print(f"{python} is externally managed (PEP 668): creating {venv}")
             root.mkdir(parents=True, exist_ok=True)
@@ -162,18 +172,20 @@ def report(found: list[dict], python: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check (and optionally install) Prism Cut's dependencies.")
-    parser.add_argument("--root", type=Path, default=Path.cwd() / "prism-clips",
-                        help="Projects root, where _models and _venv live (default: ./prism-clips)")
+    parser.add_argument("--root", type=Path,
+                        help="Projects root, where _models and _venv live (default: ./prism-clips; its _venv is only "
+                             "used when --root is given)")
     parser.add_argument("--python", default=sys.executable, help="Python that runs prism.py (default: this one)")
     parser.add_argument("--install", action="store_true",
                         help="pip-install missing Python packages and fetch the whisper.cpp model")
     parser.add_argument("--json", action="store_true", help="Print the checks as JSON")
     args = parser.parse_args()
 
-    root = args.root.expanduser().resolve()
+    root = (args.root or Path.cwd() / "prism-clips").expanduser().resolve()
     python = args.python
     venv_python = root / "_venv" / ("Scripts/python.exe" if OS == "windows" else "bin/python")
-    if args.python == sys.executable and venv_python.is_file() and externally_managed(python):
+    if args.root and args.python == sys.executable and trusted_venv(root / "_venv") and venv_python.is_file() \
+            and externally_managed(python):
         python = str(venv_python)
     found = checks(python, root)
     failed: list[str] = []

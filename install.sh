@@ -47,11 +47,11 @@ echo "Done! Prism Cut is ready at: $DEST"
 PY_BIN="$(command -v python3 || command -v python || true)"
 if [[ -n "$PY_BIN" ]]; then
   echo
-  echo "Checking dependencies (run from the folder that will hold prism-clips/):"
-  "$PY_BIN" "$DEST/scripts/doctor.py" || true
+  echo "Checking dependencies (projects root: $HOME/prism-clips):"
+  "$PY_BIN" "$DEST/scripts/doctor.py" --root "$HOME/prism-clips" || true
   echo
   echo "Fix what is missing above, or let Prism Cut install the Python parts and the whisper model:"
-  echo "  $PY_BIN \"$DEST/scripts/doctor.py\" --install"
+  echo "  $PY_BIN \"$DEST/scripts/doctor.py\" --root \"$HOME/prism-clips\" --install"
 else
-  echo "Python 3.10+ not found: install it, then run: python3 \"$DEST/scripts/doctor.py\" --install"
+  echo "Python 3.10+ not found: install it, then run: python3 \"$DEST/scripts/doctor.py\" --root \"$HOME/prism-clips\" --install"
 fi
