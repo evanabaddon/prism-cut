@@ -10,7 +10,9 @@ Runs locally via FFmpeg/FFprobe (0 LLM tokens!) across Workflow A, B, and C rend
   5. Dead-air detection (`silencedetect` >= 2.5s below -45 dB): dropped VO, missing BGM.
   6. Spec gate (--expect-size / --expect-fps / --expect-duration): wrong composition or truncated render.
   7. Still gate (--still cover.png[:WxH]): missing, wrong size, or blank one-colour covers.
-  8. Generates ONE 3x2 (6-frame) contact sheet PNG (`--contact-sheet`) so the agent
+  8. Face gate (--expect-faces, needs OpenCV): spans of 3s+ with no face in frame, where a speaker crop drifted
+     onto a mic, a screen or a wall; every other check passes such a render.
+  9. Generates ONE 3x2 (6-frame) contact sheet PNG (`--contact-sheet`) so the agent
      only inspects 1 image instead of 6 (6x vision token savings!).
 
 Usage:
@@ -164,6 +166,65 @@ def check_audio(video_path: Path, duration_sec: float, silence_db: float = -45.0
     return report
 
 
+def faceless_spans(times: list[float], found: list[bool], step_sec: float, min_gap_sec: float) -> list[dict]:
+    """Runs of samples without a face lasting at least min_gap_sec, as {startSec, endSec}."""
+    spans: list[dict] = []
+    start = None
+    for t, hit in zip([*times, None], [*found, True]):
+        if not hit and start is None:
+            start = t
+        elif hit and start is not None:
+            end = t if t is not None else times[-1] + step_sec
+            if end - start >= min_gap_sec:
+                spans.append({"startSec": round(start, 2), "endSec": round(end, 2)})
+            start = None
+    return spans
+
+
+def check_faces(video_path: Path, step_sec: float = 0.5, min_gap_sec: float = 3.0) -> dict:
+    """Sample a frame every step_sec and look for a frontal or profile face (the smart_crop.py cascades)."""
+    try:
+        import cv2  # type: ignore
+    except ImportError:
+        return {"checked": False, "reason": "OpenCV not installed (pip install 'opencv-python-headless<5')"}
+    if not hasattr(cv2, "CascadeClassifier"):
+        return {"checked": False, "reason": f"OpenCV {cv2.__version__} has no CascadeClassifier (pin opencv-python-headless<5)"}
+    hdir = Path(cv2.data.haarcascades)
+    frontal = cv2.CascadeClassifier(str(hdir / "haarcascade_frontalface_alt2.xml"))
+    profile = cv2.CascadeClassifier(str(hdir / "haarcascade_profileface.xml"))
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        return {"checked": False, "reason": f"OpenCV could not open {video_path.name}"}
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    every = max(1, int(round(fps * step_sec)))
+    times: list[float] = []
+    found: list[bool] = []
+    idx = 0
+    while cap.grab():
+        if idx % every == 0:
+            ok, frame = cap.retrieve()
+            if not ok:
+                break
+            height, width = frame.shape[:2]
+            gray = cv2.cvtColor(cv2.resize(frame, (360, max(1, round(height * 360 / width)))), cv2.COLOR_BGR2GRAY)
+            hit = any(
+                len(det.detectMultiScale(img, scaleFactor=1.12, minNeighbors=4, minSize=(40, 40))) > 0
+                for det, img in ((frontal, gray), (profile, gray), (profile, cv2.flip(gray, 1)))
+            )
+            times.append(idx / fps)
+            found.append(hit)
+        idx += 1
+    cap.release()
+    if not times:
+        return {"checked": False, "reason": "no frames decoded"}
+    return {
+        "checked": True,
+        "samples": len(times),
+        "faceShare": round(sum(found) / len(found), 3),
+        "facelessSpans": faceless_spans(times, found, every / fps, min_gap_sec),
+    }
+
+
 def parse_size(value: str) -> tuple[int, int]:
     m = re.fullmatch(r"(\d+)x(\d+)", value.strip())
     if not m:
@@ -239,6 +300,8 @@ def main() -> int:
                         help="Cover/thumbnail to gate: must exist, match WxH when given, and not be one flat colour (repeatable)")
     parser.add_argument("--max-silence", type=float, default=2.5,
                         help="Warn on dead air at least this long, in seconds (default: 2.5)")
+    parser.add_argument("--expect-faces", action="store_true",
+                        help="Warn on 3s+ spans with no face in frame (speaker crops; needs OpenCV)")
     args = parser.parse_args()
 
     if not args.video.exists():
@@ -252,6 +315,7 @@ def main() -> int:
         if stream_info["hasAudio"] else {"measured": False, "silenceEvents": [], "silentSec": 0.0}
     )
     stills = [check_still(path, size) for path, size in args.still]
+    face_qa = check_faces(args.video) if args.expect_faces else None
 
     issues: list[str] = []
     warnings: list[str] = []
@@ -290,6 +354,11 @@ def main() -> int:
             warnings.append(f"Loudness {lufs} LUFS deviates >2.5 LU from target {args.target_lufs} LUFS.")
         if tp > -0.3:
             warnings.append(f"Audio true peak {tp} dBTP is near/above clipping (-0.3 dBTP).")
+    if face_qa is not None and not face_qa["checked"]:
+        warnings.append(f"Face check skipped: {face_qa['reason']}.")
+    elif face_qa is not None and face_qa["facelessSpans"]:
+        spans = ", ".join(f"{s['startSec']:g}-{s['endSec']:g}s" for s in face_qa["facelessSpans"])
+        warnings.append(f"No face in frame at {spans}: the crop may have left the speaker (check the contact sheet).")
     for still in stills:
         name = Path(still["file"]).name
         if not still["exists"]:
@@ -310,6 +379,7 @@ def main() -> int:
         "visualQa": visual_qa,
         "audioQa": audio_qa,
         "stills": stills,
+        "faceQa": face_qa,
         "issues": issues,
         "warnings": warnings,
         "contactSheet": str(args.contact_sheet) if args.contact_sheet else None,
