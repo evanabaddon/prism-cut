@@ -48,6 +48,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
+from itertools import combinations
 from pathlib import Path
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -1090,17 +1091,17 @@ def clip_subtitle_words(p: Project) -> list[dict]:
 
 
 def regroup_spans(window: list[dict], cores: list[str]) -> list[tuple[int, int]]:
-    """Timings for respelled words when the count changes by one: merge the two heard words, or split the one heard
-    word, that best match the new words by sound, so no word spans a pause the edit may cut."""
+    """Timings for respelled words when the count changes: merge runs of heard words, or split the one heard word,
+    that best match the new words by sound, so no word spans a pause the edit may cut."""
     spans = [(w["startMs"], w["endMs"]) for w in window]
     if len(spans) == len(cores):
         return spans
     keys = [sound_key(w["text"]) for w in window]
     options: list[tuple[list[str], list[tuple[int, int]]]] = []
     if len(spans) > len(cores):
-        for k in range(len(spans) - 1):
-            options.append((keys[:k] + [keys[k] + keys[k + 1]] + keys[k + 2:],
-                            spans[:k] + [(spans[k][0], spans[k + 1][1])] + spans[k + 2:]))
+        for cuts in combinations(range(1, len(spans)), len(cores) - 1):
+            bounds = list(zip((0, *cuts), (*cuts, len(spans))))
+            options.append((["".join(keys[a:b]) for a, b in bounds], [(spans[a][0], spans[b - 1][1]) for a, b in bounds]))
     else:
         for k, (start, end) in enumerate(spans):
             first, second = len(cores[k]), len(cores[k + 1])
@@ -1130,7 +1131,7 @@ def fix_from_subtitles(
     for tag, i1, i2, j1, j2 in SequenceMatcher(None, heard, said, autojunk=False).get_opcodes():
         window = captions[i1:i2]
         n, m = i2 - i1, j2 - j1
-        if tag != "replace" or n > max_words or m > max_words or abs(n - m) > 1:
+        if tag != "replace" or n > max_words or m > max_words or m - n > 1 or n - m > 2:
             rebuilt += window
             continue
         heard_key, said_key = sound_key("".join(heard[i1:i2])), sound_key("".join(said[j1:j2]))
@@ -1138,7 +1139,7 @@ def fix_from_subtitles(
         confident = heard_key != said_key and min(w.get("confidence", 0.0) for w in window) >= sure
         if (
             not heard_key or not said_key or partial or confident
-            or SequenceMatcher(None, heard_key, said_key).ratio() < (min_ratio if n == m else 0.7)
+            or SequenceMatcher(None, heard_key, said_key).ratio() < (min_ratio, 0.7, 0.8)[abs(n - m)]
             or abs(window[0]["startMs"] - sub_words[j1]["start"]) > max_drift_ms
         ):
             rebuilt += window

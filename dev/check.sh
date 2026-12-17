@@ -276,6 +276,13 @@ want = [" sebotol", " rokok", " dan", " akhirnya", " terbentuklah", " image", " 
 if text != want or [(w["startMs"], w["endMs"]) for w in captions[3:5]] != [(1200, 1550), (1600, 2350)]:
     print(f"got {text} {captions[3:5]}", file=sys.stderr)
     sys.exit(1)
+heard = [" gak", " tau", " kok", " di", " si", " fisiknya"]
+captions = [{"text": t, "startMs": i * 300, "endMs": i * 300 + 250, "timestampMs": i * 300 + 125, "confidence": 0.3}
+            for i, t in enumerate(heard)]
+fixes += prism.fix_from_subtitles(captions, [{"text": t, "start": i * 300} for i, t in enumerate(["enggak", "tahu", "kondisi", "fisiknya"])])
+if [w["text"] for w in captions] != [" gak", " tau", " kondisi", " fisiknya"] or (captions[2]["startMs"], captions[2]["endMs"]) != (600, 1450):
+    print(f"got {captions}", file=sys.stderr)
+    sys.exit(1)
 print(f"OK: captions respelled from the subtitles, slang and sure words kept ({len(fixes)} fixes)")
 PYCHECK
 "$PY" - "$ROOT/scripts" <<'PYCHECK' || fail "process_captions.py: hyphenated words"
